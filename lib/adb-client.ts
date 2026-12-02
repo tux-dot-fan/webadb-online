@@ -13,7 +13,7 @@
  *   4. new Adb(transport) → high-level API
  */
 
-import { Adb, adbDaemonAuthenticate, AdbDaemonTransport } from "@yume-chan/adb";
+import { Adb, adbDaemonAuthenticate, AdbDaemonTransport, escapeArg } from "@yume-chan/adb";
 import {
   AdbDaemonWebUsbDevice,
   AdbDaemonWebUsbDeviceManager,
@@ -964,14 +964,31 @@ export class AdbClient {
   /**
    * `rm -f` a path. Non-zero exit is swallowed (matches -f semantics) so
    * callers don't have to wrap try/catch for cleanup paths.
+   *
+   * The path is shell-quoted — an unquoted path containing a space would
+   * be split into two words and `rm` would target the wrong thing.
    */
   async shellRm(remotePath: string): Promise<void> {
     const s = this.requireSession();
     try {
-      await spawnText(s.adb, ["rm", "-f", remotePath]);
+      await spawnText(s.adb, ["rm", "-f", escapeArg(remotePath)]);
     } catch {
       // rm -f exits non-zero if the file doesn't exist; that's fine.
     }
+  }
+
+  /**
+   * Delete a file or directory on the device, and throw if the device
+   * refuses (read-only mount, permission denied, …).
+   *
+   * See `shellRemovePath` for the quoting details.
+   */
+  async shellRemove(
+    remotePath: string,
+    opts?: { recursive?: boolean },
+  ): Promise<void> {
+    const s = this.requireSession();
+    await shellRemovePath(s.adb, remotePath, opts);
   }
 
   /**
@@ -1121,6 +1138,74 @@ function parsePackageList(text: string): PackageInfo[] {
     out.push({ packageName, apkPath });
   }
   return out;
+}
+
+/**
+ * Delete a file or directory on the device.
+ *
+ * Two details matter here:
+ *   • The path is shell-quoted with `escapeArg()` (single quotes, with
+ *     embedded quotes escaped as `'\''`) because the ADB shell services
+ *     hand the command string to `/system/bin/sh -c` on the device. An
+ *     unquoted path containing a space would be split into two words and
+ *     `rm` would target the wrong thing — or delete nothing at all.
+ *     This is the same quoting upstream ya-webadb uses in `Adb.rm()`.
+ *   • A path that starts with `-` is prefixed with `./` so `rm` can't
+ *     mistake it for an option. Android's `rm` is toybox on 6.0+, but
+ *     the older toolbox `rm` has no `--` end-of-options marker, so we
+ *     avoid relying on one.
+ *
+ * Directories need `recursive` (`rm -r`); without it `rm` fails with
+ * "Is a directory".
+ *
+ * Throws when the device refuses (read-only mount, permission denied,
+ * …) so the UI can report the failure instead of silently doing nothing.
+ */
+export async function shellRemovePath(
+  adb: Adb,
+  remotePath: string,
+  opts?: { recursive?: boolean },
+): Promise<void> {
+  const target = remotePath.startsWith("-") ? `./${remotePath}` : remotePath;
+  const args = ["rm", "-f"];
+  if (opts?.recursive) args.push("-r");
+  args.push(escapeArg(target));
+
+  const shell = adb.subprocess.shellProtocol;
+  if (shell && shell.isSupported) {
+    // Shell V2 gives us a real exit code and separate stderr.
+    const result = await shell.spawn(args).wait().toString();
+    if (result.exitCode !== 0) {
+      throw new Error(
+        (result.stderr || result.stdout || `exit ${result.exitCode}`).trim(),
+      );
+    }
+    return;
+  }
+
+  // Legacy fallback: the "none" protocol has no exit code, so the only
+  // signal that `rm` failed is its own error message on the merged
+  // output stream ("rm: cannot remove '...': Permission denied").
+  const proc = await adb.subprocess.noneProtocol.spawn(args);
+  const decoder = new TextDecoder();
+  let text = "";
+  const reader = proc.output.getReader();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
+  await proc.exited;
+  const failure = text
+    .split("\n")
+    .map((l) => l.trim())
+    .find((l) => l.startsWith("rm:"));
+  if (failure) throw new Error(failure);
 }
 
 /**

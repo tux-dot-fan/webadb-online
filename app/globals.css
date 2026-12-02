@@ -1652,6 +1652,191 @@ section.panel .panel-desc {
   background: color-mix(in srgb, var(--danger) 10%, var(--bg-elev));
 }
 
+/* ── File Manager view toggle (list ⇄ grid) ──────────────────────────── */
+.fm-view-toggle {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+.fm-view-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: 5px;
+  transition: background 0.12s, color 0.12s;
+}
+.fm-view-btn:hover {
+  color: var(--text);
+}
+.fm-view-btn.active {
+  background: var(--bg-elev);
+  color: var(--accent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+/* ── File Manager icon (grid) view ────────────────────────────────────── */
+.fm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.fm-grid-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.1s;
+  min-width: 0;
+}
+.fm-grid-item:hover {
+  background: var(--bg-elev-2);
+}
+.fm-grid-item.selected {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.fm-grid-icon {
+  width: 56px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  line-height: 1;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg-elev-2);
+}
+.fm-grid-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.fm-grid-icon-fallback {
+  font-size: 30px;
+}
+.fm-grid-name {
+  max-width: 100%;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.fm-grid-size {
+  font-size: 11px;
+}
+.fm-grid-empty {
+  grid-column: 1 / -1;
+  padding: 12px 0;
+  text-align: center;
+}
+
+/* ── Delete confirmation dialog (macOS-style sheet) ────────────────────── */
+.fm-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: preview-fade-in 0.12s ease-out;
+}
+.fm-confirm {
+  width: min(360px, 100%);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  padding: 20px 20px 16px;
+  text-align: center;
+  animation: preview-pop-in 0.16s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.fm-confirm-icon {
+  font-size: 34px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.fm-confirm-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.fm-confirm-body {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.fm-confirm-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  text-align: left;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  background: var(--bg-elev-2);
+  border-radius: 8px;
+  max-height: 160px;
+  overflow: auto;
+}
+.fm-confirm-list li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fm-confirm-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.fm-confirm-actions button {
+  padding: 6px 16px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev-2);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+  transition: filter 0.1s;
+}
+.fm-confirm-actions button:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.fm-confirm-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.fm-confirm-actions button.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
 /* ── File Manager toolbar ──────────────────────────────────────────────── */
 .fm-toolbar {
   display: flex;

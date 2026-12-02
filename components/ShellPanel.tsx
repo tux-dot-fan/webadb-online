@@ -731,7 +731,10 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
     if (!confirm(`Delete ${e.name} from the device?`)) return;
     try {
       setBusy(true);
-      await adb.shellRm(e.path);
+      // Quote the path — an unquoted path with a space would be split into
+      // two words and `rm` would target the wrong thing. These entries
+      // are always files (scripts/binaries), so no `-r` is needed.
+      await adb.shellRemove(e.path);
       await reload();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, type ChangeEvent, Fragment } from "react";
 import type { AdbSession } from "@/lib/adb-client";
+import { shellRemovePath } from "@/lib/adb-client";
 import { LinuxFileType } from "@yume-chan/adb";
 
 interface Props {
@@ -89,6 +90,191 @@ function previewKind(name: string): "text" | "image" | "video" | "audio" | "bina
   return "binary";
 }
 
+// ── View mode (list / grid) ───────────────────────────────────────────────
+
+const VIEW_STORAGE_KEY = "webadb.fmgr.view";
+
+/** Max thumbnails kept in memory for the grid view at once. */
+const THUMB_CACHE_LIMIT = 120;
+
+type ViewMode = "list" | "grid";
+
+function loadViewMode(): ViewMode {
+  try {
+    const raw = localStorage.getItem(VIEW_STORAGE_KEY);
+    if (raw === "grid" || raw === "list") return raw;
+  } catch { /* ignore */ }
+  return "list";
+}
+
+function saveViewMode(mode: ViewMode) {
+  try {
+    localStorage.setItem(VIEW_STORAGE_KEY, mode);
+  } catch { /* ignore */ }
+}
+
+/**
+ * A pending deletion. `isDir` decides whether we pass `rm -r`, and the
+ * confirmation dialog spells out the consequence ("and everything inside
+ * it") so a recursive delete is never a surprise.
+ */
+interface DeleteTarget {
+  name: string;
+  path: string;
+  isDir: boolean;
+}
+
+/** Big glyph for the grid (icon) view, chosen by file type. */
+function iconForEntry(e: Entry): string {
+  if (e.type === LinuxFileType.Directory) return "📁";
+  if (e.type === LinuxFileType.Link) return "🔗";
+  const ext = e.name.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "";
+  if (PREVIEWABLE_IMAGE.includes(ext)) return "🖼️";
+  if (PREVIEWABLE_VIDEO.includes(ext)) return "🎬";
+  if (PREVIEWABLE_AUDIO.includes(ext)) return "🎵";
+  if ([".zip", ".tar", ".gz", ".bz2", ".xz", ".rar", ".7z"].includes(ext)) return "🗜️";
+  if (ext === ".apk") return "📦";
+  if (ext === ".pdf") return "📕";
+  return "📄";
+}
+
+/**
+ * Downscale an image blob to a small thumbnail.
+ *
+ * A grid of photos would otherwise hold dozens of multi-megabyte blobs in
+ * memory at once. We decode once, draw into a small canvas and re-encode,
+ * so each cached thumbnail is a few tens of KB instead of a few MB.
+ * Falls back to the original blob when the browser can't decode it (SVG
+ * without intrinsic size, exotic formats, …).
+ */
+async function makeThumbnail(blob: Blob, size = 160): Promise<Blob> {
+  try {
+    const bitmap = await createImageBitmap(blob);
+    const scale = Math.min(size / bitmap.width, size / bitmap.height, 1);
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return blob;
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close();
+    const out = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/png"),
+    );
+    return out ?? blob;
+  } catch {
+    return blob;
+  }
+}
+
+/**
+ * Lazily-loaded thumbnail for one grid tile.
+ *
+ * Only image files get a real thumbnail — everything else renders the
+ * type glyph. The blob is fetched over ADB sync, which is a full
+ * round-trip per file, so this waits until the tile is actually
+ * visible (IntersectionObserver) before pulling anything.
+ *
+ * `cache` maps absolute path → object URL and is owned by the parent,
+ * which revokes the URLs when the panel unmounts.
+ */
+function GridThumbnail({
+  entry,
+  cwd,
+  session,
+  cache,
+}: {
+  entry: Entry;
+  cwd: string;
+  session: AdbSession;
+  cache: Map<string, string>;
+}) {
+  const [url, setUrl] = useState<string | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+
+  const isImage =
+    entry.type === LinuxFileType.File &&
+    PREVIEWABLE_IMAGE.includes(entry.name.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "");
+
+  useEffect(() => {
+    if (!isImage) return;
+    const el = ref.current;
+    if (!el) return;
+
+    let cancelled = false;
+
+    const load = async () => {
+      const path = fullPath(cwd, entry.name);
+      const hit = cache.get(path);
+      if (hit) {
+        if (!cancelled) setUrl(hit);
+        return;
+      }
+      try {
+        const stream = session.adb.sync.read(path) as unknown as ReadableStream<Uint8Array>;
+        const blob = await streamToBlob(stream);
+        const thumb = await makeThumbnail(blob);
+        if (cancelled) return;
+        const objectUrl = URL.createObjectURL(thumb);
+        // Bound the cache: evict the oldest entry once we exceed the cap.
+        // The evicted thumbnail may be the one a visible tile is showing,
+        // so that tile falls back to the glyph via the img onError handler.
+        if (cache.size >= THUMB_CACHE_LIMIT) {
+          const oldest = cache.keys().next().value;
+          if (oldest !== undefined) {
+            const stale = cache.get(oldest);
+            cache.delete(oldest);
+            if (stale) URL.revokeObjectURL(stale);
+          }
+        }
+        cache.set(path, objectUrl);
+        setUrl(objectUrl);
+      } catch {
+        // No thumbnail — the glyph stays.
+      }
+    };
+
+    if (typeof IntersectionObserver === "undefined") {
+      void load();
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const obs of entries) {
+          if (!obs.isIntersecting) continue;
+          void load();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+    io.observe(el);
+    return () => {
+      cancelled = true;
+      io.disconnect();
+    };
+  }, [isImage, cwd, entry.name, session, cache]);
+
+  if (!isImage) {
+    return <div className="fm-grid-icon" ref={ref}>{iconForEntry(entry)}</div>;
+  }
+  return (
+    <div className="fm-grid-icon" ref={ref}>
+      {url
+        ? (
+          <img
+            src={url}
+            alt=""
+            draggable={false}
+            onError={() => setUrl(null)}
+          />
+        )
+        : <span className="fm-grid-icon-fallback">{iconForEntry(entry)}</span>}
+    </div>
+  );
+}
+
 /**
  * Single preview state. Holds the active preview plus the list of
  * sibling files of the same kind in the current directory — used by
@@ -172,6 +358,7 @@ function ContextMenuUI({
   onCopyName,
   onCopyPath,
   onDownload,
+  onDelete,
 }: {
   menu: ContextMenu;
   onClose: () => void;
@@ -183,6 +370,7 @@ function ContextMenuUI({
   onCopyName: () => void;
   onCopyPath: () => void;
   onDownload: () => void;
+  onDelete: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -246,6 +434,11 @@ function ContextMenuUI({
 
       {/* Download — only for files */}
       {!menu.isDir && item("Download", "⬇", onDownload)}
+
+      {sep()}
+
+      {/* Delete — destructive, so it lives at the bottom in danger red */}
+      {item("Delete", "🗑", onDelete, true)}
     </div>
   );
 }
@@ -257,11 +450,33 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [pinned, setPinned] = useState<string[]>(loadPins);
   const [contextMenu, setContextMenu] = useState<ContextMenu | null>(null);
+
+  // ── View mode (list / grid) ─────────────────────────────────────────────
+  const [viewMode, setViewMode] = useState<ViewMode>(loadViewMode);
+  const switchView = (mode: ViewMode) => {
+    setViewMode(mode);
+    saveViewMode(mode);
+  };
+
+  // ── Delete confirmation ─────────────────────────────────────────────────
+  const [deleteTargets, setDeleteTargets] = useState<DeleteTarget[] | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  // Thumbnail object URLs for the grid view. Owned here so they can be
+  // revoked on unmount; the map is stable so it can be a useEffect dep.
+  const thumbCache = useRef(new Map<string, string>());
+  useEffect(() => {
+    const cache = thumbCache.current;
+    return () => {
+      for (const url of cache.values()) URL.revokeObjectURL(url);
+      cache.clear();
+    };
+  }, []);
 
   // ── Multi-select ─────────────────────────────────────────────────────────
   const [selectMode, setSelectMode] = useState(false); // multi-select toggle
@@ -497,6 +712,73 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
     void navigator.clipboard.writeText(path);
   };
 
+  // ── Delete ───────────────────────────────────────────────────────────────
+
+  /** Open the confirmation dialog for one entry (right-click → Delete). */
+  const ctxDelete = (entry: Entry) => {
+    setDeleteTargets([
+      {
+        name: entry.name,
+        path: fullPath(cwd, entry.name),
+        isDir: entry.type === LinuxFileType.Directory,
+      },
+    ]);
+  };
+
+  /**
+   * Delete everything in the current multi-selection. Only files and
+   * directories can be selected, so every path here is real.
+   */
+  const deleteSelected = () => {
+    if (!entries || selected.size === 0) return;
+    const targets: DeleteTarget[] = [];
+    for (const name of selected) {
+      const entry = entries.find((e) => e.name === name);
+      if (!entry) continue;
+      targets.push({
+        name: entry.name,
+        path: fullPath(cwd, entry.name),
+        isDir: entry.type === LinuxFileType.Directory,
+      });
+    }
+    if (targets.length === 0) return;
+    setDeleteTargets(targets);
+  };
+
+  /** Actually run the deletions. Called by the confirm dialog. */
+  const confirmDelete = async () => {
+    if (!deleteTargets || deleteTargets.length === 0) return;
+    const targets = deleteTargets;
+    setDeleteTargets(null);
+    setDeleting(true);
+    setError(null);
+    try {
+      for (const t of targets) {
+        // `rm -r` for directories; without it `rm` refuses with "Is a
+        // directory" and nothing is deleted.
+        await shellRemovePath(session.adb, t.path, { recursive: t.isDir });
+      }
+      // A deleted directory may have been pinned — drop stale pins.
+      const deleted = new Set(targets.map((t) => t.path));
+      const nextPins = pinned.filter((p) => !deleted.has(p));
+      if (nextPins.length !== pinned.length) {
+        setPinned(nextPins);
+        savePins(nextPins);
+      }
+      clearSelection();
+      await list(cwd);
+      setNotice(
+        targets.length === 1
+          ? `Deleted ${targets[0].name}`
+          : `Deleted ${targets.length} items`,
+      );
+    } catch (e) {
+      setError(`Delete failed: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   // ── Upload ────────────────────────────────────────────────────────────────
 
   async function onUpload(e: ChangeEvent<HTMLInputElement>) {
@@ -504,24 +786,24 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
     e.target.value = "";
     if (!f) return;
     setUploading(true);
-    setUploadStatus(`Reading ${f.name} (${formatSize(f.size)})…`);
+    setNotice(`Reading ${f.name} (${formatSize(f.size)})…`);
     setError(null);
     try {
       const buf = new Uint8Array(await f.arrayBuffer());
       const safeName = f.name.replace(/[^A-Za-z0-9._-]/g, "_");
       const remotePath = fullPath(cwd, safeName);
-      setUploadStatus(`Uploading to ${remotePath}…`);
+      setNotice(`Uploading to ${remotePath}…`);
       await session.adb.sync.write({
         filename: remotePath,
         file: new ReadableStream({
           start(c) { c.enqueue(buf); c.close(); },
         }) as unknown as Parameters<typeof session.adb.sync.write>[0]["file"],
       });
-      setUploadStatus(`Uploaded → ${remotePath}`);
+      setNotice(`Uploaded → ${remotePath}`);
       await list(cwd);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      setUploadStatus(null);
+      setNotice(null);
     } finally {
       setUploading(false);
     }
@@ -650,8 +932,27 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
               )}
             </div>
 
-            {/* Right: upload + select-mode toggle */}
+            {/* Right: view toggle + upload + select-mode toggle */}
             <div className="fm-toolbar-right">
+              {/* List ⇄ Grid view switch */}
+              <div className="fm-view-toggle" role="group" aria-label="View mode">
+                <button
+                  className={`fm-view-btn${viewMode === "list" ? " active" : ""}`}
+                  onClick={() => switchView("list")}
+                  title="List view"
+                  aria-pressed={viewMode === "list"}
+                >
+                  ☰
+                </button>
+                <button
+                  className={`fm-view-btn${viewMode === "grid" ? " active" : ""}`}
+                  onClick={() => switchView("grid")}
+                  title="Icon view"
+                  aria-pressed={viewMode === "grid"}
+                >
+                  ▦
+                </button>
+              </div>
               <button
                 className={`fm-icon-btn${selectMode ? " active" : ""}`}
                 onClick={() => {
@@ -671,22 +972,73 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
           </div>
 
           {/* ── Status banners ── */}
-          {uploadStatus && <div className="banner info" style={{ margin: "8px 0 0" }}>{uploadStatus}</div>}
+          {notice && <div className="banner info" style={{ margin: "8px 0 0" }}>{notice}</div>}
           {error && <div className="banner error" style={{ margin: "8px 0 0" }}>{error}</div>}
 
-          {/* ── File list ── */}
+          {/* ── File list / icon grid ── */}
           {entries !== null && (
-            <div className="file-list" style={{ marginTop: 6 }}>
+            <>
               {/* ── Selection action bar ── */}
               {selected.size > 0 && (
-                <div className="fm-sel-bar">
+                <div className="fm-sel-bar" style={{ marginTop: 6 }}>
                   <span className="fm-sel-count">{selected.size} selected</span>
                   <button className="fm-sel-btn" onClick={() => void navigator.clipboard.writeText([...selected].map((n) => `"${n}"`).join(" "))}>📋 Copy Names</button>
                   <button className="fm-sel-btn" onClick={() => void navigator.clipboard.writeText(selected.has("..") ? "" : [...selected].map((n) => fullPath(cwd, n)).join("\n"))}>🔗 Copy Paths</button>
+                  <button className="fm-sel-btn danger" onClick={deleteSelected}>🗑 Delete</button>
                   <button className="fm-sel-btn danger" onClick={clearSelection}>✕ Clear</button>
                 </div>
               )}
 
+              {viewMode === "grid" ? (
+                <div className="fm-grid" style={{ marginTop: selected.size > 0 ? 6 : 6 }}>
+                  {entries.length === 0 && (
+                    <div className="fm-grid-empty muted">(empty directory)</div>
+                  )}
+                  {entries.map((e) => {
+                    const isSelected = selected.has(e.name);
+                    return (
+                      <div
+                        key={e.name}
+                        className={`fm-grid-item${isSelected ? " selected" : ""}`}
+                        onClick={(evt) => {
+                          if (selectMode) {
+                            setSelected((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(e.name)) next.delete(e.name);
+                              else next.add(e.name);
+                              return next;
+                            });
+                            setLastSelected(e.name);
+                          } else {
+                            clearSelection();
+                            ctxOpen(e);
+                          }
+                        }}
+                        onContextMenu={(ev) => {
+                          if (!selectMode) {
+                            setSelected(new Set([e.name]));
+                            setLastSelected(e.name);
+                          }
+                          handleContextMenu(ev, e);
+                        }}
+                        title={e.name}
+                      >
+                        <GridThumbnail
+                          entry={e}
+                          cwd={cwd}
+                          session={session}
+                          cache={thumbCache.current}
+                        />
+                        <div className="fm-grid-name">{e.name}</div>
+                        <div className="fm-grid-size muted">
+                          {e.type === LinuxFileType.Directory ? "Folder" : formatSize(e.size)}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+            <div className="file-list" style={{ marginTop: 6 }}>
               <div className="row header">
                 {/* 4px gutter when selectMode off; 28px checkbox when on */}
                 <div style={{ width: selectMode ? 28 : 4, flexShrink: 0, transition: "width 0.15s" }} />
@@ -776,6 +1128,8 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                 </div>
               );})}
             </div>
+              )}
+            </>
           )}
 
           {entries === null && !error && !busy && (
@@ -799,6 +1153,17 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
           onCopyName={() => ctxCopyName(contextMenu.entry.name)}
           onCopyPath={() => ctxCopyPath(contextMenu.path)}
           onDownload={() => void download(contextMenu.entry)}
+          onDelete={() => ctxDelete(contextMenu.entry)}
+        />
+      )}
+
+      {/* ── Delete confirmation ───────────────────────────────────── */}
+      {deleteTargets && (
+        <DeleteConfirmDialog
+          targets={deleteTargets}
+          busy={deleting}
+          onCancel={() => setDeleteTargets(null)}
+          onConfirm={() => void confirmDelete()}
         />
       )}
 
@@ -818,6 +1183,75 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
           } as Entry)}
         />
       )}
+    </div>
+  );
+}
+
+// ── DeleteConfirmDialog ─────────────────────────────────────────────────────
+//
+// macOS-style confirmation sheet. Deletion is irreversible on the device
+// (no trash), so we always ask first and spell out the consequence —
+// especially for directories, where the contents go too.
+
+interface DeleteConfirmDialogProps {
+  targets: DeleteTarget[];
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}
+
+function DeleteConfirmDialog({
+  targets, busy, onCancel, onConfirm,
+}: DeleteConfirmDialogProps) {
+  const single = targets.length === 1;
+  const hasDir = targets.some((t) => t.isDir);
+  const name = single ? targets[0].name : `${targets.length} items`;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+      else if (e.key === "Enter") onConfirm();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel, onConfirm]);
+
+  return (
+    <div
+      className="fm-confirm-backdrop"
+      onClick={(e) => { if (e.target === e.currentTarget && !busy) onCancel(); }}
+    >
+      <div className="fm-confirm" role="alertdialog" aria-modal="true" aria-label="Confirm delete">
+        <div className="fm-confirm-icon" aria-hidden="true">🗑</div>
+        <div className="fm-confirm-title">
+          {single ? `Delete “${name}”?` : `Delete ${name}?`}
+        </div>
+        <div className="fm-confirm-body">
+          {single && targets[0].isDir
+            ? "This folder and everything inside it will be permanently removed from the device."
+            : hasDir
+              ? "This permanently removes the selected items from the device, including the contents of any folders."
+              : "This permanently removes the item from the device. It cannot be undone."}
+        </div>
+        {!single && (
+          <ul className="fm-confirm-list">
+            {targets.slice(0, 8).map((t) => (
+              <li key={t.path}>
+                {t.isDir ? "📁" : "📄"} {t.name}
+              </li>
+            ))}
+            {targets.length > 8 && (
+              <li className="muted">…and {targets.length - 8} more</li>
+            )}
+          </ul>
+        )}
+        <div className="fm-confirm-actions">
+          <button className="ghost" onClick={onCancel} disabled={busy}>Cancel</button>
+          <button className="danger" onClick={onConfirm} disabled={busy}>
+            {busy ? "Deleting…" : "Delete"}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
