@@ -99,12 +99,19 @@ const THUMB_CACHE_LIMIT = 120;
 
 type ViewMode = "list" | "grid";
 
+/**
+ * Read the saved view mode.
+ *
+ * Icon view is the default — the grid is what people actually want for
+ * browsing photos and folders. A stored preference still wins, so anyone
+ * who explicitly switched to the list keeps it.
+ */
 function loadViewMode(): ViewMode {
   try {
     const raw = localStorage.getItem(VIEW_STORAGE_KEY);
     if (raw === "grid" || raw === "list") return raw;
   } catch { /* ignore */ }
-  return "list";
+  return "grid";
 }
 
 function saveViewMode(mode: ViewMode) {
@@ -457,7 +464,17 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
   const [contextMenu, setContextMenu] = useState<ContextMenu | null>(null);
 
   // ── View mode (list / grid) ─────────────────────────────────────────────
-  const [viewMode, setViewMode] = useState<ViewMode>(loadViewMode);
+  //
+  // The initial state is the default, NOT the stored preference. The server
+  // has no localStorage, so reading it in a useState initializer makes the
+  // server render and the first client render disagree — React hydrates the
+  // server's markup and the ☰/▦ toggle ends up highlighting the wrong
+  // button. Start from the default (identical on both sides) and apply the
+  // stored preference right after mount.
+  const [viewMode, setViewMode] = useState<ViewMode>("grid");
+  useEffect(() => {
+    setViewMode(loadViewMode());
+  }, []);
   const switchView = (mode: ViewMode) => {
     setViewMode(mode);
     saveViewMode(mode);
