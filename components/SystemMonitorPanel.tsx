@@ -23,6 +23,7 @@ import {
   type ProcessInfo,
   computeCpuPercents,
 } from "@/lib/adb-client";
+import { ChartLegend, StackedAreaChart, coreColor } from "@/components/ResourceChart";
 
 interface Props {
   session: AdbSession;
@@ -37,6 +38,41 @@ const INTERVAL_OPTIONS = [
   { ms: 5000, label: "5 s" },
 ] as const;
 
+/**
+ * How many samples the charts keep. At the default 2 s interval that is
+ * 3 minutes of history, which is about what fits on screen before the
+ * left edge scrolls off.
+ */
+const HISTORY_MAX = 90;
+
+/** One memory reading, split the way GNOME splits it. All values in KiB. */
+interface MemSample {
+  /** In use by apps — `total - available`. */
+  apps: number;
+  /** Buffers + cached. */
+  cache: number;
+  /** Whatever is left of `available`. */
+  free: number;
+  /** Swap in use. */
+  swap: number;
+}
+
+function memSample(m: MemoryInfo): MemSample {
+  const used = Math.max(0, m.total - m.available);
+  // `available` already counts the reclaimable cache on modern kernels, so
+  // the cache slice has to be clamped to it or the parts would not add up.
+  const cache = Math.max(0, Math.min(m.buffers + m.cached, m.available));
+  const free = Math.max(0, m.available - cache);
+  return { apps: used, cache, free, swap: Math.max(0, m.swapTotal - m.swapFree) };
+}
+
+/** Append to a fixed-length ring buffer of samples. */
+function push<T>(buf: T[], sample: T, max = HISTORY_MAX): T[] {
+  const next = buf.length >= max ? buf.slice(buf.length - max + 1) : buf.slice();
+  next.push(sample);
+  return next;
+}
+
 // ── Formatters ──────────────────────────────────────────────────────────────
 
 function fmtBytes(kib: number): string {
@@ -49,9 +85,22 @@ function fmtPercent(v: number | null): string {
   return v === null ? "—" : `${v.toFixed(1)}%`;
 }
 
+/**
+ * Axis formatter for the memory chart. Picks one unit for the whole axis
+ * from the maximum, so the labels read "0 GiB … 8.00 GiB" instead of
+ * mixing "0 KiB" with "8.00 GiB".
+ */
+function fmtMemAxis(maxKib: number): (v: number) => string {
+  const gib = maxKib >= 1024 * 1024;
+  const mib = !gib && maxKib >= 1024;
+  const div = gib ? 1024 * 1024 : mib ? 1024 : 1;
+  const unit = gib ? "GiB" : mib ? "MiB" : "KiB";
+  return (v: number) => `${(v / div).toFixed(gib || mib ? 2 : 0)} ${unit}`;
+}
+
 // ── Component ───────────────────────────────────────────────────────────────
 
-export function SystemMonitorPanel({ session: _session }: Props) {
+export function SystemMonitorPanel({ session }: Props) {
   const [tab, setTab] = useState<Tab>("general");
   const [intervalMs, setIntervalMs] = useState<number>(2000);
   const [paused, setPaused] = useState(false);
@@ -62,6 +111,19 @@ export function SystemMonitorPanel({ session: _session }: Props) {
   const [procs, setProcs] = useState<ProcessInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdate, setLastUpdate] = useState<number>(0);
+
+  // ── Chart history ────────────────────────────────────────────────────────
+  // One entry per tick. The charts need the *past*, not the present, so
+  // these ring buffers are what turns the old bars into curves.
+  const [cpuHistory, setCpuHistory] = useState<number[][]>([]);
+  const [memHistory, setMemHistory] = useState<MemSample[]>([]);
+
+  // A new device means the old history describes a different machine.
+  useEffect(() => {
+    setCpuHistory([]);
+    setMemHistory([]);
+    prevCpuRef.current = null;
+  }, [session]);
 
   // ── Tick: fetch cpu, mem, procs in parallel ──────────────────────────────
   const prevCpuRef = useRef<CpuStats | null>(null);
@@ -82,6 +144,13 @@ export function SystemMonitorPanel({ session: _session }: Props) {
       setProcs(nextProcs);
       setLastUpdate(Date.now());
       setError(null);
+      // The very first tick has no previous sample to diff against, so
+      // every percentage is null — there is nothing to plot yet.
+      if (pcts.some((v) => v !== null)) {
+        const row = pcts.map((v) => v ?? 0);
+        setCpuHistory((prev) => push(prev, row));
+        setMemHistory((prev) => push(prev, memSample(nextMem)));
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -190,6 +259,9 @@ export function SystemMonitorPanel({ session: _session }: Props) {
           cpu={cpu}
           cpuPct={cpuPct}
           mem={mem}
+          cpuHistory={cpuHistory}
+          memHistory={memHistory}
+          intervalMs={intervalMs}
         />
       )}
       {tab === "processes" && (
@@ -211,67 +283,224 @@ interface GeneralTabProps {
   cpu: CpuStats | null;
   cpuPct: (number | null)[] | null;
   mem: MemoryInfo | null;
+  cpuHistory: number[][];
+  memHistory: MemSample[];
+  intervalMs: number;
 }
 
-function GeneralTab({ cpu, cpuPct, mem }: GeneralTabProps) {
+/** GNOME's memory colours: apps blue, cache green, free grey. */
+const MEM_COLORS = { apps: "#3584e4", cache: "#33d17a", free: "#c0c4cc" };
+
+function GeneralTab({
+  cpu,
+  cpuPct,
+  mem,
+  cpuHistory,
+  memHistory,
+  intervalMs,
+}: GeneralTabProps) {
+  const [cpuMode, setCpuMode] = useState<"all" | "total">("all");
+  /** Index of the core the chart is zoomed into, or null for all of them. */
+  const [focusCore, setFocusCore] = useState<number | null>(null);
+
+  const cores = cpu?.perCpu ?? [];
+  const coreCount = cores.length;
+
+  // ── CPU series ───────────────────────────────────────────────────────────
+  // "All CPUs" stacks one band per core (GNOME's Resources default).
+  // "Total" collapses them into a single band. Clicking a core in the
+  // legend zooms into just that one — with eight cores the stacked bands
+  // are thin, and this is how GNOME lets you actually read one of them.
+  const cpuSeries = useMemo(() => {
+    if (!coreCount) return [];
+    if (cpuMode === "total") {
+      const totals = cpuHistory.map((row) =>
+        row.reduce((a, b) => a + b, 0) / Math.max(1, row.length),
+      );
+      return [
+        {
+          key: "total",
+          label: "CPU",
+          color: "#3584e4",
+          values: totals,
+        },
+      ];
+    }
+    if (focusCore !== null && focusCore < coreCount) {
+      return [
+        {
+          key: cores[focusCore].label,
+          label: `CPU${focusCore + 1}`,
+          color: coreColor(focusCore),
+          values: cpuHistory.map((row) => row[focusCore] ?? 0),
+        },
+      ];
+    }
+    return cores.map((core, i) => ({
+      key: core.label,
+      label: `CPU${i + 1}`,
+      color: coreColor(i),
+      values: cpuHistory.map((row) => row[i] ?? 0),
+    }));
+  }, [cpuHistory, coreCount, cpuMode, cores, focusCore]);
+
+  const legendItems = useMemo(() => {
+    if (cpuMode === "total") return [];
+    return cores.map((core, i) => ({
+      label: `CPU${i + 1}`,
+      color: coreColor(i),
+      value: fmtPercent(cpuPct?.[i] ?? null),
+      active: focusCore === i,
+    }));
+  }, [cores, cpuPct, cpuMode, focusCore]);
+
+  // ── Memory series ────────────────────────────────────────────────────────
+  const memSeries = useMemo(
+    () => [
+      {
+        key: "apps",
+        label: "Applications",
+        color: MEM_COLORS.apps,
+        values: memHistory.map((s) => s.apps),
+      },
+      {
+        key: "cache",
+        label: "Cache",
+        color: MEM_COLORS.cache,
+        values: memHistory.map((s) => s.cache),
+      },
+      {
+        key: "free",
+        label: "Free",
+        color: MEM_COLORS.free,
+        values: memHistory.map((s) => s.free),
+      },
+    ],
+    [memHistory],
+  );
+
+  const memTotal = mem?.total ?? 0;
   const memUsedPct = mem && mem.total > 0
     ? Math.max(0, Math.min(100, ((mem.total - mem.available) / mem.total) * 100))
     : 0;
+  const memSwapUsed = mem ? Math.max(0, mem.swapTotal - mem.swapFree) : 0;
+
+  // How far back the chart reaches, for the x-axis labels.
+  const windowSec = Math.round((cpuHistory.length * intervalMs) / 1000);
 
   return (
     <div className="monitor-general">
+      {/* ── CPU ────────────────────────────────────────────────────────── */}
       <section className="monitor-section">
-        <h3>CPU ({cpu ? cpu.perCpu.length : "—"}{cpu ? "" : ""})</h3>
-        {!cpu && (
-          <p className="muted">Sampling…</p>
-        )}
-        {cpu && cpu.perCpu.length === 0 && (
+        <div className="monitor-section-head">
+          <h3>CPU ({coreCount || "—"})</h3>
+          {coreCount > 1 && (
+            <div className="monitor-seg" role="group" aria-label="CPU chart mode">
+              <button
+                type="button"
+                className={`monitor-seg-btn${cpuMode === "all" ? " is-active" : ""}`}
+                onClick={() => setCpuMode("all")}
+                aria-pressed={cpuMode === "all"}
+              >
+                All CPUs
+              </button>
+              <button
+                type="button"
+                className={`monitor-seg-btn${cpuMode === "total" ? " is-active" : ""}`}
+                onClick={() => setCpuMode("total")}
+                aria-pressed={cpuMode === "total"}
+              >
+                Total
+              </button>
+            </div>
+          )}
+        </div>
+
+        {!cpu && <p className="muted">Sampling…</p>}
+        {cpu && coreCount === 0 && (
           <p className="muted">No per-core stats available.</p>
         )}
-        <ul className="monitor-cpu-list">
-          {cpu?.perCpu.map((core, i) => {
-            const pct = cpuPct?.[i] ?? null;
-            return (
-              <li key={core.label} className="monitor-cpu-row">
-                <span className="monitor-cpu-label">{core.label.replace(/^cpu/, "CPU ")}</span>
-                <div className="monitor-bar">
-                  <div
-                    className="monitor-bar-fill"
-                    style={{ width: pct === null ? "0%" : `${pct}%` }}
-                    data-level={pct === null ? "idle" : pct >= 80 ? "high" : pct >= 50 ? "mid" : "low"}
-                  />
-                </div>
-                <span className="monitor-cpu-pct">{fmtPercent(pct)}</span>
-              </li>
-            );
-          })}
-        </ul>
+
+        {coreCount > 0 && (
+          <>
+            <StackedAreaChart
+              series={cpuSeries}
+              /* Every core contributes up to 100 %, so the stack has to be
+                 scaled by the core count for the top of it to read as the
+                 average load. This is what GNOME does. A single focused
+                 core is not scaled — it gets the full 0-100 % axis. */
+              scale={
+                cpuMode === "total" ? 1 : focusCore !== null ? 1 : coreCount
+              }
+              max={100}
+              height={170}
+              ticks={[0, 20, 40, 60, 80, 100]}
+              formatTick={(v) => `${Math.round(v)} %`}
+              xLabels={
+                windowSec > 0
+                  ? [`${windowSec}s ago`, `${Math.round(windowSec / 2)}s ago`, "now"]
+                  : undefined
+              }
+              emptyLabel="Waiting for the second sample…"
+            />
+            {cpuMode === "all" && (
+              <ChartLegend
+                items={legendItems}
+                onSelect={(i) =>
+                  setFocusCore((prev) => (prev === i ? null : i))
+                }
+              />
+            )}
+            {focusCore !== null && (
+              <button
+                type="button"
+                className="monitor-focus-clear"
+                onClick={() => setFocusCore(null)}
+              >
+                Show all CPUs
+              </button>
+            )}
+          </>
+        )}
       </section>
 
+      {/* ── Memory ─────────────────────────────────────────────────────── */}
       <section className="monitor-section">
-        <h3>Memory</h3>
+        <div className="monitor-section-head">
+          <h3>Memory and Swap</h3>
+          {mem && (
+            <span className="monitor-mem-header">
+              <strong>{fmtBytes(mem.total - mem.available)}</strong>
+              <span className="muted"> / {fmtBytes(mem.total)} used</span>
+              <span className="muted"> ({memUsedPct.toFixed(1)}%)</span>
+            </span>
+          )}
+        </div>
+
         {!mem ? (
           <p className="muted">Sampling…</p>
         ) : (
           <>
-            <div className="monitor-mem-header">
-              <span>
-                <strong>{fmtBytes(mem.total - mem.available)}</strong>
-                <span className="muted"> / {fmtBytes(mem.total)} used</span>
-              </span>
-              <span className="muted">{memUsedPct.toFixed(1)}%</span>
-            </div>
-            <div className="monitor-bar">
-              <div
-                className="monitor-bar-fill"
-                style={{ width: `${memUsedPct}%` }}
-                data-level={
-                  memUsedPct >= 90 ? "high"
-                  : memUsedPct >= 70 ? "mid"
-                  : "low"
-                }
-              />
-            </div>
+            <StackedAreaChart
+              series={memSeries}
+              max={memTotal || 1}
+              height={150}
+              ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * (memTotal || 1))}
+              formatTick={fmtMemAxis(memTotal)}
+              xLabels={
+                windowSec > 0
+                  ? [`${windowSec}s ago`, `${Math.round(windowSec / 2)}s ago`, "now"]
+                  : undefined
+              }
+              emptyLabel="Waiting for the second sample…"
+            />
+            <ChartLegend
+              items={[
+                { label: "Applications", color: MEM_COLORS.apps, value: fmtBytes(mem.total - mem.available) },
+                { label: "Cache", color: MEM_COLORS.cache, value: fmtBytes(Math.min(mem.buffers + mem.cached, mem.available)) },
+                { label: "Free", color: MEM_COLORS.free, value: fmtBytes(mem.available - Math.min(mem.buffers + mem.cached, mem.available)) },
+              ]}
+            />
             <dl className="monitor-mem-meta">
               <dt>Available</dt>
               <dd>
@@ -290,7 +519,7 @@ function GeneralTab({ cpu, cpuPct, mem }: GeneralTabProps) {
               <dd>{fmtBytes(mem.dirty)}</dd>
               <dt>Swap</dt>
               <dd>
-                {fmtBytes(mem.swapTotal - mem.swapFree)} / {fmtBytes(mem.swapTotal)}
+                {fmtBytes(memSwapUsed)} / {fmtBytes(mem.swapTotal)}
               </dd>
             </dl>
           </>

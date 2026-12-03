@@ -1,0 +1,332 @@
+"use client";
+
+// ── ResourceChart ────────────────────────────────────────────────────────────
+//
+// Stacked area charts for the System Monitor, modelled on GNOME 47's
+// Resources app (GNOME System Monitor): every resource gets its own
+// chart, and the CPU chart stacks one coloured band per logical core.
+//
+// Two details that matter for the look:
+//
+//   * The curves are monotone-cubic interpolated (Fritsch–Carlson), not
+//     straight segments. A plain spline overshoots, so a core that pinned
+//     at 80% would draw a peak above 80% — which reads as a bug in a
+//     resource meter. Monotone cubic cannot overshoot.
+//   * The per-core stack is scaled by the core count, so the top of the
+//     stack is the *average* load across the cores (0-100%), exactly like
+//     GNOME. Without that, eight cores at 50% would draw a stack 400%
+//     tall and the axis would have to run to 800%.
+
+import { useEffect, useRef, useState } from "react";
+
+/**
+ * GNOME Resources' per-core palette, sampled pixel-for-pixel from the
+ * legend swatches in the app's own screenshot (Adwaita hues). Twelve
+ * distinct colours that stay apart from each other; the four extra
+ * entries cover unusually big machines before the palette cycles.
+ */
+export const CORE_PALETTE = [
+  "#e01b24", // red
+  "#ff7800", // orange
+  "#f6d32d", // yellow
+  "#33d17a", // green
+  "#26a269", // dark green
+  "#62a0ea", // light blue
+  "#1c71d8", // blue
+  "#613583", // dark purple
+  "#9141ac", // purple
+  "#c061cb", // magenta
+  "#ffbe6f", // light orange
+  "#f9f06b", // light yellow
+  "#1a5fb4", // deep blue
+  "#c64600", // burnt orange
+  "#0997b3", // cyan
+  "#7a5c2e", // brown
+];
+
+/** Colour for core `i` — cycles once the palette runs out. */
+export function coreColor(i: number): string {
+  return CORE_PALETTE[i % CORE_PALETTE.length];
+}
+
+// ── Geometry helpers ────────────────────────────────────────────────────────
+
+interface Pt {
+  x: number;
+  y: number;
+}
+
+/**
+ * Fritsch–Carlson monotone cubic interpolation.
+ *
+ * Returns the `C …` segments only; the caller supplies the `M` (start)
+ * and, for closed areas, the `L` back to the baseline.
+ */
+function monotoneCurves(pts: Pt[]): string {
+  const n = pts.length;
+  if (n < 2) return "";
+  const dx: number[] = [];
+  const slope: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx[i] = pts[i + 1].x - pts[i].x || 1e-6;
+    slope[i] = (pts[i + 1].y - pts[i].y) / dx[i];
+  }
+  // Tangents.
+  const m: number[] = new Array(n);
+  m[0] = slope[0];
+  m[n - 1] = slope[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (slope[i - 1] * slope[i] <= 0) {
+      m[i] = 0;
+    } else {
+      const w1 = 2 * dx[i] + dx[i - 1];
+      const w2 = dx[i] + 2 * dx[i - 1];
+      m[i] = (w1 + w2) / (w1 / slope[i - 1] + w2 / slope[i]);
+    }
+  }
+  let d = "";
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    d +=
+      ` C ${fmt(pts[i].x + h)} ${fmt(pts[i].y + m[i] * h)}` +
+      ` ${fmt(pts[i + 1].x - h)} ${fmt(pts[i + 1].y - m[i + 1] * h)}` +
+      ` ${fmt(pts[i + 1].x)} ${fmt(pts[i + 1].y)}`;
+  }
+  return d;
+}
+
+/** `M x y` + the monotone curves. */
+function monotonePath(pts: Pt[]): string {
+  if (!pts.length) return "";
+  return `M ${fmt(pts[0].x)} ${fmt(pts[0].y)}${monotoneCurves(pts)}`;
+}
+
+function fmt(n: number): string {
+  return (Math.round(n * 100) / 100).toString();
+}
+
+// ── StackedAreaChart ─────────────────────────────────────────────────────────
+
+export interface ChartSeries {
+  key: string;
+  label: string;
+  color: string;
+  /** One value per sample, oldest first. */
+  values: number[];
+}
+
+interface StackedAreaChartProps {
+  series: ChartSeries[];
+  /** Y-axis maximum, in the same unit as the series values. */
+  max: number;
+  /**
+   * Divide every band by this before stacking. GNOME stacks per-core CPU
+   * usage and scales by the core count so the top of the stack is the
+   * average load (0-100%) rather than "800%".
+   */
+  scale?: number;
+  height?: number;
+  /** Y ticks; defaults to 0/25/50/75/100 % of `max`. */
+  ticks?: number[];
+  formatTick?: (v: number) => string;
+  /** Labels under the x axis, oldest → newest. */
+  xLabels?: string[];
+  emptyLabel?: string;
+}
+
+const Y_LABEL_W = 42;
+const X_LABEL_H = 16;
+
+export function StackedAreaChart({
+  series,
+  max,
+  scale = 1,
+  height = 150,
+  ticks,
+  formatTick,
+  xLabels,
+  emptyLabel = "Collecting data…",
+}: StackedAreaChartProps) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    setWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+
+  const samples = series.length
+    ? Math.max(...series.map((s) => s.values.length))
+    : 0;
+
+  const plotW = Math.max(0, width - Y_LABEL_W);
+  const plotH = Math.max(0, height - X_LABEL_H);
+
+  const xAt = (i: number) =>
+    samples <= 1 ? plotW : (i / (samples - 1)) * plotW;
+  const yAt = (v: number) => plotH - (Math.max(0, Math.min(max, v)) / max) * plotH;
+
+  // Cumulative stack: cum[k][i] is the top edge of series k at sample i.
+  const cum: number[][] = [];
+  const running = new Array<number>(samples).fill(0);
+  for (const s of series) {
+    const top = new Array<number>(samples);
+    for (let i = 0; i < samples; i++) {
+      running[i] += (s.values[i] ?? 0) / scale;
+      top[i] = running[i];
+    }
+    cum.push(top);
+  }
+
+  const baseline: Pt[] = Array.from({ length: samples }, (_, i) => ({
+    x: xAt(i),
+    y: plotH,
+  }));
+
+  const tickValues = ticks ?? [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
+  const fmtTick = formatTick ?? ((v: number) => `${Math.round(v)}%`);
+
+  return (
+    <div className="rc-wrap" ref={wrapRef}>
+      {width > 0 && (
+        <svg
+          className="rc-svg"
+          width={width}
+          height={height}
+          role="img"
+          aria-label={`Stacked area chart, ${series.length} series`}
+        >
+          {/* Gridlines + y labels (GNOME puts the scale on the right). */}
+          {tickValues.map((t) => (
+            <g key={t}>
+              <line
+                className="rc-grid"
+                x1={0}
+                x2={plotW}
+                y1={yAt(t)}
+                y2={yAt(t)}
+              />
+              <text className="rc-ylabel" x={plotW + 6} y={yAt(t) + 3.5}>
+                {fmtTick(t)}
+              </text>
+            </g>
+          ))}
+
+          {/* Plot frame */}
+          <rect
+            className="rc-frame"
+            x={0.5}
+            y={0.5}
+            width={Math.max(0, plotW - 1)}
+            height={Math.max(0, plotH - 1)}
+          />
+
+          {/* Bands, bottom-most first so the stack reads in legend order. */}
+          {series.map((s, k) => {
+            if (samples === 0) return null;
+            const topPts: Pt[] = Array.from({ length: samples }, (_, i) => ({
+              x: xAt(i),
+              y: yAt(cum[k][i]),
+            }));
+            const bottomPts: Pt[] =
+              k === 0
+                ? baseline
+                : Array.from({ length: samples }, (_, i) => ({
+                    x: xAt(i),
+                    y: yAt(cum[k - 1][i]),
+                  }));
+            const reversed = [...bottomPts].reverse();
+            const area =
+              `${monotonePath(topPts)} L ${fmt(reversed[0].x)} ${fmt(reversed[0].y)}` +
+              `${monotoneCurves(reversed)} Z`;
+            return (
+              <g key={s.key}>
+                <path className="rc-area" d={area} fill={s.color} />
+                <path className="rc-line" d={monotonePath(topPts)} stroke={s.color} />
+              </g>
+            );
+          })}
+
+          {/* X labels — the first sits on the left edge and the last on the
+              right edge, so "now" really is at "now". */}
+          {xLabels?.map((label, i) => {
+            const last = xLabels.length - 1;
+            const idx = samples <= 1 ? 0 : (i / (last || 1)) * (samples - 1);
+            const anchor =
+              i === 0 ? "start" : i === last ? "end" : "middle";
+            return (
+              <text
+                key={label + i}
+                className="rc-xlabel"
+                style={{ textAnchor: anchor }}
+                x={xAt(idx)}
+                y={height - 4}
+              >
+                {label}
+              </text>
+            );
+          })}
+        </svg>
+      )}
+      {samples === 0 && <div className="rc-empty muted">{emptyLabel}</div>}
+    </div>
+  );
+}
+
+// ── ChartLegend ──────────────────────────────────────────────────────────────
+
+export interface LegendItem {
+  label: string;
+  color: string;
+  value: string;
+  /** Highlighted — this is the core the chart is zoomed into. */
+  active?: boolean;
+}
+
+interface ChartLegendProps {
+  items: LegendItem[];
+  /**
+   * When given, the legend becomes clickable and calls back with the
+   * index of the clicked entry. GNOME lets you click a processor in the
+   * legend to look at that core on its own.
+   */
+  onSelect?: (index: number) => void;
+}
+
+/**
+ * GNOME's legend: a coloured swatch, the name, and the current value,
+ * laid out column-first (CPU1, CPU2, CPU3 down the first column).
+ */
+export function ChartLegend({ items, onSelect }: ChartLegendProps) {
+  if (!items.length) return null;
+  const cols = Math.min(4, items.length);
+  const rows = Math.ceil(items.length / cols);
+  return (
+    <div
+      className="rc-legend"
+      style={{
+        gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+        gridTemplateRows: `repeat(${rows}, auto)`,
+      }}
+    >
+      {items.map((it, i) => (
+        <button
+          type="button"
+          className={`rc-legend-item${it.active ? " is-active" : ""}`}
+          key={it.label}
+          onClick={onSelect ? () => onSelect(i) : undefined}
+          disabled={!onSelect}
+          title={onSelect ? `Show only ${it.label}` : undefined}
+        >
+          <span className="rc-swatch" style={{ background: it.color }} />
+          <span className="rc-legend-label">{it.label}</span>
+          <span className="rc-legend-value">{it.value}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
