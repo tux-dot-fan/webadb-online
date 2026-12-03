@@ -1672,6 +1672,9 @@ section.panel .panel-desc {
   padding: 4px 8px;
   border-radius: 5px;
   transition: background 0.12s, color 0.12s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .fm-view-btn:hover {
   color: var(--text);
@@ -1806,6 +1809,10 @@ section.panel .panel-desc {
 }
 .fm-settings-icon {
   font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
 }
 .fm-settings-title {
   flex: 1;
@@ -2128,6 +2135,9 @@ section.panel .panel-desc {
   max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .fm-breadcrumb-btn:hover {
   background: var(--border);

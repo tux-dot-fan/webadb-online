@@ -981,14 +981,14 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                 disabled={busy || cwd === "/"}
                 title="Parent folder"
                 aria-label="Go to parent folder"
-              >▲</button>
+              ><FmIcon name="up" size={17} /></button>
               <button
                 className="fm-icon-btn"
                 onClick={() => void list(cwd)}
                 disabled={busy}
                 title="Refresh"
                 aria-label="Refresh"
-              >↺</button>
+              ><FmIcon name="refresh" size={16} /></button>
             </div>
 
             {/* Breadcrumb (double-click to edit path) */}
@@ -1033,7 +1033,7 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                       }}
                       title={seg === "/" ? "Root" : seg}
                     >
-                      {seg === "/" ? "📁" : seg}
+                      {seg === "/" ? <FmIcon name="folder" size={14} /> : seg}
                     </button>
                   </span>
                 ))
@@ -1050,7 +1050,7 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                   title="List view"
                   aria-pressed={viewMode === "list"}
                 >
-                  ☰
+                  <FmIcon name="list" size={15} />
                 </button>
                 <button
                   className={`fm-view-btn${viewMode === "grid" ? " active" : ""}`}
@@ -1058,7 +1058,7 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                   title="Icon view"
                   aria-pressed={viewMode === "grid"}
                 >
-                  ▦
+                  <FmIcon name="grid" size={15} />
                 </button>
               </div>
               <button
@@ -1070,7 +1070,7 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                 title={selectMode ? "Exit selection mode" : "Select multiple files"}
                 aria-pressed={selectMode}
               >
-                ✓
+                <FmIcon name="check" size={16} />
               </button>
               <button
                 className="fm-icon-btn"
@@ -1078,10 +1078,10 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                 title="File Manager settings"
                 aria-label="File Manager settings"
               >
-                ⚙
+                <FmIcon name="gear" size={17} />
               </button>
               <label className="fm-upload-btn" title={uploading ? "Uploading…" : "Upload file here"}>
-                {uploading ? <span className="fm-uploading-dot">⬤</span> : <span>⬆ Upload</span>}
+                {uploading ? <span className="fm-uploading-dot">⬤</span> : (<><FmIcon name="upload" size={13} /><span>Upload</span></>)}
                 <input type="file" onChange={(e) => void onUpload(e)} disabled={uploading} style={{ display: "none" }} />
               </label>
             </div>
@@ -1324,6 +1324,85 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
   );
 }
 
+// ── Toolbar icons ───────────────────────────────────────────────────────────
+//
+// These used to be unicode characters (▲ ↺ ☰ ▦ ✓ ⚙). That looked fine for
+// the arrows, but ⚙ falls back to an emoji glyph on most platforms: it
+// renders as a tiny grey pictogram floating in the middle of the button,
+// because emoji glyphs carry their own padding inside the em box. SVG
+// scales to the box it is given and inherits `currentColor`, so the icon
+// fills the button and follows the theme automatically.
+
+type FmIconName =
+  | "up"
+  | "refresh"
+  | "list"
+  | "grid"
+  | "check"
+  | "gear"
+  | "upload"
+  | "folder";
+
+function FmIcon({ name, size = 16 }: { name: FmIconName; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+      style={{ display: "block" }}
+    >
+      {name === "up" && <path d="M12 19V5M5 12l7-7 7 7" />}
+      {name === "refresh" && (
+        <>
+          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+          <path d="M21 3v5h-5" />
+        </>
+      )}
+      {name === "list" && (
+        <>
+          <path d="M8 6h13M8 12h13M8 18h13" />
+          <path d="M3 6h.01M3 12h.01M3 18h.01" />
+        </>
+      )}
+      {name === "grid" && (
+        <>
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+        </>
+      )}
+      {name === "check" && <path d="M20 6 9 17l-5-5" />}
+      {name === "gear" && (
+        // Filled, not stroked: an outlined gear at 17px turns into a thin
+        // spider that reads as half the size of the solid one.
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.31-.08.63-.08.94s.02.63.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.04.24.24.41.48.41h4c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"
+        />
+      )}
+      {name === "upload" && (
+        <>
+          <path d="M12 16V4" />
+          <path d="m7 9 5-5 5 5" />
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        </>
+      )}
+      {name === "folder" && (
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      )}
+    </svg>
+  );
+}
+
 // ── SettingsDialog ──────────────────────────────────────────────────────────
 //
 // macOS System-Settings style sheet. Changes apply immediately (they are
@@ -1380,7 +1459,7 @@ function SettingsDialog({ settings, onChange, onClose }: SettingsDialogProps) {
     >
       <div className="fm-settings" role="dialog" aria-modal="true" aria-label="File Manager settings">
         <div className="fm-settings-head">
-          <span className="fm-settings-icon" aria-hidden="true">⚙</span>
+          <span className="fm-settings-icon" aria-hidden="true"><FmIcon name="gear" size={16} /></span>
           <span className="fm-settings-title">File Manager Settings</span>
           <button className="fm-settings-close" onClick={onClose} aria-label="Close settings">✕</button>
         </div>
