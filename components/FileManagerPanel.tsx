@@ -607,14 +607,6 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
   } | null>(null);
   /** Set when a marquee ends, so the click right after it is ignored. */
   const marqueeEndRef = useRef(0);
-  /**
-   * The selection, mirrored into a ref: the mouseup handler lives on the
-   * window and must not be re-created on every selection change.
-   */
-  const selectedRef = useRef<Set<string>>(selected);
-  useEffect(() => {
-    selectedRef.current = selected;
-  }, [selected]);
 
   /** True if a marquee just ended — the click that follows must be ignored. */
   const justMarqueed = () => Date.now() - marqueeEndRef.current < 250;
@@ -681,9 +673,7 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
             hits.add(name);
           }
         });
-      const next = drag.additive ? new Set([...drag.base, ...hits]) : hits;
-      selectedRef.current = next;
-      setSelected(next);
+      setSelected(drag.additive ? new Set([...drag.base, ...hits]) : hits);
 
       // Draw the rectangle in the scroll container's own coordinates, so
       // it scrolls with the content.
@@ -708,10 +698,10 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
         // the rectangle already decided the selection.
         marqueeEndRef.current = Date.now();
         setLastSelected(null);
-        // Switching to select mode shows the checkboxes and the action
-        // bar, which moves the rows — so it happens here, after the
-        // rectangle is gone, and never in the middle of the drag.
-        if (selectedRef.current.size > 0) setSelectMode(true);
+        // Note: the rectangle does NOT switch on the checkbox mode. The
+        // two are separate ways of selecting — dragging a range is a
+        // gesture on its own, the checkboxes are an explicit mode you
+        // turn on from the toolbar.
       }
     };
 
@@ -1215,7 +1205,11 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                   if (selectMode) exitSelectMode();
                   else setSelectMode(true);
                 }}
-                title={selectMode ? "Exit selection mode" : "Select multiple files"}
+                title={
+                  selectMode
+                    ? "Hide the checkboxes"
+                    : "Show checkboxes to tick files one by one"
+                }
                 aria-pressed={selectMode}
               >
                 <FmIcon name="check" size={16} />
@@ -1249,6 +1243,14 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
               {selected.size > 0 && !marquee && (
                 <div className="fm-sel-bar" style={{ marginTop: 6 }}>
                   <span className="fm-sel-count">{selected.size} selected</span>
+                  {!selectMode && (
+                    // Marquee and checkboxes are two separate ways of
+                    // selecting — say so, otherwise the ticked boxes and
+                    // a dragged-out range look like the same mode.
+                    <span className="muted fm-sel-hint">
+                      drag to select a range
+                    </span>
+                  )}
                   <button className="fm-sel-btn" onClick={() => void navigator.clipboard.writeText([...selected].map((n) => `"${n}"`).join(" "))}>📋 Copy Names</button>
                   <button className="fm-sel-btn" onClick={() => void navigator.clipboard.writeText(selected.has("..") ? "" : [...selected].map((n) => fullPath(cwd, n)).join("\n"))}>🔗 Copy Paths</button>
                   <button className="fm-sel-btn danger" onClick={deleteSelected}>🗑 Delete</button>
