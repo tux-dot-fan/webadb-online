@@ -2356,6 +2356,25 @@ section.panel .panel-desc {
   flex: 1;
   overflow: auto;
   min-width: 0;
+  position: relative;
+}
+
+/* The rubber-band rectangle. Absolutely positioned inside .fm-main, so
+   it scrolls with the content instead of floating over the viewport. */
+.fm-marquee {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+/* The item area. No text selection — dragging draws a rectangle, and a
+   half-selected file name would look like a mistake. */
+.fm-items {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* ── Context menu ────────────────────────────────────────────────────────── */

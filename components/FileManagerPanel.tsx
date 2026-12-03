@@ -579,6 +579,150 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
   function clearSelection() { setSelected(new Set()); setLastSelected(null); }
   function exitSelectMode() { setSelectMode(false); clearSelection(); }
 
+  // ── Rubber-band (marquee) selection ───────────────────────────────────────
+  // Both views can be multi-selected by dragging a rectangle over the
+  // items, the way Finder does. The drag is tracked on the window, so it
+  // keeps working when the pointer leaves the panel, and the rectangle is
+  // measured against the item elements — the same code path serves the
+  // list rows and the grid tiles.
+  const itemsRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const [marquee, setMarquee] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    currentX: number;
+    currentY: number;
+    /** True once the pointer moved far enough to be a drag, not a click. */
+    active: boolean;
+    /** Ctrl/Shift held at mousedown — add to the selection, don't replace it. */
+    additive: boolean;
+    /** The selection as it was when the drag started. */
+    base: Set<string>;
+  } | null>(null);
+  /** Set when a marquee ends, so the click right after it is ignored. */
+  const marqueeEndRef = useRef(0);
+  /**
+   * The selection, mirrored into a ref: the mouseup handler lives on the
+   * window and must not be re-created on every selection change.
+   */
+  const selectedRef = useRef<Set<string>>(selected);
+  useEffect(() => {
+    selectedRef.current = selected;
+  }, [selected]);
+
+  /** True if a marquee just ended — the click that follows must be ignored. */
+  const justMarqueed = () => Date.now() - marqueeEndRef.current < 250;
+
+  const onItemsMouseDown = (e: React.MouseEvent) => {
+    // Only the left button draws a rectangle; the right one opens the
+    // context menu.
+    if (e.button !== 0) return;
+    // Controls keep their own behaviour (the checkbox, buttons, links),
+    // and the toolbar and the action bar are not part of the item area.
+    if (
+      (e.target as HTMLElement).closest(
+        "input, button, a, select, textarea, [role='button'], .fm-toolbar, .fm-sel-bar",
+      )
+    ) {
+      return;
+    }
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      currentX: e.clientX,
+      currentY: e.clientY,
+      active: false,
+      additive: e.ctrlKey || e.metaKey || e.shiftKey,
+      base: new Set(selected),
+    };
+  };
+
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      drag.currentX = e.clientX;
+      drag.currentY = e.clientY;
+      const dx = drag.currentX - drag.startX;
+      const dy = drag.currentY - drag.startY;
+      // A couple of pixels of movement is still a click, not a drag.
+      if (!drag.active) {
+        if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+        drag.active = true;
+      }
+      e.preventDefault();
+
+      const left = Math.min(drag.startX, drag.currentX);
+      const top = Math.min(drag.startY, drag.currentY);
+      const width = Math.abs(dx);
+      const height = Math.abs(dy);
+
+      // Which items does the rectangle cover? A row counts as covered when
+      // the rectangle overlaps it at all.
+      const hits = new Set<string>();
+      itemsRef.current
+        ?.querySelectorAll<HTMLElement>("[data-fm-name]")
+        .forEach((node) => {
+          const name = node.getAttribute("data-fm-name");
+          if (!name) return;
+          const r = node.getBoundingClientRect();
+          if (
+            r.right > left &&
+            r.left < left + width &&
+            r.bottom > top &&
+            r.top < top + height
+          ) {
+            hits.add(name);
+          }
+        });
+      const next = drag.additive ? new Set([...drag.base, ...hits]) : hits;
+      selectedRef.current = next;
+      setSelected(next);
+
+      // Draw the rectangle in the scroll container's own coordinates, so
+      // it scrolls with the content.
+      const main = mainRef.current;
+      if (main) {
+        const m = main.getBoundingClientRect();
+        setMarquee({
+          left: left - m.left + main.scrollLeft,
+          top: top - m.top + main.scrollTop,
+          width,
+          height,
+        });
+      }
+    };
+
+    const onUp = () => {
+      const drag = dragRef.current;
+      dragRef.current = null;
+      setMarquee(null);
+      if (drag?.active) {
+        // The click that ends the drag lands on an item too — ignore it,
+        // the rectangle already decided the selection.
+        marqueeEndRef.current = Date.now();
+        setLastSelected(null);
+        // Switching to select mode shows the checkboxes and the action
+        // bar, which moves the rows — so it happens here, after the
+        // rectangle is gone, and never in the middle of the drag.
+        if (selectedRef.current.size > 0) setSelectMode(true);
+      }
+    };
+
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, []);
+
   const list = useCallback(async (path: string) => {
     setBusy(true);
     setError(null);
@@ -970,7 +1114,11 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
       </aside>
 
       {/* ── Main area ─────────────────────────────────────────────── */}
-      <main className="fm-main">
+      <main
+        className="fm-main"
+        ref={mainRef}
+        onMouseDown={onItemsMouseDown}
+      >
         <section className="panel" style={{ margin: 0, padding: "10px 14px" }}>
           {/* ── Toolbar ── */}
           <div className="fm-toolbar">
@@ -1095,7 +1243,10 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
           {entries !== null && (
             <>
               {/* ── Selection action bar ── */}
-              {selected.size > 0 && (
+              {/* Hidden while a marquee is being drawn: the bar takes up
+                  a line and would shift the rows out from under the
+                  rectangle. */}
+              {selected.size > 0 && !marquee && (
                 <div className="fm-sel-bar" style={{ marginTop: 6 }}>
                   <span className="fm-sel-count">{selected.size} selected</span>
                   <button className="fm-sel-btn" onClick={() => void navigator.clipboard.writeText([...selected].map((n) => `"${n}"`).join(" "))}>📋 Copy Names</button>
@@ -1105,6 +1256,7 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                 </div>
               )}
 
+              <div className="fm-items" ref={itemsRef}>
               {viewMode === "grid" ? (
                 <div className="fm-grid" data-thumb={settings.thumbSize} style={{ marginTop: selected.size > 0 ? 6 : 6 }}>
                   {visibleEntries.length === 0 && (
@@ -1120,7 +1272,10 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                       <div
                         key={e.name}
                         className={`fm-grid-item${isSelected ? " selected" : ""}`}
+                        data-fm-name={e.name}
                         onClick={(evt) => {
+                          // A click that ends a marquee drag must not toggle.
+                          if (justMarqueed()) return;
                           if (selectMode) {
                             setSelected((prev) => {
                               const next = new Set(prev);
@@ -1195,7 +1350,10 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                 <div
                   key={e.name}
                   className={`row${isSelected ? " selected" : ""}${selectMode ? " sel-row" : " clickable"}`}
+                  data-fm-name={e.name}
                   onClick={(evt) => {
+                    // A click that ends a marquee drag must not toggle.
+                    if (justMarqueed()) return;
                     if (selectMode) {
                       // Toggle selection on checkbox click area or row click
                       setSelected((prev) => {
@@ -1266,7 +1424,22 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
               );})}
             </div>
               )}
+              </div>
             </>
+          )}
+
+          {/* The rubber-band rectangle, in the scroll container's own
+              coordinates so it scrolls with the content. */}
+          {marquee && (
+            <div
+              className="fm-marquee"
+              style={{
+                left: marquee.left,
+                top: marquee.top,
+                width: marquee.width,
+                height: marquee.height,
+              }}
+            />
           )}
 
           {entries === null && !error && !busy && (
