@@ -1725,6 +1725,37 @@ section.panel .panel-desc {
   overflow: hidden;
   background: var(--bg-elev-2);
 }
+/* Thumbnail size is a user setting — the grid carries it as data-thumb. */
+.fm-grid[data-thumb="sm"] .fm-grid-icon {
+  width: 38px;
+  height: 38px;
+  font-size: 21px;
+}
+.fm-grid[data-thumb="sm"] .fm-grid-icon-fallback {
+  font-size: 21px;
+}
+.fm-grid[data-thumb="md"] .fm-grid-icon {
+  width: 56px;
+  height: 56px;
+  font-size: 30px;
+}
+.fm-grid[data-thumb="md"] .fm-grid-icon-fallback {
+  font-size: 30px;
+}
+.fm-grid[data-thumb="lg"] .fm-grid-icon {
+  width: 88px;
+  height: 88px;
+  font-size: 44px;
+}
+.fm-grid[data-thumb="lg"] .fm-grid-icon-fallback {
+  font-size: 44px;
+}
+.fm-grid[data-thumb="sm"] {
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+}
+.fm-grid[data-thumb="lg"] {
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+}
 .fm-grid-icon img {
   width: 100%;
   height: 100%;
@@ -1749,6 +1780,180 @@ section.panel .panel-desc {
   grid-column: 1 / -1;
   padding: 12px 0;
   text-align: center;
+}
+
+/* ── File Manager settings sheet ─────────────────────────────────────────── */
+.fm-settings {
+  width: min(460px, 100%);
+  max-height: min(80vh, 640px);
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: preview-pop-in 0.16s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.fm-settings-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  flex-shrink: 0;
+}
+.fm-settings-icon {
+  font-size: 15px;
+}
+.fm-settings-title {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.fm-settings-close {
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+.fm-settings-close:hover {
+  background: var(--bg-elev-2);
+  color: var(--text);
+}
+.fm-settings-body {
+  padding: 6px 0;
+  overflow: auto;
+}
+.fm-set-group + .fm-set-group {
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.fm-set-group-title {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  padding: 8px 16px 4px;
+}
+.fm-set-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+.fm-set-row:hover {
+  background: var(--bg-elev-2);
+}
+.fm-set-row-static {
+  cursor: default;
+}
+.fm-set-row-static:hover {
+  background: transparent;
+}
+.fm-set-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fm-set-label {
+  font-size: 13px;
+  color: var(--text);
+}
+.fm-set-hint {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+/* macOS-style switch */
+.fm-switch {
+  flex-shrink: 0;
+  width: 38px;
+  height: 22px;
+  border-radius: 11px;
+  border: none;
+  background: var(--border);
+  cursor: pointer;
+  padding: 0;
+  position: relative;
+  transition: background 0.15s ease;
+}
+.fm-switch.on {
+  background: var(--accent);
+}
+.fm-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  transition: transform 0.15s ease;
+}
+.fm-switch.on .fm-switch-knob {
+  transform: translateX(16px);
+}
+/* Segmented control inside the sheet */
+.fm-set-seg {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+.fm-set-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 5px 10px;
+  border-radius: 5px;
+  transition: background 0.12s, color 0.12s;
+}
+.fm-set-seg-btn:hover {
+  color: var(--text);
+}
+.fm-set-seg-btn.active {
+  background: var(--bg-elev);
+  color: var(--accent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+.fm-settings-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  flex-shrink: 0;
+}
+.fm-settings-foot button {
+  padding: 6px 18px;
+  border-radius: 7px;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+}
+.fm-settings-foot button:hover {
+  filter: brightness(1.06);
 }
 
 /* ── Delete confirmation dialog (macOS-style sheet) ────────────────────── */

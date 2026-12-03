@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, type ChangeEvent, Fragment } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, type ChangeEvent, Fragment } from "react";
 import type { AdbSession } from "@/lib/adb-client";
 import { shellRemovePath } from "@/lib/adb-client";
 import { LinuxFileType } from "@yume-chan/adb";
@@ -99,6 +99,58 @@ const THUMB_CACHE_LIMIT = 120;
 
 type ViewMode = "list" | "grid";
 
+// ── Settings (hidden files, thumbnails) ────────────────────────────────────
+
+const SETTINGS_STORAGE_KEY = "webadb.fmgr.settings";
+
+type ThumbSize = "sm" | "md" | "lg";
+
+interface FmSettings {
+  /** Show dotfiles (`.nomedia`, `.git`, …). Default: hidden. */
+  showHidden: boolean;
+  /** Load real image thumbnails in the icon view. Default: on. */
+  showThumbnails: boolean;
+  /** Icon-view thumbnail size. */
+  thumbSize: ThumbSize;
+  /** Show the size line under each icon. */
+  showSizes: boolean;
+}
+
+const DEFAULT_SETTINGS: FmSettings = {
+  showHidden: false,
+  showThumbnails: true,
+  thumbSize: "md",
+  showSizes: true,
+};
+
+/** Pixel size of the thumbnail we decode, per icon-view size setting. */
+const THUMB_PX: Record<ThumbSize, number> = { sm: 96, md: 160, lg: 256 };
+
+function loadSettings(): FmSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<FmSettings>;
+      return {
+        showHidden: parsed.showHidden === true,
+        showThumbnails: parsed.showThumbnails !== false,
+        thumbSize:
+          parsed.thumbSize === "sm" || parsed.thumbSize === "lg"
+            ? parsed.thumbSize
+            : "md",
+        showSizes: parsed.showSizes !== false,
+      };
+    }
+  } catch { /* ignore */ }
+  return DEFAULT_SETTINGS;
+}
+
+function saveSettings(s: FmSettings) {
+  try {
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(s));
+  } catch { /* ignore */ }
+}
+
 /**
  * Read the saved view mode.
  *
@@ -192,16 +244,23 @@ function GridThumbnail({
   cwd,
   session,
   cache,
+  enabled = true,
+  px = 160,
 }: {
   entry: Entry;
   cwd: string;
   session: AdbSession;
   cache: Map<string, string>;
+  /** When false the type glyph is used and nothing is fetched over ADB. */
+  enabled?: boolean;
+  /** Decoded thumbnail size in pixels. */
+  px?: number;
 }) {
   const [url, setUrl] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   const isImage =
+    enabled &&
     entry.type === LinuxFileType.File &&
     PREVIEWABLE_IMAGE.includes(entry.name.toLowerCase().match(/\.[^.]+$/)?.[0] ?? "");
 
@@ -222,7 +281,7 @@ function GridThumbnail({
       try {
         const stream = session.adb.sync.read(path) as unknown as ReadableStream<Uint8Array>;
         const blob = await streamToBlob(stream);
-        const thumb = await makeThumbnail(blob);
+        const thumb = await makeThumbnail(blob, px);
         if (cancelled) return;
         const objectUrl = URL.createObjectURL(thumb);
         // Bound the cache: evict the oldest entry once we exceed the cap.
@@ -261,7 +320,7 @@ function GridThumbnail({
       cancelled = true;
       io.disconnect();
     };
-  }, [isImage, cwd, entry.name, session, cache]);
+  }, [isImage, cwd, entry.name, session, cache, px]);
 
   if (!isImage) {
     return <div className="fm-grid-icon" ref={ref}>{iconForEntry(entry)}</div>;
@@ -494,6 +553,23 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
       cache.clear();
     };
   }, []);
+
+  // ── Settings (hidden files, thumbnails) ─────────────────────────────────
+  // Same hydration rule as the view mode: start from the defaults (the
+  // server has no localStorage) and apply the stored preferences after
+  // mount, so the first render matches on both sides.
+  const [settings, setSettings] = useState<FmSettings>(DEFAULT_SETTINGS);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  useEffect(() => {
+    setSettings(loadSettings());
+  }, []);
+  const updateSettings = (patch: Partial<FmSettings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      saveSettings(next);
+      return next;
+    });
+  };
 
   // ── Multi-select ─────────────────────────────────────────────────────────
   const [selectMode, setSelectMode] = useState(false); // multi-select toggle
@@ -829,6 +905,21 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
   // ── Render ───────────────────────────────────────────────────────────────
 
   const segments = pathSegments(cwd);
+
+  /**
+   * What we actually draw. Dotfiles are hidden by default — Android apps
+   * drop a lot of `.nomedia`, `.thumbnails`, `.git` noise in shared
+   * storage, and none of it is what a person browsing their photos wants
+   * to see. The settings dialog can turn them back on.
+   */
+  const visibleEntries = useMemo(
+    () =>
+      (entries ?? []).filter(
+        (e) => settings.showHidden || !e.name.startsWith("."),
+      ),
+    [entries, settings.showHidden],
+  );
+  const hiddenCount = (entries?.length ?? 0) - visibleEntries.length;
   const isPinned = pinned.includes(cwd);
 
   return (
@@ -981,6 +1072,14 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
               >
                 ✓
               </button>
+              <button
+                className="fm-icon-btn"
+                onClick={() => setSettingsOpen(true)}
+                title="File Manager settings"
+                aria-label="File Manager settings"
+              >
+                ⚙
+              </button>
               <label className="fm-upload-btn" title={uploading ? "Uploading…" : "Upload file here"}>
                 {uploading ? <span className="fm-uploading-dot">⬤</span> : <span>⬆ Upload</span>}
                 <input type="file" onChange={(e) => void onUpload(e)} disabled={uploading} style={{ display: "none" }} />
@@ -1007,11 +1106,15 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
               )}
 
               {viewMode === "grid" ? (
-                <div className="fm-grid" style={{ marginTop: selected.size > 0 ? 6 : 6 }}>
-                  {entries.length === 0 && (
-                    <div className="fm-grid-empty muted">(empty directory)</div>
+                <div className="fm-grid" data-thumb={settings.thumbSize} style={{ marginTop: selected.size > 0 ? 6 : 6 }}>
+                  {visibleEntries.length === 0 && (
+                    <div className="fm-grid-empty muted">
+                      {hiddenCount > 0
+                        ? `(no visible files — ${hiddenCount} hidden)`
+                        : "(empty directory)"}
+                    </div>
                   )}
-                  {entries.map((e) => {
+                  {visibleEntries.map((e) => {
                     const isSelected = selected.has(e.name);
                     return (
                       <div
@@ -1045,11 +1148,15 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                           cwd={cwd}
                           session={session}
                           cache={thumbCache.current}
+                          enabled={settings.showThumbnails}
+                          px={THUMB_PX[settings.thumbSize]}
                         />
                         <div className="fm-grid-name">{e.name}</div>
-                        <div className="fm-grid-size muted">
-                          {e.type === LinuxFileType.Directory ? "Folder" : formatSize(e.size)}
-                        </div>
+                        {settings.showSizes && (
+                          <div className="fm-grid-size muted">
+                            {e.type === LinuxFileType.Directory ? "Folder" : formatSize(e.size)}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -1063,13 +1170,17 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                 <div>Size</div>
                 <div>Mode</div>
               </div>
-              {entries.length === 0 && (
+              {visibleEntries.length === 0 && (
                 <div className="row">
                   <div style={{ width: selectMode ? 28 : 4, flexShrink: 0 }} />
-                  <div className="row-name muted">(empty directory)</div><div></div><div></div>
+                  <div className="row-name muted">
+                    {hiddenCount > 0
+                      ? `(no visible files — ${hiddenCount} hidden)`
+                      : "(empty directory)"}
+                  </div><div></div><div></div>
                 </div>
               )}
-              {entries.map((e) => {
+              {visibleEntries.map((e) => {
                 const isSelected = selected.has(e.name);
                 return (
                 <div
@@ -1184,6 +1295,15 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
         />
       )}
 
+      {/* ── Settings ──────────────────────────────────────────────── */}
+      {settingsOpen && (
+        <SettingsDialog
+          settings={settings}
+          onChange={updateSettings}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
+
       {/* ── Preview modal ──────────────────────────────────────────── */}
       {preview && (
         <PreviewModal
@@ -1200,6 +1320,123 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
           } as Entry)}
         />
       )}
+    </div>
+  );
+}
+
+// ── SettingsDialog ──────────────────────────────────────────────────────────
+//
+// macOS System-Settings style sheet. Changes apply immediately (they are
+// just preferences), so there is no OK/Cancel pair — only "Done".
+
+interface SettingsDialogProps {
+  settings: FmSettings;
+  onChange: (patch: Partial<FmSettings>) => void;
+  onClose: () => void;
+}
+
+function SettingsDialog({ settings, onChange, onClose }: SettingsDialogProps) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const Toggle = ({
+    label,
+    hint,
+    checked,
+    onToggle,
+  }: {
+    label: string;
+    hint: string;
+    checked: boolean;
+    onToggle: (next: boolean) => void;
+  }) => (
+    <label className="fm-set-row">
+      <span className="fm-set-text">
+        <span className="fm-set-label">{label}</span>
+        <span className="fm-set-hint">{hint}</span>
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        className={`fm-switch${checked ? " on" : ""}`}
+        onClick={() => onToggle(!checked)}
+      >
+        <span className="fm-switch-knob" />
+      </button>
+    </label>
+  );
+
+  return (
+    <div
+      className="fm-confirm-backdrop"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="fm-settings" role="dialog" aria-modal="true" aria-label="File Manager settings">
+        <div className="fm-settings-head">
+          <span className="fm-settings-icon" aria-hidden="true">⚙</span>
+          <span className="fm-settings-title">File Manager Settings</span>
+          <button className="fm-settings-close" onClick={onClose} aria-label="Close settings">✕</button>
+        </div>
+
+        <div className="fm-settings-body">
+          <div className="fm-set-group">
+            <div className="fm-set-group-title">Files</div>
+            <Toggle
+              label="Show hidden files"
+              hint="Files and folders whose name starts with a dot, like .nomedia or .git"
+              checked={settings.showHidden}
+              onToggle={(v) => onChange({ showHidden: v })}
+            />
+          </div>
+
+          <div className="fm-set-group">
+            <div className="fm-set-group-title">Icon view</div>
+            <Toggle
+              label="Show image thumbnails"
+              hint="Load a preview of each image. Turn off to browse faster — nothing is downloaded from the device"
+              checked={settings.showThumbnails}
+              onToggle={(v) => onChange({ showThumbnails: v })}
+            />
+            <Toggle
+              label="Show file size"
+              hint="Display the size under each icon"
+              checked={settings.showSizes}
+              onToggle={(v) => onChange({ showSizes: v })}
+            />
+            <div className="fm-set-row fm-set-row-static">
+              <span className="fm-set-text">
+                <span className="fm-set-label">Thumbnail size</span>
+                <span className="fm-set-hint">How large thumbnails are decoded and drawn</span>
+              </span>
+              <div className="fm-set-seg" role="group" aria-label="Thumbnail size">
+                {(["sm", "md", "lg"] as ThumbSize[]).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className={`fm-set-seg-btn${settings.thumbSize === s ? " active" : ""}`}
+                    onClick={() => onChange({ thumbSize: s })}
+                    aria-pressed={settings.thumbSize === s}
+                    title={s === "sm" ? "Small" : s === "md" ? "Medium" : "Large"}
+                  >
+                    {s === "sm" ? "S" : s === "md" ? "M" : "L"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="fm-settings-foot">
+          <button className="primary" onClick={onClose}>Done</button>
+        </div>
+      </div>
     </div>
   );
 }
