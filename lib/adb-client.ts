@@ -36,6 +36,27 @@ export type ConnectionState =
   | { kind: "connected"; serial: string; banner: string }
   | { kind: "error"; message: string };
 
+/**
+ * What the device says about running adbd with root permissions.
+ *
+ * `adb root` works by asking adbd to restart itself as root. On the
+ * device side that request is gated on exactly one thing:
+ *
+ *   void restart_root_service(unique_fd fd) {
+ *       if (getuid() == 0) { "adbd is already running as root" }
+ *       if (!__android_log_is_debuggable()) { "cannot run as root in production builds" }
+ *       SetProperty("service.adb.root", "1"); "restarting adbd as root"
+ *   }
+ *
+ * `__android_log_is_debuggable()` reads `ro.debuggable`, so a device
+ * that is not debuggable can never grant the request — there is no point
+ * offering the button there.
+ */
+export type RootCapability =
+  | { kind: "already-root" }
+  | { kind: "possible" }
+  | { kind: "impossible"; reason: string };
+
 export interface AdbSession {
   readonly adb: Adb;
   /** USB device — null when the session is over TCP. */
@@ -164,35 +185,45 @@ export class AdbClient {
         }
       }
 
-      const label = device.name || "Android device";
-      this.setState({ kind: "connecting", deviceLabel: label });
-
-      const connection = await device.connect();
-      const transport = await adbDaemonAuthenticate({
-        serial: device.serial,
-        connection,
-        credentialManager: CREDENTIAL_MANAGER,
-      });
-
-      const adb = new Adb(transport);
-      const session: AdbSession = {
-        adb,
-        device,
-        disconnected: this.watchDisconnect(device, transport),
-      };
-      this.session = session;
-
-      this.setState({
-        kind: "connected",
-        serial: adb.serial,
-        banner: `${adb.banner.product} ${adb.banner.model} (${adb.banner.device})`,
-      });
+      await this.connectToDevice(device);
     } catch (err) {
       this.session = null;
       const msg = err instanceof Error ? err.message : String(err);
       this.setState({ kind: "disconnected" });
       throw new Error(msg);
     }
+  }
+
+  /**
+   * Connect the transport to a device that is already chosen.
+   *
+   * Split out of {@link connect} so the reconnect-after-root path can
+   * reuse it with a device it picked up itself.
+   */
+  private async connectToDevice(device: AdbDaemonWebUsbDevice): Promise<void> {
+    const label = device.name || "Android device";
+    this.setState({ kind: "connecting", deviceLabel: label });
+
+    const connection = await device.connect();
+    const transport = await adbDaemonAuthenticate({
+      serial: device.serial,
+      connection,
+      credentialManager: CREDENTIAL_MANAGER,
+    });
+
+    const adb = new Adb(transport);
+    const session: AdbSession = {
+      adb,
+      device,
+      disconnected: this.watchDisconnect(device, transport),
+    };
+    this.session = session;
+
+    this.setState({
+      kind: "connected",
+      serial: adb.serial,
+      banner: `${adb.banner.product} ${adb.banner.model} (${adb.banner.device})`,
+    });
   }
 
   /**
@@ -284,6 +315,114 @@ export class AdbClient {
   async enableWifiAdb(port = 5555): Promise<string> {
     const s = this.requireSession();
     return s.adb.tcpip.setPort(port);
+  }
+
+  /**
+   * Ask the device whether adbd can be restarted with root permissions.
+   *
+   * One command, three facts: the shell's uid, `ro.debuggable` and the
+   * build type. `ro.debuggable` is the exact property adbd checks, so
+   * this is not a guess — it is the same gate.
+   */
+  async getRootCapability(): Promise<RootCapability> {
+    const s = this.requireSession();
+    let out = "";
+    try {
+      out = await spawnText(s.adb, [
+        "sh",
+        "-c",
+        "echo UID=$(id -u 2>/dev/null); " +
+          "echo DBG=$(getprop ro.debuggable 2>/dev/null); " +
+          "echo TYPE=$(getprop ro.build.type 2>/dev/null)",
+      ]);
+    } catch {
+      return { kind: "impossible", reason: "could not read the device properties" };
+    }
+    const pick = (key: string) =>
+      out
+        .split("\n")
+        .map((l) => l.trim())
+        .find((l) => l.startsWith(`${key}=`))
+        ?.slice(key.length + 1)
+        .trim() ?? "";
+
+    const uid = pick("UID");
+    const debuggable = pick("DBG");
+    const buildType = pick("TYPE");
+
+    if (uid === "0") return { kind: "already-root" };
+    // `ro.debuggable=1` is what adbd checks; userdebug/eng builds always
+    // have it, so the build type is a belt-and-braces second signal.
+    if (debuggable === "1" || buildType === "userdebug" || buildType === "eng") {
+      return { kind: "possible" };
+    }
+    return {
+      kind: "impossible",
+      reason: buildType
+        ? `${buildType} build — adbd refuses to run as root`
+        : "this build does not allow adbd to run as root",
+    };
+  }
+
+  /**
+   * Ask adbd to restart itself with root permissions — the protocol-level
+   * equivalent of `adb root`.
+   *
+   * adbd answers with one line and then, if it agreed, restarts, which
+   * drops the USB connection. The socket can therefore die before the
+   * text arrives, so this reads what it can and never throws on a
+   * dropped connection.
+   */
+  async requestAdbdRoot(): Promise<string> {
+    const s = this.requireSession();
+    const socket = await s.adb.createSocket("root:");
+    const decoder = new TextDecoder();
+    let text = "";
+    const reader = socket.readable.getReader();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) text += decoder.decode(value, { stream: true });
+      }
+      text += decoder.decode();
+    } catch {
+      // adbd restarted while answering — keep whatever arrived.
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {
+        // ignore
+      }
+    }
+    return text.trim();
+  }
+
+  /**
+   * Reconnect to the device after adbd restarted.
+   *
+   * `navigator.usb.requestDevice()` needs a user gesture, which is gone
+   * by the time the device comes back, but already-granted devices can
+   * be picked up with `getDevices()` — no chooser. The device takes a
+   * moment to re-enumerate, so this retries for a while.
+   */
+  async reconnectGrantedDevice(attempts = 10, delayMs = 1200): Promise<boolean> {
+    if (!this.isSupported()) return false;
+    this.manager ??= new AdbDaemonWebUsbDeviceManager(navigator.usb);
+    for (let i = 0; i < attempts; i++) {
+      try {
+        const devices = await this.manager.getDevices();
+        if (devices.length > 0) {
+          await this.connectToDevice(devices[0]);
+          return true;
+        }
+      } catch {
+        // The stale handle is still around, or the device is not back
+        // yet — try again.
+      }
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+    return false;
   }
 
   /** Disable ADB-over-WiFi on the device. */

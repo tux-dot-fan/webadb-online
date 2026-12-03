@@ -24,6 +24,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAdbState, useAdbSession, useAdbSupported } from "@/lib/use-adb";
 import { useConnectActions } from "@/lib/use-connect-actions";
+import { useRootCapability } from "@/lib/use-root-capability";
+import { getAdbClient } from "@/lib/adb-client";
 
 interface TopBarProps {
   /** When non-null, shown as the middle title (focused app). */
@@ -77,7 +79,16 @@ export function TopBar({
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [rootFlow, setRootFlow] = useState<RootFlow | null>(null);
   const menuRootRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * Whether adbd can be restarted with root permissions on this device.
+   * The button is only rendered when the device says yes — a production
+   * build refuses the request outright, so offering it there would be
+   * a button that cannot work.
+   */
+  const rootState = useRootCapability(session);
 
   // Close the menu on outside-click or Escape. We do this at the topbar
   // level (not in a sub-component) because both the app menu and the
@@ -105,6 +116,75 @@ export function TopBar({
   }, [menuOpen, aboutOpen]);
 
   const connected = state.kind === "connected" && !!session;
+
+  /**
+   * `adb root`, end to end.
+   *
+   * adbd answers the request with one line and then restarts itself as
+   * root, which drops the USB connection. The device then re-enumerates,
+   * and we pick it up again with `getDevices()` (already granted, so no
+   * chooser and no user gesture needed) and check whether we really
+   * ended up as root.
+   */
+  const startRootFlow = async () => {
+    const client = getAdbClient();
+    setRootFlow({ stage: "requesting" });
+    let reply = "";
+    try {
+      reply = await client.requestAdbdRoot();
+    } catch (e) {
+      setRootFlow({
+        stage: "failed",
+        message: e instanceof Error ? e.message : String(e),
+      });
+      return;
+    }
+    if (/already running as root/i.test(reply)) {
+      setRootFlow({ stage: "already-root", message: reply });
+      return;
+    }
+    if (/cannot run as root/i.test(reply)) {
+      setRootFlow({ stage: "refused", message: reply });
+      return;
+    }
+
+    setRootFlow({ stage: "restarting", message: reply });
+    // Give adbd a moment to actually go down before we start looking
+    // for the device again.
+    await new Promise((r) => setTimeout(r, 800));
+    let reconnected = false;
+    try {
+      reconnected = await client.reconnectGrantedDevice();
+    } catch {
+      reconnected = false;
+    }
+    if (!reconnected) {
+      setRootFlow({
+        stage: "reconnect-failed",
+        message:
+          reply || "adbd is restarting as root, but the device did not come back.",
+      });
+      return;
+    }
+    // Verify — never claim root we did not get.
+    try {
+      const capability = await client.getRootCapability();
+      if (capability.kind === "already-root") {
+        setRootFlow({ stage: "root", message: "" });
+      } else {
+        setRootFlow({
+          stage: "not-root",
+          message:
+            "Reconnected, but the shell is still not root. The device may have refused the request.",
+        });
+      }
+    } catch (e) {
+      setRootFlow({
+        stage: "not-root",
+        message: e instanceof Error ? e.message : String(e),
+      });
+    }
+  };
 
   return (
     <>
@@ -163,6 +243,32 @@ export function TopBar({
                   void switchDevice();
                 }}
               />
+              {/* Only rendered when the device can actually grant root —
+                  a production build refuses, so there is nothing to
+                  offer there. */}
+              {rootState.status === "ready" &&
+                rootState.capability.kind === "possible" && (
+                  <MenuItem
+                    icon="🛡"
+                    label="Restart ADB as root"
+                    hint="adb root"
+                    disabled={busy || !connected}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      void startRootFlow();
+                    }}
+                  />
+                )}
+              {rootState.status === "ready" &&
+                rootState.capability.kind === "already-root" && (
+                  <MenuItem
+                    icon="🛡"
+                    label="ADB is running as root"
+                    hint="already root"
+                    disabled
+                    onClick={() => {}}
+                  />
+                )}
               <MenuSep />
               <MenuItem
                 icon="⚙"
@@ -243,6 +349,7 @@ export function TopBar({
       {/* AboutDialog is rendered outside <header> so its `position: fixed`
           backdrop isn't clipped by the topbar's stacking context
           (backdrop-filter creates a new one). */}
+      {rootFlow && <RootDialog flow={rootFlow} onClose={() => setRootFlow(null)} />}
       {aboutOpen && (
         <AboutDialog
           onClose={() => setAboutOpen(false)}
@@ -280,6 +387,93 @@ function MenuItem(props: {
 
 function MenuSep() {
   return <div className="topbar-menu-sep" role="separator" />;
+}
+
+/**
+ * The stages of the `adb root` flow. `root` is the only one that means
+ * success — every other stage is reported as what it is.
+ */
+type RootFlow =
+  | { stage: "requesting" }
+  | { stage: "restarting"; message: string }
+  | { stage: "root"; message: string }
+  | { stage: "already-root"; message: string }
+  | { stage: "refused"; message: string }
+  | { stage: "not-root"; message: string }
+  | { stage: "reconnect-failed"; message: string }
+  | { stage: "failed"; message: string };
+
+function RootDialog({ flow, onClose }: { flow: RootFlow; onClose: () => void }) {
+  const busy =
+    flow.stage === "requesting" || flow.stage === "restarting";
+  const ok = flow.stage === "root" || flow.stage === "already-root";
+
+  const title = (() => {
+    switch (flow.stage) {
+      case "requesting":
+        return "Asking the device…";
+      case "restarting":
+        return "Restarting ADB as root";
+      case "root":
+        return "Connected as root";
+      case "already-root":
+        return "Already running as root";
+      case "refused":
+        return "The device refused";
+      case "not-root":
+        return "Not root";
+      case "reconnect-failed":
+        return "Reconnect needed";
+      default:
+        return "Failed";
+    }
+  })();
+
+  const body = (() => {
+    switch (flow.stage) {
+      case "requesting":
+        return "Sending the request to adbd…";
+      case "restarting":
+        return "adbd is restarting with root permissions. The USB connection drops and comes back a moment later — this can take a few seconds.";
+      case "root":
+        return "The shell is now uid 0. Everything this app does runs as root.";
+      case "already-root":
+        return flow.message || "adbd is already running as root.";
+      case "refused":
+        return flow.message || "adbd cannot run as root on this build.";
+      case "not-root":
+        return flow.message;
+      case "reconnect-failed":
+        return `${flow.message} Reconnect the device from the menu to continue — it will come back as root if the request was accepted.`;
+      default:
+        return flow.message;
+    }
+  })();
+
+  return (
+    <div
+      className="topbar-about-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose();
+      }}
+    >
+      <div className="topbar-about" role="dialog" aria-label="Restart ADB as root">
+        <div className="topbar-about-icon">{ok ? "🛡" : busy ? "⏳" : "⚠️"}</div>
+        <h2 className="topbar-about-name">{title}</h2>
+        <p className="topbar-about-blurb">{body}</p>
+        {!busy && (
+          <button
+            type="button"
+            className="topbar-about-ok"
+            onClick={onClose}
+            autoFocus
+          >
+            OK
+          </button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function AboutDialog({
