@@ -4083,14 +4083,17 @@ section.panel .panel-desc {
   font-size: 10px;
   text-anchor: middle;
 }
+/* Semi-transparent, so the band underneath still shows through and
+   every core stays readable where the stack gets thin. The stroke on the
+   top edge carries the boundary instead. */
 .rc-area {
-  fill-opacity: 0.85;
+  fill-opacity: 0.62;
   stroke: none;
 }
 .rc-line {
   fill: none;
-  stroke-width: 1.25;
-  stroke-opacity: 0.95;
+  stroke-width: 1.5;
+  stroke-opacity: 1;
   stroke-linejoin: round;
 }
 .rc-empty {

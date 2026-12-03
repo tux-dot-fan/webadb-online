@@ -21,7 +21,13 @@ import {
   type CpuStats,
   type MemoryInfo,
   type ProcessInfo,
+  type NetCounters,
+  type NetRates,
+  type DiskCounters,
+  type DiskRates,
   computeCpuPercents,
+  computeNetworkRates,
+  computeDiskRates,
 } from "@/lib/adb-client";
 import { ChartLegend, StackedAreaChart, coreColor } from "@/components/ResourceChart";
 
@@ -98,6 +104,31 @@ function fmtMemAxis(maxKib: number): (v: number) => string {
   return (v: number) => `${(v / div).toFixed(gib || mib ? 2 : 0)} ${unit}`;
 }
 
+/** Throughput, in bytes per second. */
+function fmtRate(bytesPerSec: number): string {
+  if (bytesPerSec < 1024) return `${Math.round(bytesPerSec)} B/s`;
+  if (bytesPerSec < 1024 * 1024) return `${(bytesPerSec / 1024).toFixed(1)} KB/s`;
+  if (bytesPerSec < 1024 * 1024 * 1024) {
+    return `${(bytesPerSec / (1024 * 1024)).toFixed(1)} MB/s`;
+  }
+  return `${(bytesPerSec / (1024 * 1024 * 1024)).toFixed(2)} GB/s`;
+}
+
+/**
+ * Round a peak up to a readable axis maximum (1, 2, 5 or 10 × a power of
+ * ten). Throughput charts rescale themselves, so the axis has to land on
+ * round numbers or the labels read "0.37 MB/s".
+ */
+function niceMax(values: number[]): number {
+  const peak = Math.max(0, ...values);
+  if (peak <= 0) return 1;
+  const exp = Math.floor(Math.log10(peak));
+  const base = 10 ** exp;
+  const f = peak / base;
+  const nice = f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10;
+  return nice * base;
+}
+
 // ── Component ───────────────────────────────────────────────────────────────
 
 export function SystemMonitorPanel({ session }: Props) {
@@ -117,24 +148,38 @@ export function SystemMonitorPanel({ session }: Props) {
   // these ring buffers are what turns the old bars into curves.
   const [cpuHistory, setCpuHistory] = useState<number[][]>([]);
   const [memHistory, setMemHistory] = useState<MemSample[]>([]);
+  const [netHistory, setNetHistory] = useState<NetRates[]>([]);
+  const [diskHistory, setDiskHistory] = useState<DiskRates[]>([]);
+  const [netNow, setNetNow] = useState<NetRates | null>(null);
+  const [diskNow, setDiskNow] = useState<DiskRates | null>(null);
 
   // A new device means the old history describes a different machine.
   useEffect(() => {
     setCpuHistory([]);
     setMemHistory([]);
+    setNetHistory([]);
+    setDiskHistory([]);
     prevCpuRef.current = null;
+    prevNetRef.current = null;
+    prevDiskRef.current = null;
   }, [session]);
 
   // ── Tick: fetch cpu, mem, procs in parallel ──────────────────────────────
   const prevCpuRef = useRef<CpuStats | null>(null);
+  const prevNetRef = useRef<NetCounters | null>(null);
+  const prevDiskRef = useRef<DiskCounters | null>(null);
+  const prevAtRef = useRef<number>(0);
 
   const tick = useCallback(async () => {
     const client = getAdbClient();
+    const now = Date.now();
     try {
-      const [nextCpu, nextMem, nextProcs] = await Promise.all([
+      const [nextCpu, nextMem, nextProcs, nextNet, nextDisk] = await Promise.all([
         client.getCpuStats(),
         client.getMemoryInfo(),
         client.getProcessList(),
+        client.getNetworkCounters(),
+        client.getDiskCounters(),
       ]);
       const pcts = computeCpuPercents(prevCpuRef.current, nextCpu);
       prevCpuRef.current = nextCpu;
@@ -144,12 +189,23 @@ export function SystemMonitorPanel({ session }: Props) {
       setProcs(nextProcs);
       setLastUpdate(Date.now());
       setError(null);
+      // Throughput needs the wall-clock gap between the two samples.
+      const dtSec = prevAtRef.current ? (now - prevAtRef.current) / 1000 : 0;
+      prevAtRef.current = now;
+      const net = computeNetworkRates(prevNetRef.current, nextNet, dtSec);
+      prevNetRef.current = nextNet;
+      const disk = computeDiskRates(prevDiskRef.current, nextDisk, dtSec);
+      prevDiskRef.current = nextDisk;
+      setNetNow(net);
+      setDiskNow(disk);
       // The very first tick has no previous sample to diff against, so
       // every percentage is null — there is nothing to plot yet.
       if (pcts.some((v) => v !== null)) {
         const row = pcts.map((v) => v ?? 0);
         setCpuHistory((prev) => push(prev, row));
         setMemHistory((prev) => push(prev, memSample(nextMem)));
+        setNetHistory((prev) => push(prev, net));
+        setDiskHistory((prev) => push(prev, disk));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -261,6 +317,10 @@ export function SystemMonitorPanel({ session }: Props) {
           mem={mem}
           cpuHistory={cpuHistory}
           memHistory={memHistory}
+          netHistory={netHistory}
+          diskHistory={diskHistory}
+          netNow={netNow}
+          diskNow={diskNow}
           intervalMs={intervalMs}
         />
       )}
@@ -285,11 +345,19 @@ interface GeneralTabProps {
   mem: MemoryInfo | null;
   cpuHistory: number[][];
   memHistory: MemSample[];
+  netHistory: NetRates[];
+  diskHistory: DiskRates[];
+  netNow: NetRates | null;
+  diskNow: DiskRates | null;
   intervalMs: number;
 }
 
 /** GNOME's memory colours: apps blue, cache green, free grey. */
 const MEM_COLORS = { apps: "#3584e4", cache: "#33d17a", free: "#c0c4cc" };
+/** Network: download blue, upload green — the GNOME Resources pairing. */
+const NET_COLORS = { rx: "#3584e4", tx: "#33d17a" };
+/** Disk: read blue, write orange, so the two directions read apart. */
+const DISK_COLORS = { read: "#1c71d8", write: "#ff7800" };
 
 function GeneralTab({
   cpu,
@@ -297,6 +365,10 @@ function GeneralTab({
   mem,
   cpuHistory,
   memHistory,
+  netHistory,
+  diskHistory,
+  netNow,
+  diskNow,
   intervalMs,
 }: GeneralTabProps) {
   const [cpuMode, setCpuMode] = useState<"all" | "total">("all");
@@ -377,6 +449,44 @@ function GeneralTab({
       },
     ],
     [memHistory],
+  );
+
+  // ── Network series ───────────────────────────────────────────────────────
+  const netSeries = useMemo(
+    () => [
+      {
+        key: "rx",
+        label: "Downloaded",
+        color: NET_COLORS.rx,
+        values: netHistory.map((s) => s.rxRate),
+      },
+      {
+        key: "tx",
+        label: "Uploaded",
+        color: NET_COLORS.tx,
+        values: netHistory.map((s) => s.txRate),
+      },
+    ],
+    [netHistory],
+  );
+
+  // ── Disk series ──────────────────────────────────────────────────────────
+  const diskSeries = useMemo(
+    () => [
+      {
+        key: "read",
+        label: "Read",
+        color: DISK_COLORS.read,
+        values: diskHistory.map((s) => s.readRate),
+      },
+      {
+        key: "write",
+        label: "Written",
+        color: DISK_COLORS.write,
+        values: diskHistory.map((s) => s.writeRate),
+      },
+    ],
+    [diskHistory],
   );
 
   const memTotal = mem?.total ?? 0;
@@ -524,6 +634,68 @@ function GeneralTab({
             </dl>
           </>
         )}
+      </section>
+
+      {/* ── Network ───────────────────────────────────────────────────── */}
+      <section className="monitor-section">
+        <div className="monitor-section-head">
+          <h3>Network</h3>
+          {netNow && (
+            <span className="muted">
+              ↓ {fmtRate(netNow.rxRate)} · ↑ {fmtRate(netNow.txRate)}
+            </span>
+          )}
+        </div>
+        <StackedAreaChart
+          series={netSeries}
+          max={niceMax(netHistory.flatMap((s) => [s.rxRate, s.txRate]))}
+          height={130}
+          ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * niceMax(netHistory.flatMap((s) => [s.rxRate, s.txRate])))}
+          formatTick={fmtRate}
+          xLabels={
+            windowSec > 0
+              ? [`${windowSec}s ago`, `${Math.round(windowSec / 2)}s ago`, "now"]
+              : undefined
+          }
+          emptyLabel="Waiting for the second sample…"
+        />
+        <ChartLegend
+          items={[
+            { label: "Downloaded", color: NET_COLORS.rx, value: fmtRate(netNow?.rxRate ?? 0) },
+            { label: "Uploaded", color: NET_COLORS.tx, value: fmtRate(netNow?.txRate ?? 0) },
+          ]}
+        />
+      </section>
+
+      {/* ── Disk ──────────────────────────────────────────────────────── */}
+      <section className="monitor-section">
+        <div className="monitor-section-head">
+          <h3>Disk</h3>
+          {diskNow && (
+            <span className="muted">
+              ↓ {fmtRate(diskNow.readRate)} · ↑ {fmtRate(diskNow.writeRate)}
+            </span>
+          )}
+        </div>
+        <StackedAreaChart
+          series={diskSeries}
+          max={niceMax(diskHistory.flatMap((s) => [s.readRate, s.writeRate]))}
+          height={130}
+          ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * niceMax(diskHistory.flatMap((s) => [s.readRate, s.writeRate])))}
+          formatTick={fmtRate}
+          xLabels={
+            windowSec > 0
+              ? [`${windowSec}s ago`, `${Math.round(windowSec / 2)}s ago`, "now"]
+              : undefined
+          }
+          emptyLabel="Waiting for the second sample…"
+        />
+        <ChartLegend
+          items={[
+            { label: "Read", color: DISK_COLORS.read, value: fmtRate(diskNow?.readRate ?? 0) },
+            { label: "Written", color: DISK_COLORS.write, value: fmtRate(diskNow?.writeRate ?? 0) },
+          ]}
+        />
       </section>
     </div>
   );

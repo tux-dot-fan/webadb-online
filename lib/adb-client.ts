@@ -514,6 +514,27 @@ export class AdbClient {
    * Note: `MemAvailable` only exists on kernel 3.14+; on older kernels
    * we approximate it as `MemFree + Buffers + Cached`.
    */
+  /**
+   * Read `/proc/net/dev` and return the cumulative byte counters for
+   * every interface except loopback. Used by the System Monitor's
+   * network chart, which differences two samples into a rate.
+   */
+  async getNetworkCounters(): Promise<NetCounters> {
+    const s = this.requireSession();
+    const out = await spawnText(s.adb, ["cat", "/proc/net/dev"]);
+    return parseNetDev(out);
+  }
+
+  /**
+   * Read `/proc/diskstats` and return the cumulative byte counters for
+   * the device's block devices. Used by the System Monitor's disk chart.
+   */
+  async getDiskCounters(): Promise<DiskCounters> {
+    const s = this.requireSession();
+    const out = await spawnText(s.adb, ["cat", "/proc/diskstats"]);
+    return parseDiskstats(out);
+  }
+
   async getMemoryInfo(): Promise<MemoryInfo> {
     const s = this.requireSession();
     const out = await spawnText(s.adb, ["cat", "/proc/meminfo"]);
@@ -1817,6 +1838,138 @@ export interface CpuStats {
   total: CpuSample;
   /** One entry per logical CPU (cpu0, cpu1, …). */
   perCpu: CpuSample[];
+}
+
+/**
+ * Raw network counters from `/proc/net/dev`, in bytes.
+ *
+ * The counters are cumulative since boot — the caller diffs two samples
+ * to get a rate.
+ */
+export interface NetCounters {
+  /** Bytes received (RX) across all interfaces. */
+  rxBytes: number;
+  /** Bytes sent (TX) across all interfaces. */
+  txBytes: number;
+}
+
+/**
+ * Raw disk counters from `/proc/diskstats`, in bytes.
+ *
+ * Cumulative since boot, same deal as the network counters.
+ */
+export interface DiskCounters {
+  /** Bytes read from disk. */
+  readBytes: number;
+  /** Bytes written to disk. */
+  writeBytes: number;
+}
+
+/** Network throughput, in bytes per second. */
+export interface NetRates {
+  rxRate: number;
+  txRate: number;
+}
+
+/** Disk throughput, in bytes per second. */
+export interface DiskRates {
+  readRate: number;
+  writeRate: number;
+}
+
+/**
+ * Parse `/proc/net/dev`.
+ *
+ *   Inter-|   Receive                            |  Transmit
+ *    face |bytes packets errs drop fifo frame … |bytes packets …
+ *      lo:  1234    12    0    0    0     0    … |  1234    12    …
+ *   wlan0:  5678    34    0    0    0     0    … |  9012    56    …
+ *
+ * The interface name is before the colon; the receive byte count is the
+ * first number after it and the transmit byte count is the tenth.
+ *
+ * The loopback interface is excluded — it mirrors every local socket and
+ * would dwarf the real traffic.
+ */
+function parseNetDev(text: string): NetCounters {
+  let rxBytes = 0;
+  let txBytes = 0;
+  for (const raw of text.split("\n")) {
+    const colon = raw.indexOf(":");
+    if (colon < 0) continue;
+    const iface = raw.slice(0, colon).trim();
+    if (!iface || iface === "lo") continue;
+    const parts = raw.slice(colon + 1).trim().split(/\s+/).map(Number);
+    if (parts.length < 9) continue;
+    if (!Number.isFinite(parts[0]) || !Number.isFinite(parts[8])) continue;
+    rxBytes += parts[0];
+    txBytes += parts[8];
+  }
+  return { rxBytes, txBytes };
+}
+
+/**
+ * Parse `/proc/diskstats` and total the sectors read and written.
+ *
+ *   major minor name reads merged sectors_read ms … writes merged sectors_written …
+ *     179     0 sda  1234 12  5678 45 …  2345 6  7890 32 …
+ *
+ * Field 6 is sectors read and field 10 is sectors written; a sector is
+ * always 512 bytes regardless of the device's logical block size.
+ *
+ * Only whole devices are counted. Partitions (`sda1`), the loop and
+ * ram devices, and device-mapper targets (`dm-0`) are skipped — dm-*
+ * mirrors the underlying disk, so counting both would double the
+ * throughput.
+ */
+function parseDiskstats(text: string): DiskCounters {
+  const SECTOR = 512;
+  let readSectors = 0;
+  let writeSectors = 0;
+  for (const raw of text.split("\n")) {
+    const parts = raw.trim().split(/\s+/);
+    if (parts.length < 10) continue;
+    const name = parts[2];
+    if (!/^(mmcblk\d+|sd[a-z]+|nvme\d+n\d+|vd[a-z]+|xvd[a-z]+)$/.test(name)) {
+      continue;
+    }
+    const reads = Number.parseInt(parts[5], 10);
+    const writes = Number.parseInt(parts[9], 10);
+    if (!Number.isFinite(reads) || !Number.isFinite(writes)) continue;
+    readSectors += reads;
+    writeSectors += writes;
+  }
+  return { readBytes: readSectors * SECTOR, writeBytes: writeSectors * SECTOR };
+}
+
+/**
+ * Difference two network samples into a rate. `dtSec` is the wall-clock
+ * time between the two samples; without it there is no way to turn bytes
+ * into bytes-per-second.
+ */
+export function computeNetworkRates(
+  prev: NetCounters | null,
+  next: NetCounters,
+  dtSec: number,
+): NetRates {
+  if (!prev || dtSec <= 0) return { rxRate: 0, txRate: 0 };
+  return {
+    rxRate: Math.max(0, (next.rxBytes - prev.rxBytes) / dtSec),
+    txRate: Math.max(0, (next.txBytes - prev.txBytes) / dtSec),
+  };
+}
+
+/** Difference two disk samples into a rate. */
+export function computeDiskRates(
+  prev: DiskCounters | null,
+  next: DiskCounters,
+  dtSec: number,
+): DiskRates {
+  if (!prev || dtSec <= 0) return { readRate: 0, writeRate: 0 };
+  return {
+    readRate: Math.max(0, (next.readBytes - prev.readBytes) / dtSec),
+    writeRate: Math.max(0, (next.writeBytes - prev.writeBytes) / dtSec),
+  };
 }
 
 /**
