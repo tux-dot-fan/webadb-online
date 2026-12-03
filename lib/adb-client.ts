@@ -550,6 +550,102 @@ export class AdbClient {
     }
   }
 
+  /**
+   * Find out how this device publishes its power draw.
+   *
+   * This is a one-off probe: it dumps every power supply the device
+   * exposes, then picks the best one. The caller is expected to remember
+   * the answer and read that source from then on, instead of paying for
+   * the full dump on every poll.
+   *
+   * Returns null when the device exposes nothing usable.
+   */
+  async probePowerSource(): Promise<PowerSource | null> {
+    const s = this.requireSession();
+    const out = await spawnText(s.adb, [
+      'for d in /sys/class/power_supply/*; do n=${d##*/}; ' +
+        "for f in current_now current_average voltage_now voltage_average " +
+        "power_now power_avg capacity status; do " +
+        "v=$(cat $d/$f 2>/dev/null); " +
+        'if [ -n "$v" ]; then echo "$n $f=$v"; fi; done; ' +
+        'cat $d/uevent 2>/dev/null | sed "s/^POWER_SUPPLY_/$n /"; done; exit 0',
+    ]);
+    return pickPowerSource(parsePowerSupplies(out));
+  }
+
+  /**
+   * Read the current power draw from a source found by
+   * {@link probePowerSource}.
+   *
+   * Only the files that source needs are read, so this is one small
+   * command per poll.
+   */
+  async readPower(source: PowerSource): Promise<PowerSample | null> {
+    const s = this.requireSession();
+    // The supply name comes from the device's own directory listing, but
+    // it ends up in a shell command — keep it to safe characters.
+    const supply = source.supply.replace(/[^A-Za-z0-9_-]/g, "");
+    if (!supply) return null;
+
+    const fields =
+      source.method === "power_now"
+        ? ["power_now", "status", "capacity"]
+        : [
+            source.currentField ?? "current_now",
+            source.voltageField ?? "voltage_now",
+            "status",
+            "capacity",
+          ];
+    const base = `/sys/class/power_supply/${supply}`;
+    const cmd =
+      `for f in ${fields.join(" ")}; do ` +
+      `v=$(cat ${base}/$f 2>/dev/null); ` +
+      'if [ -n "$v" ]; then echo "$f=$v"; fi; done; exit 0';
+
+    const out = await spawnText(s.adb, [cmd]);
+    const rec: Record<string, string> = {};
+    for (const raw of out.split("\n")) {
+      const line = raw.trim();
+      if (!line) continue;
+      const eq = line.indexOf("=");
+      if (eq < 0) continue;
+      rec[line.slice(0, eq).trim().toLowerCase()] = line.slice(eq + 1).trim();
+    }
+
+    const status = rec.status ?? null;
+    const capacityRaw = num(rec.capacity);
+    const capacity =
+      capacityRaw !== null && capacityRaw >= 0 && capacityRaw <= 100
+        ? capacityRaw
+        : null;
+
+    if (source.method === "power_now") {
+      const power = num(rec.power_now);
+      if (power === null) return null;
+      return {
+        // power_now is in microwatts.
+        milliwatts: power / 1000,
+        currentMa: null,
+        voltageMv: null,
+        status,
+        capacity,
+      };
+    }
+
+    const current = num(rec[source.currentField ?? "current_now"]);
+    const voltage = num(rec[source.voltageField ?? "voltage_now"]);
+    if (current === null || voltage === null) return null;
+    return {
+      // current_now is in microamps, voltage_now in microvolts, so
+      // I × V is picojoules per second: milliwatts = I × V / 1e9.
+      milliwatts: (Math.abs(current) * voltage) / 1e9,
+      currentMa: current / 1000,
+      voltageMv: voltage / 1000,
+      status,
+      capacity,
+    };
+  }
+
   async getMemoryInfo(): Promise<MemoryInfo> {
     const s = this.requireSession();
     const out = await spawnText(s.adb, ["cat", "/proc/meminfo"]);
@@ -1998,6 +2094,138 @@ function parseSysBlockStat(text: string): DiskCounters | null {
     writeBytes += nums[writeIdx] * SECTOR;
   }
   return matched ? { readBytes, writeBytes } : null;
+}
+
+/**
+ * Where a device exposes its power draw, and how to read it.
+ *
+ * There is no single place to look: some ROMs publish a ready-made
+ * `power_now` in microwatts, most only publish the battery current and
+ * voltage and leave you to multiply them out, and the supply is not
+ * always called "battery" (fuel gauges call themselves "bms").
+ */
+export interface PowerSource {
+  /** The power_supply name, e.g. "battery" or "bms". */
+  supply: string;
+  /** How the wattage is derived from that supply. */
+  method: "power_now" | "current_x_voltage";
+  /** Which file holds the current, for the current_x_voltage method. */
+  currentField?: string;
+  /** Which file holds the voltage, for the current_x_voltage method. */
+  voltageField?: string;
+}
+
+/** One reading of the device's power draw. */
+export interface PowerSample {
+  /** Whole-device power draw in milliwatts. */
+  milliwatts: number;
+  /** Battery current in milliamps — negative while discharging. */
+  currentMa: number | null;
+  /** Battery voltage in millivolts. */
+  voltageMv: number | null;
+  /** "Charging" / "Discharging" / "Full" / … */
+  status: string | null;
+  /** Battery charge percentage. */
+  capacity: number | null;
+}
+
+/** Parse a number out of a sysfs value, or null if it is not one. */
+function num(v: string | undefined): number | null {
+  if (v === undefined) return null;
+  const n = Number.parseFloat(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Parse the output of the power-supply enumeration into
+ * supply → property map.
+ *
+ * Each line is "<supply> <key>=<value>", with the key lower-cased so
+ * the `uevent` form (`POWER_SUPPLY_CURRENT_NOW`) and the file form
+ * (`current_now`) merge into one entry.
+ */
+function parsePowerSupplies(text: string): Map<string, Record<string, string>> {
+  const out = new Map<string, Record<string, string>>();
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const sp = line.indexOf(" ");
+    if (sp < 0) continue;
+    const supply = line.slice(0, sp);
+    const kv = line.slice(sp + 1);
+    const eq = kv.indexOf("=");
+    if (eq < 0) continue;
+    const key = kv.slice(0, eq).trim().toLowerCase();
+    const val = kv.slice(eq + 1).trim();
+    if (!key || !val) continue;
+    let rec = out.get(supply);
+    if (!rec) {
+      rec = {};
+      out.set(supply, rec);
+    }
+    rec[key] = val;
+  }
+  return out;
+}
+
+/**
+ * Choose the best power source out of what the device actually
+ * published.
+ *
+ * The battery supply comes first: its power flow *is* the device's power
+ * draw. Only if no battery-like supply exists do the other supplies
+ * (usb, ac, wireless) get a look.
+ */
+function pickPowerSource(
+  supplies: Map<string, Record<string, string>>,
+): PowerSource | null {
+  const rank = (n: string): number => {
+    const l = n.toLowerCase();
+    if (l === "battery" || l === "batt") return 0;
+    if (l === "bms") return 1;
+    if (l.includes("battery")) return 2;
+    return 3;
+  };
+  const names = [...supplies.keys()].sort(
+    (a, b) => rank(a) - rank(b) || a.localeCompare(b),
+  );
+
+  for (const supply of names) {
+    const rec = supplies.get(supply)!;
+    const power = num(rec.power_now);
+    const current =
+      num(rec.current_now) !== null
+        ? { field: "current_now", value: num(rec.current_now)! }
+        : num(rec.current_average) !== null
+          ? { field: "current_average", value: num(rec.current_average)! }
+          : null;
+    const voltage =
+      num(rec.voltage_now) !== null
+        ? { field: "voltage_now", value: num(rec.voltage_now)! }
+        : num(rec.voltage_average) !== null
+          ? { field: "voltage_average", value: num(rec.voltage_average)! }
+          : null;
+    const hasPair = current !== null && voltage !== null;
+
+    // `power_now` is the device's own figure, so prefer it — unless it
+    // reads zero while a current/voltage pair is available, which is
+    // what unimplemented power_now files look like.
+    if (power !== null && (power > 0 || !hasPair)) {
+      return { supply, method: "power_now" };
+    }
+    if (hasPair) {
+      return {
+        supply,
+        method: "current_x_voltage",
+        currentField: current!.field,
+        voltageField: voltage!.field,
+      };
+    }
+    if (power !== null) {
+      return { supply, method: "power_now" };
+    }
+  }
+  return null;
 }
 
 /**

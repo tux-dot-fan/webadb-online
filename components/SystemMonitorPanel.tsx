@@ -25,6 +25,8 @@ import {
   type NetRates,
   type DiskCounters,
   type DiskRates,
+  type PowerSource,
+  type PowerSample,
   computeCpuPercents,
   computeNetworkRates,
   computeDiskRates,
@@ -134,6 +136,39 @@ function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/** Power draw, in milliwatts → "2.14 W" or "480 mW". */
+function fmtPower(milliwatts: number): string {
+  const w = milliwatts / 1000;
+  if (w >= 1) return `${w.toFixed(2)} W`;
+  if (w >= 0.01) return `${Math.round(w * 1000)} mW`;
+  return `${(w * 1000).toFixed(0)} mW`;
+}
+
+/**
+ * A one-line explanation of where the power figure comes from — which
+ * supply and which formula — so the number is not a black box.
+ */
+function describePowerSource(
+  source: PowerSource | null,
+  sample: PowerSample | null,
+): string {
+  if (!source) return "Looking for a power sensor…";
+  const how =
+    source.method === "power_now"
+      ? "power_now"
+      : `${source.currentField} × ${source.voltageField}`;
+  const readings = [
+    sample?.currentMa != null ? `${sample.currentMa.toFixed(0)} mA` : null,
+    sample?.voltageMv != null ? `${sample.voltageMv.toFixed(0)} mV` : null,
+  ].filter(Boolean);
+  const extra = readings.length ? ` (${readings.join(", ")})` : "";
+  const caveat =
+    sample?.status === "Charging"
+      ? " — charging, so this is the power into the battery, not the device's own draw"
+      : "";
+  return `Source: ${source.supply} · ${how}${extra}${caveat}`;
+}
+
 /**
  * Did the device refuse the command? SELinux denies `/proc/diskstats`
  * to the shell UID on some ROMs, and retrying it every two seconds is
@@ -163,6 +198,10 @@ export function SystemMonitorPanel({ session }: Props) {
    */
   const [netError, setNetError] = useState<string | null>(null);
   const [diskError, setDiskError] = useState<string | null>(null);
+  const [powerError, setPowerError] = useState<string | null>(null);
+  const [powerNow, setPowerNow] = useState<PowerSample | null>(null);
+  const [powerSource, setPowerSource] = useState<PowerSource | null>(null);
+  const [powerHistory, setPowerHistory] = useState<number[]>([]);
 
   // ── Chart history ────────────────────────────────────────────────────────
   // One entry per tick. The charts need the *past*, not the present, so
@@ -180,9 +219,15 @@ export function SystemMonitorPanel({ session }: Props) {
     setMemHistory([]);
     setNetHistory([]);
     setDiskHistory([]);
+    setPowerHistory([]);
+    setPowerNow(null);
+    setPowerSource(null);
+    setPowerError(null);
     prevCpuRef.current = null;
     prevNetRef.current = null;
     prevDiskRef.current = null;
+    // The new device may expose its power a different way — probe again.
+    powerProbeRef.current = null;
   }, [session]);
 
   // ── Tick: fetch cpu, mem, procs in parallel ──────────────────────────────
@@ -193,6 +238,12 @@ export function SystemMonitorPanel({ session }: Props) {
   /** Set once a source is denied by the device, so we stop asking for it. */
   const netBlockedRef = useRef(false);
   const diskBlockedRef = useRef(false);
+  /**
+   * The power source found by the one-off probe. `null` means "not
+   * probed yet"; once probed, the same source is read every tick so we
+   * never pay for the full enumeration again.
+   */
+  const powerProbeRef = useRef<{ source: PowerSource | null } | null>(null);
 
   const tick = useCallback(async () => {
     const client = getAdbClient();
@@ -201,7 +252,7 @@ export function SystemMonitorPanel({ session }: Props) {
     // Everything is fetched in parallel, but the sources are settled
     // separately: a denied `/proc/diskstats` must not stop the CPU and
     // memory charts from updating.
-    const [coreRes, netRes, diskRes] = await Promise.allSettled([
+    const [coreRes, netRes, diskRes, powerRes] = await Promise.allSettled([
       Promise.all([
         client.getCpuStats(),
         client.getMemoryInfo(),
@@ -209,6 +260,21 @@ export function SystemMonitorPanel({ session }: Props) {
       ]),
       netBlockedRef.current ? Promise.resolve(null) : client.getNetworkCounters(),
       diskBlockedRef.current ? Promise.resolve(null) : client.getDiskCounters(),
+      // Probe once, then keep reading whatever worked.
+      (async () => {
+        if (!powerProbeRef.current) {
+          const source = await client.probePowerSource();
+          powerProbeRef.current = { source };
+          setPowerSource(source);
+          if (!source) {
+            setPowerError("no readable power sensor on this device");
+            return null;
+          }
+        }
+        const source = powerProbeRef.current.source;
+        if (!source) return null;
+        return client.readPower(source);
+      })(),
     ]);
 
     // ── Core sources: if these fail the panel really is broken ─────────────
@@ -259,6 +325,15 @@ export function SystemMonitorPanel({ session }: Props) {
       const msg = errText(diskRes.reason);
       setDiskError(msg);
       if (isPermissionDenied(msg)) diskBlockedRef.current = true;
+    }
+
+    // ── Power: optional, like the network and disk ────────────────────────
+    if (powerRes.status === "fulfilled" && powerRes.value) {
+      setPowerError(null);
+      setPowerNow(powerRes.value);
+      setPowerHistory((prev) => push(prev, powerRes.value!.milliwatts));
+    } else if (powerRes.status === "rejected") {
+      setPowerError(errText(powerRes.reason));
     }
 
     // The very first tick has no previous sample to diff against, so
@@ -381,6 +456,10 @@ export function SystemMonitorPanel({ session }: Props) {
           diskNow={diskNow}
           netError={netError}
           diskError={diskError}
+          powerHistory={powerHistory}
+          powerNow={powerNow}
+          powerSource={powerSource}
+          powerError={powerError}
           intervalMs={intervalMs}
         />
       )}
@@ -411,6 +490,10 @@ interface GeneralTabProps {
   diskNow: DiskRates | null;
   netError: string | null;
   diskError: string | null;
+  powerHistory: number[];
+  powerNow: PowerSample | null;
+  powerSource: PowerSource | null;
+  powerError: string | null;
   intervalMs: number;
 }
 
@@ -420,6 +503,8 @@ const MEM_COLORS = { apps: "#3584e4", cache: "#33d17a", free: "#c0c4cc" };
 const NET_COLORS = { rx: "#3584e4", tx: "#33d17a" };
 /** Disk: read blue, write orange, so the two directions read apart. */
 const DISK_COLORS = { read: "#1c71d8", write: "#ff7800" };
+/** Power: GNOME yellow — it reads as energy without clashing. */
+const POWER_COLOR = "#f6d32d";
 
 function GeneralTab({
   cpu,
@@ -433,6 +518,10 @@ function GeneralTab({
   diskNow,
   netError,
   diskError,
+  powerHistory,
+  powerNow,
+  powerSource,
+  powerError,
   intervalMs,
 }: GeneralTabProps) {
   const [cpuMode, setCpuMode] = useState<"all" | "total">("all");
@@ -554,6 +643,23 @@ function GeneralTab({
   );
 
   const memTotal = mem?.total ?? 0;
+
+  // ── Power series ─────────────────────────────────────────────────────────
+  // The history is kept in milliwatts; the chart works in watts.
+  const powerSeries = useMemo(
+    () => [
+      {
+        key: "power",
+        label: "Power",
+        color: POWER_COLOR,
+        values: powerHistory.map((mw) => mw / 1000),
+      },
+    ],
+    [powerHistory],
+  );
+  const powerMaxW = niceMax(powerSeries[0].values);
+  const fmtPowerAxis = (maxW: number) => (v: number) =>
+    maxW >= 1 ? `${v.toFixed(2)} W` : `${Math.round(v * 1000)} mW`;
   const memUsedPct = mem && mem.total > 0
     ? Math.max(0, Math.min(100, ((mem.total - mem.available) / mem.total) * 100))
     : 0;
@@ -774,6 +880,53 @@ function GeneralTab({
                 { label: "Written", color: DISK_COLORS.write, value: fmtRate(diskNow?.writeRate ?? 0) },
               ]}
             />
+          </>
+        )}
+      </section>
+
+      {/* ── Power ──────────────────────────────────────────────────────── */}
+      <section className="monitor-section">
+        <div className="monitor-section-head">
+          <h3>Power</h3>
+          {powerNow && !powerError && (
+            <span className="muted">
+              {fmtPower(powerNow.milliwatts)}
+              {powerNow.status ? ` · ${powerNow.status}` : ""}
+              {powerNow.capacity != null ? ` · ${powerNow.capacity}%` : ""}
+            </span>
+          )}
+        </div>
+        {powerError ? (
+          <p className="muted monitor-source-unavailable">
+            Not available on this device — no readable power sensor.
+          </p>
+        ) : (
+          <>
+            <StackedAreaChart
+              series={powerSeries}
+              max={powerMaxW}
+              height={130}
+              ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * powerMaxW)}
+              formatTick={fmtPowerAxis(powerMaxW)}
+              xLabels={
+                windowSec > 0
+                  ? [`${windowSec}s ago`, `${Math.round(windowSec / 2)}s ago`, "now"]
+                  : undefined
+              }
+              emptyLabel="Waiting for the first reading…"
+            />
+            <ChartLegend
+              items={[
+                {
+                  label: "Power",
+                  color: POWER_COLOR,
+                  value: powerNow ? fmtPower(powerNow.milliwatts) : "—",
+                },
+              ]}
+            />
+            <p className="muted monitor-power-note">
+              {describePowerSource(powerSource, powerNow)}
+            </p>
           </>
         )}
       </section>
