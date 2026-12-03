@@ -4168,6 +4168,15 @@ section.panel .panel-desc {
   font-variant-numeric: tabular-nums;
 }
 
+.monitor-source-unavailable {
+  margin: 0;
+  padding: 14px 12px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.86em;
+}
+
 /* Section header row: title on the left, controls on the right. */
 .monitor-section-head {
   display: flex;

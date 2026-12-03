@@ -129,6 +129,20 @@ function niceMax(values: number[]): number {
   return nice * base;
 }
 
+/** Normalise a rejection reason into a message. */
+function errText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+/**
+ * Did the device refuse the command? SELinux denies `/proc/diskstats`
+ * to the shell UID on some ROMs, and retrying it every two seconds is
+ * pointless — the answer will not change.
+ */
+function isPermissionDenied(msg: string): boolean {
+  return /permission denied|operation not permitted|not permitted/i.test(msg);
+}
+
 // ── Component ───────────────────────────────────────────────────────────────
 
 export function SystemMonitorPanel({ session }: Props) {
@@ -142,6 +156,13 @@ export function SystemMonitorPanel({ session }: Props) {
   const [procs, setProcs] = useState<ProcessInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [lastUpdate, setLastUpdate] = useState<number>(0);
+
+  /**
+   * Optional sources fail on their own without taking the panel down.
+   * `/proc/diskstats` in particular is denied by SELinux on some ROMs.
+   */
+  const [netError, setNetError] = useState<string | null>(null);
+  const [diskError, setDiskError] = useState<string | null>(null);
 
   // ── Chart history ────────────────────────────────────────────────────────
   // One entry per tick. The charts need the *past*, not the present, so
@@ -169,46 +190,83 @@ export function SystemMonitorPanel({ session }: Props) {
   const prevNetRef = useRef<NetCounters | null>(null);
   const prevDiskRef = useRef<DiskCounters | null>(null);
   const prevAtRef = useRef<number>(0);
+  /** Set once a source is denied by the device, so we stop asking for it. */
+  const netBlockedRef = useRef(false);
+  const diskBlockedRef = useRef(false);
 
   const tick = useCallback(async () => {
     const client = getAdbClient();
     const now = Date.now();
-    try {
-      const [nextCpu, nextMem, nextProcs, nextNet, nextDisk] = await Promise.all([
+
+    // Everything is fetched in parallel, but the sources are settled
+    // separately: a denied `/proc/diskstats` must not stop the CPU and
+    // memory charts from updating.
+    const [coreRes, netRes, diskRes] = await Promise.allSettled([
+      Promise.all([
         client.getCpuStats(),
         client.getMemoryInfo(),
         client.getProcessList(),
-        client.getNetworkCounters(),
-        client.getDiskCounters(),
-      ]);
-      const pcts = computeCpuPercents(prevCpuRef.current, nextCpu);
-      prevCpuRef.current = nextCpu;
-      setCpu(nextCpu);
-      setCpuPct(pcts);
-      setMem(nextMem);
-      setProcs(nextProcs);
-      setLastUpdate(Date.now());
-      setError(null);
-      // Throughput needs the wall-clock gap between the two samples.
-      const dtSec = prevAtRef.current ? (now - prevAtRef.current) / 1000 : 0;
-      prevAtRef.current = now;
-      const net = computeNetworkRates(prevNetRef.current, nextNet, dtSec);
-      prevNetRef.current = nextNet;
-      const disk = computeDiskRates(prevDiskRef.current, nextDisk, dtSec);
-      prevDiskRef.current = nextDisk;
+      ]),
+      netBlockedRef.current ? Promise.resolve(null) : client.getNetworkCounters(),
+      diskBlockedRef.current ? Promise.resolve(null) : client.getDiskCounters(),
+    ]);
+
+    // ── Core sources: if these fail the panel really is broken ─────────────
+    if (coreRes.status === "rejected") {
+      setError(
+        coreRes.reason instanceof Error
+          ? coreRes.reason.message
+          : String(coreRes.reason),
+      );
+      return;
+    }
+    const [nextCpu, nextMem, nextProcs] = coreRes.value;
+    const pcts = computeCpuPercents(prevCpuRef.current, nextCpu);
+    prevCpuRef.current = nextCpu;
+    setCpu(nextCpu);
+    setCpuPct(pcts);
+    setMem(nextMem);
+    setProcs(nextProcs);
+    setLastUpdate(Date.now());
+    setError(null);
+
+    // Throughput needs the wall-clock gap between the two samples.
+    const dtSec = prevAtRef.current ? (now - prevAtRef.current) / 1000 : 0;
+    prevAtRef.current = now;
+
+    // ── Optional sources: each one fails on its own ───────────────────────
+    if (netRes.status === "fulfilled" && netRes.value) {
+      setNetError(null);
+      const net = computeNetworkRates(prevNetRef.current, netRes.value, dtSec);
+      prevNetRef.current = netRes.value;
       setNetNow(net);
+      // The first tick has no previous sample, so there is no rate yet —
+      // pushing a zero would draw a false dip at the left edge.
+      if (dtSec > 0) setNetHistory((prev) => push(prev, net));
+    } else if (netRes.status === "rejected") {
+      const msg = errText(netRes.reason);
+      setNetError(msg);
+      if (isPermissionDenied(msg)) netBlockedRef.current = true;
+    }
+
+    if (diskRes.status === "fulfilled" && diskRes.value) {
+      setDiskError(null);
+      const disk = computeDiskRates(prevDiskRef.current, diskRes.value, dtSec);
+      prevDiskRef.current = diskRes.value;
       setDiskNow(disk);
-      // The very first tick has no previous sample to diff against, so
-      // every percentage is null — there is nothing to plot yet.
-      if (pcts.some((v) => v !== null)) {
-        const row = pcts.map((v) => v ?? 0);
-        setCpuHistory((prev) => push(prev, row));
-        setMemHistory((prev) => push(prev, memSample(nextMem)));
-        setNetHistory((prev) => push(prev, net));
-        setDiskHistory((prev) => push(prev, disk));
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (dtSec > 0) setDiskHistory((prev) => push(prev, disk));
+    } else if (diskRes.status === "rejected") {
+      const msg = errText(diskRes.reason);
+      setDiskError(msg);
+      if (isPermissionDenied(msg)) diskBlockedRef.current = true;
+    }
+
+    // The very first tick has no previous sample to diff against, so
+    // every percentage is null — there is nothing to plot yet.
+    if (pcts.some((v) => v !== null)) {
+      const row = pcts.map((v) => v ?? 0);
+      setCpuHistory((prev) => push(prev, row));
+      setMemHistory((prev) => push(prev, memSample(nextMem)));
     }
   }, []);
 
@@ -321,6 +379,8 @@ export function SystemMonitorPanel({ session }: Props) {
           diskHistory={diskHistory}
           netNow={netNow}
           diskNow={diskNow}
+          netError={netError}
+          diskError={diskError}
           intervalMs={intervalMs}
         />
       )}
@@ -349,6 +409,8 @@ interface GeneralTabProps {
   diskHistory: DiskRates[];
   netNow: NetRates | null;
   diskNow: DiskRates | null;
+  netError: string | null;
+  diskError: string | null;
   intervalMs: number;
 }
 
@@ -369,6 +431,8 @@ function GeneralTab({
   diskHistory,
   netNow,
   diskNow,
+  netError,
+  diskError,
   intervalMs,
 }: GeneralTabProps) {
   const [cpuMode, setCpuMode] = useState<"all" | "total">("all");
@@ -640,62 +704,78 @@ function GeneralTab({
       <section className="monitor-section">
         <div className="monitor-section-head">
           <h3>Network</h3>
-          {netNow && (
+          {netNow && !netError && (
             <span className="muted">
               ↓ {fmtRate(netNow.rxRate)} · ↑ {fmtRate(netNow.txRate)}
             </span>
           )}
         </div>
-        <StackedAreaChart
-          series={netSeries}
-          max={niceMax(netHistory.flatMap((s) => [s.rxRate, s.txRate]))}
-          height={130}
-          ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * niceMax(netHistory.flatMap((s) => [s.rxRate, s.txRate])))}
-          formatTick={fmtRate}
-          xLabels={
-            windowSec > 0
-              ? [`${windowSec}s ago`, `${Math.round(windowSec / 2)}s ago`, "now"]
-              : undefined
-          }
-          emptyLabel="Waiting for the second sample…"
-        />
-        <ChartLegend
-          items={[
-            { label: "Downloaded", color: NET_COLORS.rx, value: fmtRate(netNow?.rxRate ?? 0) },
-            { label: "Uploaded", color: NET_COLORS.tx, value: fmtRate(netNow?.txRate ?? 0) },
-          ]}
-        />
+        {netError ? (
+          <p className="muted monitor-source-unavailable">
+            Not available on this device — the network counters are not readable.
+          </p>
+        ) : (
+          <>
+            <StackedAreaChart
+              series={netSeries}
+              max={niceMax(netHistory.flatMap((s) => [s.rxRate, s.txRate]))}
+              height={130}
+              ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * niceMax(netHistory.flatMap((s) => [s.rxRate, s.txRate])))}
+              formatTick={fmtRate}
+              xLabels={
+                windowSec > 0
+                  ? [`${windowSec}s ago`, `${Math.round(windowSec / 2)}s ago`, "now"]
+                  : undefined
+              }
+              emptyLabel="Waiting for the second sample…"
+            />
+            <ChartLegend
+              items={[
+                { label: "Downloaded", color: NET_COLORS.rx, value: fmtRate(netNow?.rxRate ?? 0) },
+                { label: "Uploaded", color: NET_COLORS.tx, value: fmtRate(netNow?.txRate ?? 0) },
+              ]}
+            />
+          </>
+        )}
       </section>
 
       {/* ── Disk ──────────────────────────────────────────────────────── */}
       <section className="monitor-section">
         <div className="monitor-section-head">
           <h3>Disk</h3>
-          {diskNow && (
+          {diskNow && !diskError && (
             <span className="muted">
               ↓ {fmtRate(diskNow.readRate)} · ↑ {fmtRate(diskNow.writeRate)}
             </span>
           )}
         </div>
-        <StackedAreaChart
-          series={diskSeries}
-          max={niceMax(diskHistory.flatMap((s) => [s.readRate, s.writeRate]))}
-          height={130}
-          ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * niceMax(diskHistory.flatMap((s) => [s.readRate, s.writeRate])))}
-          formatTick={fmtRate}
-          xLabels={
-            windowSec > 0
-              ? [`${windowSec}s ago`, `${Math.round(windowSec / 2)}s ago`, "now"]
-              : undefined
-          }
-          emptyLabel="Waiting for the second sample…"
-        />
-        <ChartLegend
-          items={[
-            { label: "Read", color: DISK_COLORS.read, value: fmtRate(diskNow?.readRate ?? 0) },
-            { label: "Written", color: DISK_COLORS.write, value: fmtRate(diskNow?.writeRate ?? 0) },
-          ]}
-        />
+        {diskError ? (
+          <p className="muted monitor-source-unavailable">
+            Not available on this device — the disk counters are not readable.
+          </p>
+        ) : (
+          <>
+            <StackedAreaChart
+              series={diskSeries}
+              max={niceMax(diskHistory.flatMap((s) => [s.readRate, s.writeRate]))}
+              height={130}
+              ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * niceMax(diskHistory.flatMap((s) => [s.readRate, s.writeRate])))}
+              formatTick={fmtRate}
+              xLabels={
+                windowSec > 0
+                  ? [`${windowSec}s ago`, `${Math.round(windowSec / 2)}s ago`, "now"]
+                  : undefined
+              }
+              emptyLabel="Waiting for the second sample…"
+            />
+            <ChartLegend
+              items={[
+                { label: "Read", color: DISK_COLORS.read, value: fmtRate(diskNow?.readRate ?? 0) },
+                { label: "Written", color: DISK_COLORS.write, value: fmtRate(diskNow?.writeRate ?? 0) },
+              ]}
+            />
+          </>
+        )}
       </section>
     </div>
   );

@@ -531,8 +531,23 @@ export class AdbClient {
    */
   async getDiskCounters(): Promise<DiskCounters> {
     const s = this.requireSession();
-    const out = await spawnText(s.adb, ["cat", "/proc/diskstats"]);
-    return parseDiskstats(out);
+    try {
+      const out = await spawnText(s.adb, ["cat", "/proc/diskstats"]);
+      return parseDiskstats(out);
+    } catch (e) {
+      // SELinux denies /proc/diskstats to the shell UID on some ROMs.
+      // The same counters live in the per-device stat files under
+      // /sys/block, so try there before giving up. The loop prints the
+      // device name before the numbers, because a bare cat of the block
+      // devices does not say which device each line came from and dm-*
+      // has to be filtered out.
+      const out = await spawnText(s.adb, [
+        'for d in /sys/block/*; do echo "${d##*/} $(cat $d/stat 2>/dev/null)"; done',
+      ]);
+      const fallback = parseSysBlockStat(out);
+      if (fallback) return fallback;
+      throw e;
+    }
   }
 
   async getMemoryInfo(): Promise<MemoryInfo> {
@@ -1922,6 +1937,9 @@ function parseNetDev(text: string): NetCounters {
  * mirrors the underlying disk, so counting both would double the
  * throughput.
  */
+/** Whole block devices only — no partitions, no dm-* mirrors. */
+const DISK_NAME_RE = /^(mmcblk\d+|sd[a-z]+|nvme\d+n\d+|vd[a-z]+|xvd[a-z]+)$/;
+
 function parseDiskstats(text: string): DiskCounters {
   const SECTOR = 512;
   let readSectors = 0;
@@ -1930,7 +1948,7 @@ function parseDiskstats(text: string): DiskCounters {
     const parts = raw.trim().split(/\s+/);
     if (parts.length < 10) continue;
     const name = parts[2];
-    if (!/^(mmcblk\d+|sd[a-z]+|nvme\d+n\d+|vd[a-z]+|xvd[a-z]+)$/.test(name)) {
+    if (!DISK_NAME_RE.test(name)) {
       continue;
     }
     const reads = Number.parseInt(parts[5], 10);
@@ -1940,6 +1958,46 @@ function parseDiskstats(text: string): DiskCounters {
     writeSectors += writes;
   }
   return { readBytes: readSectors * SECTOR, writeBytes: writeSectors * SECTOR };
+}
+
+/**
+ * Parse the per-device counters from the per-device `stat` files under
+ * `/sys/block`.
+ *
+ * Modern kernels (4.x+) print the same 17 numbers as `/proc/diskstats`,
+ * in the same order, minus the major/minor/name — so the caller prefixes
+ * each line with the device name. Older kernels prefix the minor number
+ * instead, which shifts every field by one; the field count tells the
+ * two layouts apart.
+ *
+ * In both layouts the numbers after the name are:
+ *   reads completed, reads merged, sectors read, ms reading,
+ *   writes completed, writes merged, sectors written, ms writing, …
+ */
+function parseSysBlockStat(text: string): DiskCounters | null {
+  const SECTOR = 512;
+  let readBytes = 0;
+  let writeBytes = 0;
+  let matched = false;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const sp = line.indexOf(" ");
+    if (sp < 0) continue;
+    const name = line.slice(0, sp);
+    if (!DISK_NAME_RE.test(name)) continue;
+    const nums = line.slice(sp + 1).trim().split(/\s+/).map(Number);
+    if (nums.length < 8 || nums.some((n) => !Number.isFinite(n))) continue;
+    matched = true;
+    // 17 fields = the modern layout; 11 fields = the old one, which
+    // carries the minor number first.
+    const old = nums.length <= 13;
+    const readIdx = old ? 3 : 2;
+    const writeIdx = old ? 7 : 6;
+    readBytes += nums[readIdx] * SECTOR;
+    writeBytes += nums[writeIdx] * SECTOR;
+  }
+  return matched ? { readBytes, writeBytes } : null;
 }
 
 /**
