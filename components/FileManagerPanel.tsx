@@ -1142,7 +1142,16 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                           handleContextMenu(ev, e);
                         }}
                         title={e.name}
+                        aria-selected={selectMode ? isSelected : undefined}
                       >
+                        {selectMode && (
+                          <span
+                            className={`fm-grid-check${isSelected ? " on" : ""}`}
+                            aria-hidden="true"
+                          >
+                            ✓
+                          </span>
+                        )}
                         <GridThumbnail
                           entry={e}
                           cwd={cwd}
