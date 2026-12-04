@@ -25,6 +25,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAdbState, useAdbSession, useAdbSupported } from "@/lib/use-adb";
 import { useConnectActions } from "@/lib/use-connect-actions";
 import { useRootCapability } from "@/lib/use-root-capability";
+import { useRootMode } from "@/lib/use-root-mode";
 import { getAdbClient } from "@/lib/adb-client";
 
 interface TopBarProps {
@@ -89,6 +90,32 @@ export function TopBar({
    * a button that cannot work.
    */
   const rootState = useRootCapability(session);
+  /** Whether the whole session is already going through root. */
+  const rootMode = useRootMode();
+
+  const capability =
+    rootState.status === "ready" ? rootState.capability : null;
+
+  /**
+   * Root is worth offering when the device can grant it one way or the
+   * other: either adbd can be restarted (userdebug/eng builds) or there
+   * is a `su` binary to borrow (the Magisk case, which is most rooted
+   * phones).
+   */
+  const canOfferRoot =
+    capability !== null &&
+    (capability.kind !== "impossible" || capability.hasSu);
+
+  /**
+   * adbd being root means the shell already is — mark the mode on so the
+   * badge and the menu agree with reality instead of claiming root is
+   * off on a device where everything is uid 0.
+   */
+  useEffect(() => {
+    if (!session || rootMode.active) return;
+    if (capability?.kind !== "already-root") return;
+    void getAdbClient().enableRootMode();
+  }, [session, capability, rootMode.active]);
 
   // Close the menu on outside-click or Escape. We do this at the topbar
   // level (not in a sub-component) because both the app menu and the
@@ -126,6 +153,39 @@ export function TopBar({
    * chooser and no user gesture needed) and check whether we really
    * ended up as root.
    */
+  /**
+   * One button for root, whatever door this device has.
+   *
+   * `enableRootMode()` borrows `su` when it can — that works on any
+   * rooted phone, including the production builds where adbd refuses.
+   * If there is no `su` but the build *is* debuggable, fall back to
+   * restarting adbd, which is a better root anyway (the sync service
+   * becomes root natively).
+   */
+  const startRootMode = async () => {
+    setRootFlow({ stage: "requesting" });
+    let result: { ok: boolean; message: string };
+    try {
+      result = await getAdbClient().enableRootMode();
+    } catch (e) {
+      setRootFlow({
+        stage: "failed",
+        message: e instanceof Error ? e.message : String(e),
+      });
+      return;
+    }
+    if (result.ok) {
+      setRootFlow({ stage: "root-mode", message: result.message });
+      return;
+    }
+    if (capability?.kind === "possible") {
+      // The su route failed, but adbd can restart itself as root.
+      void startRootFlow();
+      return;
+    }
+    setRootFlow({ stage: "refused", message: result.message });
+  };
+
   const startRootFlow = async () => {
     const client = getAdbClient();
     setRootFlow({ stage: "requesting" });
@@ -200,6 +260,18 @@ export function TopBar({
           >
             <span className="topbar-appmenu-icon">🧊</span>
             <span className="topbar-appmenu-name">WebADB</span>
+            {rootMode.active && (
+              <span
+                className="topbar-root-chip"
+                title={
+                  rootMode.via === "su"
+                    ? "Running everything through su"
+                    : "adbd is running as root"
+                }
+              >
+                root
+              </span>
+            )}
             <span className="topbar-appmenu-caret" aria-hidden="true">▾</span>
           </button>
 
@@ -246,48 +318,59 @@ export function TopBar({
               {/* Only rendered when the device can actually grant root —
                   a production build refuses, so there is nothing to
                   offer there. */}
-              {rootState.status === "ready" &&
-                rootState.capability.kind === "possible" && (
+              {/* Root: one switch for the whole session, not a
+                  per-panel option. While it is on, every command, the
+                  terminal and the file operations go through `su`. */}
+              {rootMode.active ? (
+                <>
                   <MenuItem
                     icon="🛡"
-                    label="Restart ADB as root"
-                    hint="adb root"
+                    label={`Root mode: on (${rootMode.via === "su" ? "su" : "adbd"})`}
+                    hint="everything"
+                    disabled
+                    onClick={() => {}}
+                  />
+                  <MenuItem
+                    icon="🛡"
+                    label="Turn off root mode"
+                    hint="back to shell"
                     disabled={busy || !connected}
                     onClick={() => {
                       setMenuOpen(false);
-                      void startRootFlow();
+                      getAdbClient().disableRootMode();
                     }}
                   />
-                )}
-              {rootState.status === "ready" &&
-                rootState.capability.kind === "already-root" && (
-                  <MenuItem
-                    icon="🛡"
-                    label="ADB is running as root"
-                    hint="already root"
-                    disabled
-                    onClick={() => {}}
-                  />
-                )}
-              {/* Say why the request is not offered. Without this the
-                  item simply vanishes on a build that refuses, and there
-                  is nothing to tell "cannot" apart from "not looked at".
-                  A `su` binary is named because that is the other way to
-                  root a phone, and it is not the door this app uses. */}
-              {rootState.status === "ready" &&
-                rootState.capability.kind === "impossible" && (
-                  <MenuItem
-                    icon="🛡"
-                    label="Root not available"
-                    hint={
-                      rootState.capability.hasSu
-                        ? `${rootState.capability.reason} · su present`
-                        : rootState.capability.reason
-                    }
-                    disabled
-                    onClick={() => {}}
-                  />
-                )}
+                </>
+              ) : canOfferRoot ? (
+                <MenuItem
+                  icon="🛡"
+                  label="Run everything as root"
+                  hint={capability?.kind === "possible" ? "adb root" : "su"}
+                  disabled={busy || !connected}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void startRootMode();
+                  }}
+                />
+              ) : (
+                /* Say why it is not offered. A missing item is
+                   indistinguishable from "nobody looked", and a rooted
+                   phone with a stock build is exactly the case that
+                   needs the explanation. */
+                <MenuItem
+                  icon="🛡"
+                  label="Root not available"
+                  hint={
+                    capability?.kind === "impossible"
+                      ? capability.hasSu
+                        ? `${capability.reason} · su present`
+                        : capability.reason
+                      : "checking…"
+                  }
+                  disabled
+                  onClick={() => {}}
+                />
+              )}
               <MenuSep />
               <MenuItem
                 icon="⚙"
@@ -416,6 +499,7 @@ type RootFlow =
   | { stage: "requesting" }
   | { stage: "restarting"; message: string }
   | { stage: "root"; message: string }
+  | { stage: "root-mode"; message: string }
   | { stage: "already-root"; message: string }
   | { stage: "refused"; message: string }
   | { stage: "not-root"; message: string }
@@ -435,6 +519,8 @@ function RootDialog({ flow, onClose }: { flow: RootFlow; onClose: () => void }) 
         return "Restarting ADB as root";
       case "root":
         return "Connected as root";
+      case "root-mode":
+        return "Root mode is on";
       case "already-root":
         return "Already running as root";
       case "refused":
@@ -456,6 +542,8 @@ function RootDialog({ flow, onClose }: { flow: RootFlow; onClose: () => void }) 
         return "adbd is restarting with root permissions. The USB connection drops and comes back a moment later — this can take a few seconds.";
       case "root":
         return "The shell is now uid 0. Everything this app does runs as root.";
+      case "root-mode":
+        return flow.message;
       case "already-root":
         return flow.message || "adbd is already running as root.";
       case "refused":

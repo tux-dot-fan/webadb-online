@@ -15,6 +15,11 @@
 
 import { Adb, adbDaemonAuthenticate, AdbDaemonTransport, escapeArg } from "@yume-chan/adb";
 import {
+  installRootTransport,
+  type RootTransport,
+  type RootVia,
+} from "./root-mode";
+import {
   AdbDaemonWebUsbDevice,
   AdbDaemonWebUsbDeviceManager,
   AdbDefaultInterfaceFilter,
@@ -191,6 +196,17 @@ export class AdbClient {
   private listeners = new Set<(s: ConnectionState) => void>();
   private state: ConnectionState = { kind: "disconnected" };
   /**
+   * Whether the whole session is running as root, and through which
+   * door. Swapping the services on the `Adb` instance (see
+   * `lib/root-mode.ts`) is what makes every panel root at once, so this
+   * is one flag rather than a per-feature option.
+   */
+  private rootMode: { active: boolean; via: RootVia | null } = {
+    active: false,
+    via: null,
+  };
+  private rootTransport: RootTransport | null = null;
+  /**
    * The previous reading of the power counter, for the methods that
    * publish a running total and have to be differenced over time.
    */
@@ -207,6 +223,73 @@ export class AdbClient {
 
   getSession(): AdbSession | null {
     return this.session;
+  }
+
+  getRootMode(): { active: boolean; via: RootVia | null } {
+    return this.rootMode;
+  }
+
+  /**
+   * Turn on root for everything: shell commands, the terminal's pty, and
+   * the file operations that the sync service used to do.
+   *
+   * Two doors, tried in the order that costs the least:
+   *
+   *   1. adbd is already root (`id -u` == 0) — nothing to wrap.
+   *   2. `su`. This is the first `su` call, so it is what raises the
+   *      permission prompt on the phone; asking here means the prompt
+   *      appears because the user clicked, not out of nowhere.
+   */
+  async enableRootMode(): Promise<{ ok: boolean; message: string }> {
+    if (this.rootMode.active) {
+      return { ok: true, message: "Root mode is already on." };
+    }
+    const s = this.requireSession();
+
+    try {
+      const uid = (await spawnText(s.adb, ["id", "-u"])).trim();
+      if (uid === "0") {
+        this.setRootMode({ active: true, via: "adbd" });
+        return { ok: true, message: "adbd is already running as root." };
+      }
+    } catch {
+      // Not fatal — fall through to su.
+    }
+
+    let out = "";
+    try {
+      out = await withTimeout(
+        spawnText(s.adb, ["su", "-c", escapeArg("id -u")]),
+        SU_TIMEOUT_MS,
+        "su did not answer. Confirm the prompt on the device, then try again.",
+      );
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+    }
+
+    if (out.trim() !== "0") {
+      const said = out.trim();
+      return {
+        ok: false,
+        message: said
+          ? `su did not give a root shell: “${said}”`
+          : "su exited without giving a root shell — the request was probably denied.",
+      };
+    }
+
+    this.rootTransport = installRootTransport(s.adb);
+    this.setRootMode({ active: true, via: "su" });
+    return {
+      ok: true,
+      message: "Commands and file operations now run through su.",
+    };
+  }
+
+  /** Put the session back to the normal, unprivileged services. */
+  disableRootMode(): void {
+    this.rootTransport?.restore();
+    this.rootTransport = null;
+    this.setRootMode({ active: false, via: null });
   }
 
   subscribe(fn: (s: ConnectionState) => void): () => void {
@@ -1661,8 +1744,22 @@ export class AdbClient {
   }
 
   private setState(next: ConnectionState): void {
+    // A dropped session must not leave the next device wrapped in the
+    // previous one's `su` services.
+    if (next.kind === "disconnected" && this.rootTransport) {
+      this.rootTransport.restore();
+      this.rootTransport = null;
+      this.rootMode = { active: false, via: null };
+    }
     this.state = next;
     for (const fn of this.listeners) fn(next);
+  }
+
+  private setRootMode(next: { active: boolean; via: RootVia | null }): void {
+    this.rootMode = next;
+    // Same listener set as the connection state: anything that renders
+    // the session's status also wants to know whether it is root.
+    for (const fn of this.listeners) fn(this.state);
   }
 }
 
@@ -1865,6 +1962,28 @@ export async function shellTouch(adb: Adb, remotePath: string): Promise<void> {
  * On 3.0, `spawn` returns a process with a `wait()` method (lazy) that
  * accumulates stdout/stderr. This is a thin convenience wrapper.
  */
+/** How long to wait for `su` before deciding the prompt went unanswered. */
+const SU_TIMEOUT_MS = 60_000;
+
+/** Reject if a promise takes too long, with a message a person can act on. */
+async function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  message: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function spawnText(adb: Adb, command: readonly string[]): Promise<string> {
   const shell = adb.subprocess.shellProtocol;
   if (shell && shell.isSupported) {

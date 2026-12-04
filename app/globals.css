@@ -463,6 +463,22 @@ pre {
   display: flex;
   flex-direction: column;
 }
+/* Root mode badge, inside the app-menu button: it has to be visible
+   without opening the menu, because "is this thing root?" changes what
+   every command does. */
+.topbar-root-chip {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.5;
+}
+
 .topbar-menu-item {
   display: flex;
   align-items: center;
