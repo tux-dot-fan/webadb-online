@@ -145,12 +145,22 @@ export function installRootTransport(adb: Adb): RootTransport {
   const wrapShell = (service: ShellService): ShellService => ({
     isSupported: service.isSupported,
     spawn: (args, signal) => service.spawn(suArgs(commandText(args)), signal),
+    /**
+     * The terminal is the one command that is *not* wrapped in su — on
+     * purpose.
+     *
+     * `su -c 'sh -i'` makes su the pty's direct child, so the pty's
+     * foreground process group is su's, and every keyboard signal (Ctrl+C
+     * above all) is aimed at su rather than at the shell: su dies and the
+     * session goes with it. Keeping the pty a plain shell and letting the
+     * Terminal type `su` itself puts the root shell where it belongs, as
+     * a foreground job of a normal shell — which is also exactly what
+     * people do in `adb shell`.
+     */
     pty: (options) =>
-      // The interactive terminal is a pty; running `su -c sh` inside it
-      // gives a root prompt that still has a real tty (Ctrl+C, vim…).
       service.pty!({
         ...options,
-        command: suArgs(commandText(options?.command ?? "sh")),
+        command: commandText(options?.command ?? "sh"),
       }),
   });
 

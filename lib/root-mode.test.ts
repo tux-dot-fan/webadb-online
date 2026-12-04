@@ -368,9 +368,12 @@ async function main() {
     /^PTY /,
     "",
   );
+  // The terminal stays a plain shell on purpose: su is typed into it by
+  // the Terminal panel, so keyboard signals keep reaching the shell
+  // instead of dying with su. See `pty` in root-mode.ts.
   check(
-    "the pty runs a root shell",
-    ptyCommand === "su -c 'sh -i'",
+    "the pty is left unwrapped",
+    ptyCommand === "sh -i" && !ptyCommand.includes("su"),
     ptyCommand,
   );
 

@@ -331,7 +331,7 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
 
         if (rootMode.active) {
           term.writeln(
-            "\x1b[33m[webadb] root mode — this shell runs as root\x1b[0m",
+            "\x1b[33m[webadb] root mode — entering su\x1b[0m",
           );
         }
 
@@ -354,11 +354,32 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
         const writer = pty.input.getWriter();
         writerRef.current = writer;
 
-        if (initialCommand) {
+        /*
+         * Root mode is `su`, typed into an ordinary shell — the same thing
+         * the user would do by hand, and the same thing that works in
+         * `adb shell`.
+         *
+         * The alternative, wrapping the pty's command in `su -c 'sh -i'`,
+         * puts su between adbd and the shell and breaks every keyboard
+         * signal that belongs to the terminal (Ctrl+C closed the whole
+         * session). Typed here, su is just a foreground job of a normal
+         * shell: it can die, and the session does not go with it.
+         */
+        const enc = new TextEncoder();
+        if (rootMode.active) {
           setTimeout(() => {
-            const cmd = initialCommand + "\n";
-            writer.write(new TextEncoder().encode(cmd)).catch(() => {});
+            writer.write(enc.encode("su\n")).catch(() => {});
           }, 120);
+        }
+        if (initialCommand) {
+          setTimeout(
+            () => {
+              const cmd = initialCommand + "\n";
+              writer.write(enc.encode(cmd)).catch(() => {});
+            },
+            // Let `su` land (and the permission prompt be answered) first.
+            rootMode.active ? 1200 : 120,
+          );
         }
         const dataDisp = term.onData((data) => {
           writer.write(new TextEncoder().encode(data)).catch(() => {});
