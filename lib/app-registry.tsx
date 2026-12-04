@@ -219,7 +219,44 @@ export const REGISTERED_APPS: AppDefinition[] = [
   {
     id: "monitor",
     title: "System Monitor",
-    icon: "📊",
+    // A graph-paper grid with a live curve over it — the app is a set of
+    // charts, and a bare bar-chart emoji says nothing about that.
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        width="1em"
+        height="1em"
+        aria-hidden="true"
+        /* Scales with the surrounding text like an emoji does, but never
+           shrinks below the size where the grid stops being readable. */
+        style={{ display: "block", minWidth: "18px", minHeight: "18px" }}
+      >
+        {/* grid */}
+        <g stroke="currentColor" strokeWidth="1" opacity="0.32">
+          <line x1="3.5" y1="6.5" x2="20.5" y2="6.5" />
+          <line x1="3.5" y1="11" x2="20.5" y2="11" />
+          <line x1="3.5" y1="15.5" x2="20.5" y2="15.5" />
+          <line x1="3.5" y1="20" x2="20.5" y2="20" />
+          <line x1="7.75" y1="3.5" x2="7.75" y2="20" />
+          <line x1="12" y1="3.5" x2="12" y2="20" />
+          <line x1="16.25" y1="3.5" x2="16.25" y2="20" />
+        </g>
+        {/* the curve */}
+        <path
+          d="M3.5 18.5 C6 14 8.5 16.5 11 12 C13.5 7.5 16 11 20.5 4.5 L20.5 20 L3.5 20 Z"
+          fill="var(--accent)"
+          opacity="0.16"
+        />
+        <path
+          d="M3.5 18.5 C6 14 8.5 16.5 11 12 C13.5 7.5 16 11 20.5 4.5"
+          fill="none"
+          stroke="var(--accent)"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    ),
     Component: SystemMonitorPanel,
     defaultSize: { width: 760, height: 540 },
     showInDock: true,
