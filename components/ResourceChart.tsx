@@ -132,6 +132,19 @@ interface StackedAreaChartProps {
   /** Labels under the x axis, oldest → newest. */
   xLabels?: string[];
   emptyLabel?: string;
+  /**
+   * The time window the x axis spans, in seconds.
+   *
+   * With this (and `sampleSec`) the axis is *fixed*: the samples are
+   * placed in the rightmost slots of the window, so a chart that has not
+   * been running for the whole window yet draws its curve starting
+   * where the data actually starts, instead of stretching a short
+   * history across the whole width and claiming a time span it does not
+   * cover.
+   */
+  windowSec?: number;
+  /** The seconds between two samples. */
+  sampleSec?: number;
 }
 
 const Y_LABEL_W = 42;
@@ -146,6 +159,8 @@ export function StackedAreaChart({
   formatTick,
   xLabels,
   emptyLabel = "Collecting data…",
+  windowSec,
+  sampleSec,
 }: StackedAreaChartProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -159,21 +174,38 @@ export function StackedAreaChart({
     return () => ro.disconnect();
   }, []);
 
-  const samples = series.length
+  const rawSamples = series.length
     ? Math.max(...series.map((s) => s.values.length))
     : 0;
+
+  // The x axis is a fixed window of time. The samples sit in the
+  // rightmost slots of it, so the curve starts where the data starts
+  // rather than being stretched over the whole width.
+  const slots =
+    windowSec && sampleSec
+      ? Math.max(2, Math.round(windowSec / sampleSec))
+      : rawSamples;
+  const samples = Math.min(rawSamples, slots);
+  const used =
+    samples < rawSamples
+      ? series.map((s) => ({ ...s, values: s.values.slice(-samples) }))
+      : series;
+  /** The slot the oldest sample sits in; the rest follow to the right. */
+  const firstSlot = slots - samples;
 
   const plotW = Math.max(0, width - Y_LABEL_W);
   const plotH = Math.max(0, height - X_LABEL_H);
 
-  const xAt = (i: number) =>
-    samples <= 1 ? plotW : (i / (samples - 1)) * plotW;
+  const xAt = (i: number) => {
+    if (samples <= 1) return plotW;
+    return ((firstSlot + i) / (slots - 1)) * plotW;
+  };
   const yAt = (v: number) => plotH - (Math.max(0, Math.min(max, v)) / max) * plotH;
 
   // Cumulative stack: cum[k][i] is the top edge of series k at sample i.
   const cum: number[][] = [];
   const running = new Array<number>(samples).fill(0);
-  for (const s of series) {
+  for (const s of used) {
     const top = new Array<number>(samples);
     for (let i = 0; i < samples; i++) {
       running[i] += (s.values[i] ?? 0) / scale;
@@ -198,7 +230,7 @@ export function StackedAreaChart({
           width={width}
           height={height}
           role="img"
-          aria-label={`Stacked area chart, ${series.length} series`}
+          aria-label={`Stacked area chart, ${used.length} series`}
         >
           {/* Gridlines + y labels (GNOME puts the scale on the right). */}
           {tickValues.map((t) => (
@@ -226,7 +258,7 @@ export function StackedAreaChart({
           />
 
           {/* Bands, bottom-most first so the stack reads in legend order. */}
-          {series.map((s, k) => {
+          {used.map((s, k) => {
             if (samples === 0) return null;
             const topPts: Pt[] = Array.from({ length: samples }, (_, i) => ({
               x: xAt(i),
@@ -255,7 +287,6 @@ export function StackedAreaChart({
               right edge, so "now" really is at "now". */}
           {xLabels?.map((label, i) => {
             const last = xLabels.length - 1;
-            const idx = samples <= 1 ? 0 : (i / (last || 1)) * (samples - 1);
             const anchor =
               i === 0 ? "start" : i === last ? "end" : "middle";
             return (
@@ -263,7 +294,7 @@ export function StackedAreaChart({
                 key={label + i}
                 className="rc-xlabel"
                 style={{ textAnchor: anchor }}
-                x={xAt(idx)}
+                x={(i / (last || 1)) * plotW}
                 y={height - 4}
               >
                 {label}

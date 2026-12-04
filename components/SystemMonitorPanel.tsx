@@ -44,6 +44,15 @@ export type MetricKey = "cpu" | "memory" | "network" | "disk" | "power";
 
 const METRIC_KEYS: MetricKey[] = ["cpu", "memory", "network", "disk", "power"];
 
+/** The toolbar checkboxes, in the order they appear. */
+const METRICS: { key: MetricKey; label: string }[] = [
+  { key: "cpu", label: "CPU" },
+  { key: "memory", label: "Memory" },
+  { key: "network", label: "Network" },
+  { key: "disk", label: "Disk" },
+  { key: "power", label: "Power" },
+];
+
 /**
  * Which blocks are shown, and whether the memory details are expanded.
  *
@@ -106,11 +115,26 @@ const INTERVAL_OPTIONS = [
 ] as const;
 
 /**
- * How many samples the charts keep. At the default 2 s interval that is
- * 3 minutes of history, which is about what fits on screen before the
- * left edge scrolls off.
+ * Every chart spans the same window of time. A fixed window is what
+ * makes the x axis comparable between the charts: a chart that has only
+ * been running for 20 s used to stretch those 20 s across the whole
+ * width and label the left edge with the *history's* length, so the
+ * same "now" line meant different things on different charts.
  */
-const HISTORY_MAX = 90;
+const WINDOW_SEC = 100;
+
+/** The x-axis captions for a `WINDOW_SEC` window. */
+const WINDOW_LABELS = [
+  `${WINDOW_SEC}s ago`,
+  `${Math.round(WINDOW_SEC / 2)}s ago`,
+  "now",
+];
+
+/**
+ * How many samples the charts keep — enough to fill the window at the
+ * fastest interval (1 s needs 100), plus a little slack.
+ */
+const HISTORY_MAX = 110;
 
 /** One memory reading, split the way GNOME splits it. All values in KiB. */
 interface MemSample {
@@ -351,6 +375,21 @@ export function SystemMonitorPanel({ session }: Props) {
     powerProbeRef.current = null;
   }, [session]);
 
+  /**
+   * Changing the poll interval changes the spacing between samples, so
+   * the samples already collected no longer line up with the charts' x
+   * axis. Start the history over rather than draw a curve whose points
+   * sit at made-up times.
+   */
+  useEffect(() => {
+    setCpuHistory([]);
+    setMemHistory([]);
+    setNetHistory([]);
+    setDiskHistory([]);
+    setPowerHistory([]);
+    prevAtRef.current = 0;
+  }, [intervalMs]);
+
   // ── Tick: fetch cpu, mem, procs in parallel ──────────────────────────────
   const prevCpuRef = useRef<CpuStats | null>(null);
   const prevNetRef = useRef<NetCounters | null>(null);
@@ -526,6 +565,29 @@ export function SystemMonitorPanel({ session }: Props) {
           </button>
         </div>
         <div className="monitor-toolbar">
+          {/* Which blocks are shown. Checking one shows it below. */}
+          <div
+            className="monitor-metrics"
+            role="group"
+            aria-label="Metrics shown"
+            hidden={tab !== "general"}
+          >
+            {METRICS.map((m) => (
+              <label
+                key={m.key}
+                className="monitor-metric"
+                title={visible[m.key] ? `Hide ${m.label}` : `Show ${m.label}`}
+              >
+                <input
+                  type="checkbox"
+                  checked={visible[m.key]}
+                  onChange={(e) => toggleMetric(m.key, e.target.checked)}
+                />
+                {m.label}
+              </label>
+            ))}
+          </div>
+          <span className="monitor-toolbar-sep" aria-hidden="true" />
           <select
             value={intervalMs}
             onChange={(e) => setIntervalMs(Number(e.target.value))}
@@ -601,45 +663,29 @@ export function SystemMonitorPanel({ session }: Props) {
   );
 }
 
-// ── One metric block, with its on/off switch ───────────────────────────────
+// ── One metric block ────────────────────────────────────────────────────────
 
 /**
- * A metric block with a checkbox next to its title.
- *
- * Unchecking it hides the block's contents but keeps the header line, so
- * the block can be switched back on. The checkbox is the control — the
- * title is a label for it, so clicking the title toggles it too.
+ * A metric block. Which blocks are shown is decided by the checkboxes in
+ * the toolbar above, so a block that is switched off is not rendered at
+ * all.
  */
 function MonitorSection({
   title,
-  checked,
-  onToggle,
   summary,
   children,
 }: {
   title: string;
-  checked: boolean;
-  onToggle: (on: boolean) => void;
   summary?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section className={`monitor-section${checked ? "" : " is-off"}`}>
+    <section className="monitor-section">
       <div className="monitor-section-head">
-        <label
-          className="monitor-section-title"
-          title={checked ? `Hide ${title}` : `Show ${title}`}
-        >
-          <input
-            type="checkbox"
-            checked={checked}
-            onChange={(e) => onToggle(e.target.checked)}
-          />
-          <h3>{title}</h3>
-        </label>
-        {checked && summary}
+        <h3>{title}</h3>
+        {summary}
       </div>
-      {checked && children}
+      {children}
     </section>
   );
 }
@@ -843,16 +889,15 @@ function GeneralTab({
     : 0;
   const memSwapUsed = mem ? Math.max(0, mem.swapTotal - mem.swapFree) : 0;
 
-  // How far back the chart reaches, for the x-axis labels.
-  const windowSec = Math.round((cpuHistory.length * intervalMs) / 1000);
+  /** Seconds between two samples — the window holds `WINDOW_SEC / this`. */
+  const sampleSec = intervalMs / 1000;
 
   return (
     <div className="monitor-general">
       {/* ── CPU ────────────────────────────────────────────────────────── */}
+      {visible.cpu && (
       <MonitorSection
         title={`CPU (${coreCount || "—"})`}
-        checked={visible.cpu}
-        onToggle={(on) => onToggleMetric("cpu", on)}
         summary={
           coreCount > 1 ? (
             <div className="monitor-seg" role="group" aria-label="CPU chart mode">
@@ -896,11 +941,9 @@ function GeneralTab({
               height={170}
               ticks={[0, 20, 40, 60, 80, 100]}
               formatTick={(v) => `${Math.round(v)} %`}
-              xLabels={
-                windowSec > 0
-                  ? [`${windowSec}s ago`, `${Math.round(windowSec / 2)}s ago`, "now"]
-                  : undefined
-              }
+              xLabels={WINDOW_LABELS}
+              windowSec={WINDOW_SEC}
+              sampleSec={sampleSec}
               emptyLabel="Waiting for the second sample…"
             />
             {cpuMode === "all" && (
@@ -923,12 +966,12 @@ function GeneralTab({
           </>
         )}
       </MonitorSection>
+      )}
 
       {/* ── Memory ─────────────────────────────────────────────────────── */}
+      {visible.memory && (
       <MonitorSection
         title="Memory and Swap"
-        checked={visible.memory}
-        onToggle={(on) => onToggleMetric("memory", on)}
         summary={
           mem ? (
             <span className="monitor-mem-header">
@@ -949,11 +992,9 @@ function GeneralTab({
               height={150}
               ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * (memTotal || 1))}
               formatTick={fmtMemAxis(memTotal)}
-              xLabels={
-                windowSec > 0
-                  ? [`${windowSec}s ago`, `${Math.round(windowSec / 2)}s ago`, "now"]
-                  : undefined
-              }
+              xLabels={WINDOW_LABELS}
+              windowSec={WINDOW_SEC}
+              sampleSec={sampleSec}
               emptyLabel="Waiting for the second sample…"
             />
             <ChartLegend
@@ -1000,12 +1041,12 @@ function GeneralTab({
           </>
         )}
       </MonitorSection>
+      )}
 
       {/* ── Network ───────────────────────────────────────────────────── */}
+      {visible.network && (
       <MonitorSection
         title="Network"
-        checked={visible.network}
-        onToggle={(on) => onToggleMetric("network", on)}
         summary={
           netNow && !netError ? (
             <span className="muted">
@@ -1026,11 +1067,9 @@ function GeneralTab({
               height={130}
               ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * niceMax(netHistory.flatMap((s) => [s.rxRate, s.txRate])))}
               formatTick={fmtRate}
-              xLabels={
-                windowSec > 0
-                  ? [`${windowSec}s ago`, `${Math.round(windowSec / 2)}s ago`, "now"]
-                  : undefined
-              }
+              xLabels={WINDOW_LABELS}
+              windowSec={WINDOW_SEC}
+              sampleSec={sampleSec}
               emptyLabel="Waiting for the second sample…"
             />
             <ChartLegend
@@ -1042,12 +1081,12 @@ function GeneralTab({
           </>
         )}
       </MonitorSection>
+      )}
 
       {/* ── Disk ──────────────────────────────────────────────────────── */}
+      {visible.disk && (
       <MonitorSection
         title="Disk"
-        checked={visible.disk}
-        onToggle={(on) => onToggleMetric("disk", on)}
         summary={
           diskNow && !diskError ? (
             <span className="muted">
@@ -1068,11 +1107,9 @@ function GeneralTab({
               height={130}
               ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * niceMax(diskHistory.flatMap((s) => [s.readRate, s.writeRate])))}
               formatTick={fmtRate}
-              xLabels={
-                windowSec > 0
-                  ? [`${windowSec}s ago`, `${Math.round(windowSec / 2)}s ago`, "now"]
-                  : undefined
-              }
+              xLabels={WINDOW_LABELS}
+              windowSec={WINDOW_SEC}
+              sampleSec={sampleSec}
               emptyLabel="Waiting for the second sample…"
             />
             <ChartLegend
@@ -1084,12 +1121,12 @@ function GeneralTab({
           </>
         )}
       </MonitorSection>
+      )}
 
       {/* ── Power ──────────────────────────────────────────────────────── */}
+      {visible.power && (
       <MonitorSection
         title="Power"
-        checked={visible.power}
-        onToggle={(on) => onToggleMetric("power", on)}
         summary={
           powerNow && !powerError ? (
             <span className="muted">
@@ -1112,11 +1149,9 @@ function GeneralTab({
               height={130}
               ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * powerMaxW)}
               formatTick={fmtPowerAxis(powerMaxW)}
-              xLabels={
-                windowSec > 0
-                  ? [`${windowSec}s ago`, `${Math.round(windowSec / 2)}s ago`, "now"]
-                  : undefined
-              }
+              xLabels={WINDOW_LABELS}
+              windowSec={WINDOW_SEC}
+              sampleSec={sampleSec}
               emptyLabel="Waiting for the first reading…"
             />
             <ChartLegend
@@ -1134,6 +1169,7 @@ function GeneralTab({
           </>
         )}
       </MonitorSection>
+      )}
     </div>
   );
 }

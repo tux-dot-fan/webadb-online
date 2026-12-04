@@ -4341,70 +4341,90 @@ section.panel .panel-desc {
   letter-spacing: 0.04em;
 }
 
-/* ── Metric blocks: on/off checkbox next to the title ───────────────────
-   Each block (CPU, Memory, Network, Disk, Power) has a checkbox. The
-   title is a <label> for it, so clicking the title toggles the block
-   too. A block that is switched off keeps its header line — otherwise
-   there would be no way to switch it back on. */
+/* ── Metric checkboxes in the toolbar ──────────────────────────────────
+   A row of checkboxes at the top of the panel: check one and its block
+   is shown below, uncheck it and the block is gone. Horizontal, in the
+   toolbar, next to the poll-interval controls. */
 
-.monitor-section-title {
+.monitor-metrics {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.monitor-metrics[hidden] {
+  display: none;
+}
+
+.monitor-metric {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
+  white-space: nowrap;
+  color: var(--text-dim);
+  transition: color 0.12s;
 }
 
-.monitor-section-title h3 {
-  margin: 0;
+.monitor-metric:hover {
+  color: var(--text);
 }
 
-.monitor-section-title input[type="checkbox"] {
+/* macOS-style box: a rounded square that fills with the accent colour
+   and a white tick when checked. */
+.monitor-metric input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
   flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   margin: 0;
   border: 1.5px solid var(--border);
   border-radius: 4px;
-  background: var(--bg-elev);
+  background: var(--bg);
   display: grid;
   place-content: center;
   cursor: pointer;
   transition: background-color 0.12s, border-color 0.12s;
 }
 
-.monitor-section-title input[type="checkbox"]::after {
+.monitor-metric input[type="checkbox"]::after {
   content: "";
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   transform: scale(0);
   transition: transform 0.1s ease-in-out;
-  background: var(--bg-elev);
+  background: #fff;
   clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
 }
 
-.monitor-section-title input[type="checkbox"]:hover {
+.monitor-metric input[type="checkbox"]:hover {
   border-color: var(--accent);
 }
 
-.monitor-section-title input[type="checkbox"]:checked {
+.monitor-metric input[type="checkbox"]:checked {
   background: var(--accent);
   border-color: var(--accent);
 }
 
-.monitor-section-title input[type="checkbox"]:checked::after {
+.monitor-metric input[type="checkbox"]:checked::after {
   transform: scale(1);
-  background: #fff;
 }
 
-/* A block that is switched off: the header stays, dimmed, so it reads as
-   "off" rather than as a section with an empty body. */
-.monitor-section.is-off .monitor-section-title h3 {
+/* Unchecked metrics read as "off" even in the toolbar. */
+.monitor-metric:has(input:not(:checked)) {
   color: var(--text-dim);
-  opacity: 0.55;
+  opacity: 0.7;
+}
+
+.monitor-toolbar-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  flex: 0 0 auto;
 }
 
 /* ── The memory block's detail list, behind a disclosure ────────────── */
