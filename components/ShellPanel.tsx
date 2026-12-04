@@ -37,6 +37,11 @@ import { getAdbClient, type AdbClient } from "@/lib/adb-client";
 import { useRootMode } from "@/lib/use-root-mode";
 import { SplitHandle, useSplitWidth } from "@/components/SplitHandle";
 import { ContextMenu, type ContextMenuItem } from "@/components/ContextMenu";
+import { ShellEditorDialog } from "@/components/ShellEditorDialog";
+import {
+  DEFAULT_COMMANDS, loadSavedCommands, newCommandId, saveSavedCommands,
+  type SavedCommand,
+} from "@/lib/shell-commands";
 import { applyTheme, resolveTheme } from "@/lib/theme";
 import { LinuxFileType } from "@yume-chan/adb";
 
@@ -75,41 +80,6 @@ interface TermHandle {
 // custom command list survives a refresh) but the file lists themselves
 // are fetched live from the device each time the sidebar mounts.
 
-interface SavedCommand {
-  /** Stable id so we can reorder/delete without breaking keys. */
-  id: string;
-  label: string;
-  command: string;
-}
-
-const SAVED_COMMANDS_KEY = "webadb.shell.savedCommands";
-
-/**
- * Built-in command palette. Editable: the user can add/remove via the
- * "+" / "✕" buttons in the sidebar, and changes persist to localStorage.
- *
- * Kept short on purpose — these are meant as one-click shortcuts, not a
- * replacement for typing into the PTY.
- */
-const DEFAULT_COMMANDS: SavedCommand[] = [
-  { id: "c-pm-list",    label: "3rd-party packages",  command: "pm list packages -3" },
-  { id: "c-pm-system",  label: "System packages",      command: "pm list packages -s | head -n 30" },
-  { id: "c-df",         label: "Disk free",            command: "df -h /data /system" },
-  { id: "c-free",       label: "Memory",               command: "free -h" },
-  { id: "c-uptime",     label: "Uptime",               command: "uptime" },
-  { id: "c-battery",    label: "Battery",              command: "dumpsys battery | head -n 30" },
-  { id: "c-wm",         label: "Window state",         command: "dumpsys window | head -n 40" },
-  { id: "c-thermal",       label: "Sensor temperatures",  command: "dumpsys thermalservice | head -n 60" },
-  { id: "c-thermal-raw",   label: "Thermal zones (raw mC)", command: "for z in /sys/class/thermal/thermal_zone*; do n=$(basename \"$z\"); t=$(cat \"$z/temp\" 2>/dev/null); echo \"$n $t mC\"; done" },
-  { id: "c-top",        label: "Top (3 ticks)",        command: "top -b -n 3 -d 1 | tail -n 20" },
-  { id: "c-env",        label: "Env (PATH)",           command: "echo \"PATH=$PATH\"" },
-  { id: "c-getprop",    label: "Device props",         command: "getprop ro.product.model ro.build.version.release ro.product.cpu.abi" },
-  { id: "c-pmflags",    label: "pm install flags",      command: "pm install --help 2>&1 | head -n 40" },
-  { id: "c-tmplist",    label: "Staged APKs in /tmp",   command: "ls -l /data/local/tmp/*.apk 2>&1" },
-  { id: "c-tmpstaged",  label: "Check staged APK size",  command: "ls -l /data/local/tmp/xiuxin-app-v0.5.0-glide-optimized.apk 2>&1; stat -c %s /data/local/tmp/xiuxin-app-v0.5.0-glide-optimized.apk 2>&1" },
-  { id: "c-checkapp",   label: "Is app installed?",     command: "pm list packages | grep -i xiuxin" },
-];
-
 /** Default terminal font size — also the "reset" target for the menu. */
 const TERMINAL_BASE_FONT_SIZE = 14;
 
@@ -127,24 +97,6 @@ interface SidebarEntry {
 }
 
 // ── Sidebar helpers ────────────────────────────────────────────────────────
-
-function loadSavedCommands(): SavedCommand[] {
-  try {
-    const raw = localStorage.getItem(SAVED_COMMANDS_KEY);
-    if (!raw) return DEFAULT_COMMANDS;
-    const arr = JSON.parse(raw) as SavedCommand[];
-    if (!Array.isArray(arr) || arr.length === 0) return DEFAULT_COMMANDS;
-    return arr;
-  } catch {
-    return DEFAULT_COMMANDS;
-  }
-}
-
-function saveSavedCommands(list: SavedCommand[]): void {
-  try {
-    localStorage.setItem(SAVED_COMMANDS_KEY, JSON.stringify(list));
-  } catch { /* ignore */ }
-}
 
 /** Sanitize a user-provided filename for the scripts/ or bin/ dir. */
 function sanitizeName(name: string, kind: Kind): string {
@@ -699,6 +651,14 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
   const [adding, setAdding] = useState(false);
   const [draftLabel, setDraftLabel] = useState("");
   const [draftCmd, setDraftCmd] = useState("");
+  /**
+   * The palette editor. While it is open we keep a working copy of the
+   * whole list so the picker column and the text area stay in sync; the
+   * copy is written back to localStorage only when the user hits Save.
+   */
+  const [palette, setPalette] = useState<SavedCommand[] | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
 
   function persist(next: SavedCommand[]) {
     setList(next);
@@ -709,8 +669,7 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
     const label = draftLabel.trim();
     const command = draftCmd.trim();
     if (!label || !command) return;
-    const id = `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    persist([...list, { id, label, command }]);
+    persist([...list, { id: newCommandId(), label, command }]);
     setDraftLabel("");
     setDraftCmd("");
     setAdding(false);
@@ -725,11 +684,57 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
     persist(DEFAULT_COMMANDS);
   }
 
+  /** Open the editor, optionally with a given entry already selected. */
+  function openEditor(id?: string) {
+    const copy = list.map((c) => ({ ...c }));
+    setPalette(copy);
+    setSelectedId(id ?? copy[0]?.id ?? null);
+  }
+
+  /** Patch the entry that is currently open in the editor. */
+  function patchSelected(patch: Partial<SavedCommand>) {
+    setPalette((prev) =>
+      prev
+        ? prev.map((c) => (c.id === selectedId ? { ...c, ...patch } : c))
+        : prev,
+    );
+  }
+
+  function savePalette() {
+    if (!palette) return;
+    const cleaned = palette
+      .map((c) => ({ ...c, label: c.label.trim(), command: c.command.trim() }))
+      .filter((c) => c.label && c.command);
+    persist(cleaned);
+    setPalette(null);
+  }
+
+  function deleteSelected() {
+    if (!palette || !selectedId) return;
+    const entry = palette.find((c) => c.id === selectedId);
+    if (!entry) return;
+    if (!confirm(`Remove "${entry.label}" from the command list?`)) return;
+    const next = palette.filter((c) => c.id !== selectedId);
+    setPalette(next);
+    setSelectedId(next[0]?.id ?? null);
+  }
+
+  async function copyCommand(c: SavedCommand) {
+    try {
+      await navigator.clipboard.writeText(c.command);
+    } catch {
+      window.prompt("Copy command:", c.command);
+    }
+  }
+
+  const selected = palette?.find((c) => c.id === selectedId) ?? null;
+
   return (
     <div className="shell-cmds">
       <p className="shell-sidebar-hint">
-        Click a command to inject it into the current PTY. Add your own
-        with the <strong>+</strong> button.
+        Click a command to inject it into the current PTY. Right-click an
+        entry for more options, or use <strong>Edit</strong> to open the
+        palette editor.
       </p>
       <ul className="shell-cmd-list">
         {list.map((c) => (
@@ -738,6 +743,11 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
               className="shell-cmd-run"
               title={c.command}
               onClick={() => onRunCommand(c.command)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setMenu({ x: e.clientX, y: e.clientY, id: c.id });
+              }}
             >
               <span className="shell-cmd-label">{c.label}</span>
               <code className="shell-cmd-cmd">{c.command}</code>
@@ -756,6 +766,13 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
       <div className="shell-cmd-actions">
         <button className="ghost" onClick={() => setAdding((v) => !v)}>
           {adding ? "Cancel" : "+ Add command"}
+        </button>
+        <button
+          className="ghost"
+          onClick={() => openEditor()}
+          title="Edit the command palette"
+        >
+          ✎ Edit
         </button>
         <button className="ghost" onClick={reset} title="Restore defaults">
           Reset
@@ -783,11 +800,87 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
           </button>
         </div>
       )}
+
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            {
+              icon: "▶",
+              label: "Run",
+              onSelect: () => {
+                const entry = list.find((c) => c.id === menu.id);
+                if (entry) onRunCommand(entry.command);
+              },
+            },
+            {
+              icon: "✎",
+              label: "Edit…",
+              onSelect: () => openEditor(menu.id),
+            },
+            {
+              icon: "⧉",
+              label: "Copy command",
+              onSelect: () => {
+                const entry = list.find((c) => c.id === menu.id);
+                if (entry) void copyCommand(entry);
+              },
+            },
+            { separator: true },
+            {
+              icon: "🗑",
+              label: "Remove",
+              danger: true,
+              onSelect: () => remove(menu.id),
+            },
+          ]}
+        />
+      )}
+
+      {palette && (
+        <ShellEditorDialog
+          title="Command palette"
+          icon="⌨"
+          items={palette.map((c) => ({
+            id: c.id,
+            label: c.label,
+            sub: c.command,
+          }))}
+          activeId={selectedId}
+          onPick={setSelectedId}
+          onNew={() => {
+            const entry: SavedCommand = {
+              id: newCommandId(),
+              label: "New command",
+              command: "",
+            };
+            setPalette((prev) => (prev ? [...prev, entry] : prev));
+            setSelectedId(entry.id);
+          }}
+          newLabel="＋ New command"
+          labelValue={selected?.label ?? ""}
+          onLabelChange={(v) => patchSelected({ label: v })}
+          value={selected?.command ?? ""}
+          onChange={(v) => patchSelected({ command: v })}
+          onSave={savePalette}
+          onDelete={selected ? deleteSelected : undefined}
+          onClose={() => setPalette(null)}
+          note={
+            selected ? (
+              <>
+                {selected.command.split("\n").length} line
+                {selected.command.split("\n").length === 1 ? "" : "s"} ·{" "}
+                {selected.command.length} chars
+              </>
+            ) : null
+          }
+        />
+      )}
     </div>
   );
 }
-
-// ── Files tab (Scripts / Binaries) ────────────────────────────────────────
 
 interface FilesTabProps {
   session: AdbSession;
@@ -803,6 +896,17 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  /**
+   * The script currently open in the editor dialog. `content` is the
+   * working copy, `saved` is what is currently on the device.
+   */
+  const [editFile, setEditFile] = useState<{
+    entry: SidebarEntry;
+    content: string;
+    saved: string;
+  } | null>(null);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     setBusy(true);
@@ -869,6 +973,78 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
       setBusy(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
       setTimeout(() => setStatus(null), 3000);
+    }
+  }
+
+  /**
+   * Pull a script off the device and open it in the editor dialog.
+   * Only text scripts are editable — binaries are left alone.
+   */
+  async function editEntry(e: SidebarEntry) {
+    if (kind === "binary") {
+      setError("Binaries cannot be edited as text.");
+      return;
+    }
+    setEditBusy(true);
+    setEditError(null);
+    try {
+      const stream = session.adb.sync.read(e.path) as unknown as ReadableStream<Uint8Array>;
+      const reader = stream.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          total += value.length;
+        }
+      }
+      const merged = new Uint8Array(total);
+      let off = 0;
+      for (const c of chunks) {
+        merged.set(c, off);
+        off += c.length;
+      }
+      const content = new TextDecoder().decode(merged);
+      setEditFile({ entry: e, content, saved: content });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setEditError(`Could not read ${e.name}: ${msg}`);
+    } finally {
+      setEditBusy(false);
+    }
+  }
+
+  /** Write the edited script back to the device. */
+  async function saveEditFile() {
+    if (!editFile) return;
+    setEditBusy(true);
+    setEditError(null);
+    try {
+      const bytes = new TextEncoder().encode(editFile.content);
+      const stream = new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(bytes);
+          c.close();
+        },
+      });
+      await session.adb.sync.write({
+        filename: editFile.entry.path,
+        file: stream as unknown as Parameters<typeof session.adb.sync.write>[0]["file"],
+      });
+      // Rewriting a file resets its mode on some devices — restore the
+      // executable bit for scripts.
+      await adb.shellChmod(editFile.entry.path, "0755");
+      setStatus(`Saved ${editFile.entry.name}`);
+      setTimeout(() => setStatus(null), 2500);
+      setEditFile(null);
+      await reload();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setEditError(`Save failed: ${msg}`);
+    } finally {
+      setEditBusy(false);
     }
   }
 
@@ -1045,6 +1221,7 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
               kind={kind}
               busy={busy}
               onRun={() => runEntry(e)}
+              onEdit={() => void editEntry(e)}
               onRename={() => renameEntry(e)}
               onCopy={() => copyPath(e)}
               onDownload={() => downloadEntry(e)}
@@ -1053,6 +1230,31 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
             />
           ))}
         </ul>
+      )}
+
+      {editFile && (
+        <ShellEditorDialog
+          title={editFile.entry.name}
+          icon="📜"
+          value={editFile.content}
+          onChange={(v) =>
+            setEditFile((prev) => (prev ? { ...prev, content: v } : prev))
+          }
+          onSave={() => void saveEditFile()}
+          onClose={() => setEditFile(null)}
+          busy={editBusy}
+          error={editError}
+          note={
+            <>
+              {editFile.entry.path} ·{" "}
+              {editFile.content === editFile.saved ? (
+                "no changes"
+              ) : (
+                "unsaved changes"
+              )}
+            </>
+          }
+        />
       )}
     </div>
   );
@@ -1065,6 +1267,7 @@ interface FileRowProps {
   kind: Kind;
   busy: boolean;
   onRun(): void;
+  onEdit(): void;
   onRename(): void;
   onCopy(): void;
   onDownload(): void;
@@ -1073,7 +1276,7 @@ interface FileRowProps {
 }
 
 function FileRow({
-  entry, kind, busy, onRun, onRename, onCopy, onDownload, onDelete, onInfo,
+  entry, kind, busy, onRun, onEdit, onRename, onCopy, onDownload, onDelete, onInfo,
 }: FileRowProps) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -1132,6 +1335,9 @@ function FileRow({
           role="menu"
         >
           <MenuItem onClick={() => closeAnd(onRun)}>▶ Run</MenuItem>
+          {kind === "script" && (
+            <MenuItem onClick={() => closeAnd(onEdit)}>✎ Edit script…</MenuItem>
+          )}
           <MenuItem onClick={() => closeAnd(onRename)}>✎ Rename…</MenuItem>
           <MenuItem onClick={() => closeAnd(onCopy)}>⎘ Copy path</MenuItem>
           <MenuItem onClick={() => closeAnd(onDownload)}>⤓ Download</MenuItem>
