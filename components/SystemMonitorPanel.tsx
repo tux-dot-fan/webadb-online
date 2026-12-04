@@ -38,6 +38,65 @@ interface Props {
 }
 
 type Tab = "general" | "processes";
+
+/** The metric blocks of the General tab, each of which can be switched off. */
+export type MetricKey = "cpu" | "memory" | "network" | "disk" | "power";
+
+const METRIC_KEYS: MetricKey[] = ["cpu", "memory", "network", "disk", "power"];
+
+/**
+ * Which blocks are shown, and whether the memory details are expanded.
+ *
+ * Persisted, because a layout you set up once should still be there
+ * after a reload — and because the General tab is the first thing you
+ * look at when something feels slow.
+ */
+interface MonitorPrefs {
+  visible: Record<MetricKey, boolean>;
+  memDetails: boolean;
+}
+
+const PREFS_KEY = "webadb.online:monitor-prefs";
+
+const DEFAULT_PREFS: MonitorPrefs = {
+  visible: { cpu: true, memory: true, network: true, disk: true, power: true },
+  memDetails: true,
+};
+
+function loadPrefs(): MonitorPrefs {
+  // localStorage does not exist while the page is prerendered, so this
+  // has to run on the client only.
+  if (typeof window === "undefined") return DEFAULT_PREFS;
+  try {
+    const raw = window.localStorage.getItem(PREFS_KEY);
+    if (!raw) return DEFAULT_PREFS;
+    const parsed = JSON.parse(raw) as Partial<MonitorPrefs>;
+    const visible = { ...DEFAULT_PREFS.visible };
+    for (const key of METRIC_KEYS) {
+      if (typeof parsed.visible?.[key] === "boolean") {
+        visible[key] = parsed.visible[key];
+      }
+    }
+    return {
+      visible,
+      memDetails:
+        typeof parsed.memDetails === "boolean"
+          ? parsed.memDetails
+          : DEFAULT_PREFS.memDetails,
+    };
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+function savePrefs(prefs: MonitorPrefs) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch {
+    // A full or blocked storage must not break the monitor.
+  }
+}
 type ProcSort = "cpu" | "mem" | "rss" | "pid" | "name";
 
 const INTERVAL_OPTIONS = [
@@ -213,6 +272,39 @@ export function SystemMonitorPanel({ session }: Props) {
   const [tab, setTab] = useState<Tab>("general");
   const [intervalMs, setIntervalMs] = useState<number>(2000);
   const [paused, setPaused] = useState(false);
+
+  /**
+   * Which metric blocks are shown. `null` until the saved prefs have
+   * been read — the first render has to match the prerendered HTML, so
+   * the defaults are used until then.
+   */
+  const [prefs, setPrefs] = useState<MonitorPrefs | null>(null);
+  useEffect(() => {
+    setPrefs(loadPrefs());
+  }, []);
+  const visible = prefs?.visible ?? DEFAULT_PREFS.visible;
+  const memDetails = prefs?.memDetails ?? DEFAULT_PREFS.memDetails;
+
+  function toggleMetric(key: MetricKey, on: boolean) {
+    setPrefs((prev) => {
+      const base = prev ?? loadPrefs();
+      const next: MonitorPrefs = {
+        ...base,
+        visible: { ...base.visible, [key]: on },
+      };
+      savePrefs(next);
+      return next;
+    });
+  }
+
+  function toggleMemDetails(on: boolean) {
+    setPrefs((prev) => {
+      const base = prev ?? loadPrefs();
+      const next: MonitorPrefs = { ...base, memDetails: on };
+      savePrefs(next);
+      return next;
+    });
+  }
 
   const [cpu, setCpu] = useState<CpuStats | null>(null);
   const [cpuPct, setCpuPct] = useState<(number | null)[] | null>(null);
@@ -490,6 +582,10 @@ export function SystemMonitorPanel({ session }: Props) {
           powerSource={powerSource}
           powerError={powerError}
           intervalMs={intervalMs}
+          visible={visible}
+          memDetails={memDetails}
+          onToggleMetric={toggleMetric}
+          onToggleMemDetails={toggleMemDetails}
         />
       )}
       {tab === "processes" && (
@@ -502,6 +598,49 @@ export function SystemMonitorPanel({ session }: Props) {
         />
       )}
     </div>
+  );
+}
+
+// ── One metric block, with its on/off switch ───────────────────────────────
+
+/**
+ * A metric block with a checkbox next to its title.
+ *
+ * Unchecking it hides the block's contents but keeps the header line, so
+ * the block can be switched back on. The checkbox is the control — the
+ * title is a label for it, so clicking the title toggles it too.
+ */
+function MonitorSection({
+  title,
+  checked,
+  onToggle,
+  summary,
+  children,
+}: {
+  title: string;
+  checked: boolean;
+  onToggle: (on: boolean) => void;
+  summary?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={`monitor-section${checked ? "" : " is-off"}`}>
+      <div className="monitor-section-head">
+        <label
+          className="monitor-section-title"
+          title={checked ? `Hide ${title}` : `Show ${title}`}
+        >
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={(e) => onToggle(e.target.checked)}
+          />
+          <h3>{title}</h3>
+        </label>
+        {checked && summary}
+      </div>
+      {checked && children}
+    </section>
   );
 }
 
@@ -524,6 +663,12 @@ interface GeneralTabProps {
   powerSource: PowerSource | null;
   powerError: string | null;
   intervalMs: number;
+  /** Which metric blocks are shown. */
+  visible: Record<MetricKey, boolean>;
+  /** Whether the memory block's detail list is expanded. */
+  memDetails: boolean;
+  onToggleMetric: (key: MetricKey, on: boolean) => void;
+  onToggleMemDetails: (on: boolean) => void;
 }
 
 /** GNOME's memory colours: apps blue, cache green, free grey. */
@@ -552,6 +697,10 @@ function GeneralTab({
   powerSource,
   powerError,
   intervalMs,
+  visible,
+  memDetails,
+  onToggleMetric,
+  onToggleMemDetails,
 }: GeneralTabProps) {
   const [cpuMode, setCpuMode] = useState<"all" | "total">("all");
   /** Index of the core the chart is zoomed into, or null for all of them. */
@@ -700,10 +849,12 @@ function GeneralTab({
   return (
     <div className="monitor-general">
       {/* ── CPU ────────────────────────────────────────────────────────── */}
-      <section className="monitor-section">
-        <div className="monitor-section-head">
-          <h3>CPU ({coreCount || "—"})</h3>
-          {coreCount > 1 && (
+      <MonitorSection
+        title={`CPU (${coreCount || "—"})`}
+        checked={visible.cpu}
+        onToggle={(on) => onToggleMetric("cpu", on)}
+        summary={
+          coreCount > 1 ? (
             <div className="monitor-seg" role="group" aria-label="CPU chart mode">
               <button
                 type="button"
@@ -722,9 +873,9 @@ function GeneralTab({
                 Total
               </button>
             </div>
-          )}
-        </div>
-
+          ) : undefined
+        }
+      >
         {!cpu && <p className="muted">Sampling…</p>}
         {cpu && coreCount === 0 && (
           <p className="muted">No per-core stats available.</p>
@@ -771,21 +922,23 @@ function GeneralTab({
             )}
           </>
         )}
-      </section>
+      </MonitorSection>
 
       {/* ── Memory ─────────────────────────────────────────────────────── */}
-      <section className="monitor-section">
-        <div className="monitor-section-head">
-          <h3>Memory and Swap</h3>
-          {mem && (
+      <MonitorSection
+        title="Memory and Swap"
+        checked={visible.memory}
+        onToggle={(on) => onToggleMetric("memory", on)}
+        summary={
+          mem ? (
             <span className="monitor-mem-header">
               <strong>{fmtBytes(mem.total - mem.available)}</strong>
               <span className="muted"> / {fmtBytes(mem.total)} used</span>
               <span className="muted"> ({memUsedPct.toFixed(1)}%)</span>
             </span>
-          )}
-        </div>
-
+          ) : undefined
+        }
+      >
         {!mem ? (
           <p className="muted">Sampling…</p>
         ) : (
@@ -810,6 +963,18 @@ function GeneralTab({
                 { label: "Free", color: MEM_COLORS.free, value: fmtBytes(mem.available - Math.min(mem.buffers + mem.cached, mem.available)) },
               ]}
             />
+            <button
+              type="button"
+              className="monitor-details-toggle"
+              onClick={() => onToggleMemDetails(!memDetails)}
+              aria-expanded={memDetails}
+            >
+              <span className="monitor-details-caret" aria-hidden="true">
+                {memDetails ? "▾" : "▸"}
+              </span>
+              Details
+            </button>
+            {memDetails && (
             <dl className="monitor-mem-meta">
               <dt>Available</dt>
               <dd>
@@ -831,20 +996,24 @@ function GeneralTab({
                 {fmtBytes(memSwapUsed)} / {fmtBytes(mem.swapTotal)}
               </dd>
             </dl>
+            )}
           </>
         )}
-      </section>
+      </MonitorSection>
 
       {/* ── Network ───────────────────────────────────────────────────── */}
-      <section className="monitor-section">
-        <div className="monitor-section-head">
-          <h3>Network</h3>
-          {netNow && !netError && (
+      <MonitorSection
+        title="Network"
+        checked={visible.network}
+        onToggle={(on) => onToggleMetric("network", on)}
+        summary={
+          netNow && !netError ? (
             <span className="muted">
               ↓ {fmtRate(netNow.rxRate)} · ↑ {fmtRate(netNow.txRate)}
             </span>
-          )}
-        </div>
+          ) : undefined
+        }
+      >
         {netError ? (
           <p className="muted monitor-source-unavailable">
             Not available on this device — the network counters are not readable.
@@ -872,18 +1041,21 @@ function GeneralTab({
             />
           </>
         )}
-      </section>
+      </MonitorSection>
 
       {/* ── Disk ──────────────────────────────────────────────────────── */}
-      <section className="monitor-section">
-        <div className="monitor-section-head">
-          <h3>Disk</h3>
-          {diskNow && !diskError && (
+      <MonitorSection
+        title="Disk"
+        checked={visible.disk}
+        onToggle={(on) => onToggleMetric("disk", on)}
+        summary={
+          diskNow && !diskError ? (
             <span className="muted">
               ↓ {fmtRate(diskNow.readRate)} · ↑ {fmtRate(diskNow.writeRate)}
             </span>
-          )}
-        </div>
+          ) : undefined
+        }
+      >
         {diskError ? (
           <p className="muted monitor-source-unavailable">
             Not available on this device — the disk counters are not readable.
@@ -911,20 +1083,23 @@ function GeneralTab({
             />
           </>
         )}
-      </section>
+      </MonitorSection>
 
       {/* ── Power ──────────────────────────────────────────────────────── */}
-      <section className="monitor-section">
-        <div className="monitor-section-head">
-          <h3>Power</h3>
-          {powerNow && !powerError && (
+      <MonitorSection
+        title="Power"
+        checked={visible.power}
+        onToggle={(on) => onToggleMetric("power", on)}
+        summary={
+          powerNow && !powerError ? (
             <span className="muted">
               {fmtPower(powerNow.milliwatts)}
               {powerNow.status ? ` · ${powerNow.status}` : ""}
               {powerNow.capacity != null ? ` · ${powerNow.capacity}%` : ""}
             </span>
-          )}
-        </div>
+          ) : undefined
+        }
+      >
         {powerError ? (
           <p className="muted monitor-source-unavailable">
             Not available on this device — no readable power sensor.
@@ -958,7 +1133,7 @@ function GeneralTab({
             </p>
           </>
         )}
-      </section>
+      </MonitorSection>
     </div>
   );
 }

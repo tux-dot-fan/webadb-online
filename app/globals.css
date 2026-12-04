@@ -4285,13 +4285,14 @@ section.panel .panel-desc {
 /* Section header row: title on the left, controls on the right. */
 .monitor-section-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  margin-bottom: 10px;
 }
 .monitor-section-head h3 {
-  margin-bottom: 10px;
+  margin: 0;
 }
 .monitor-seg {
   display: flex;
@@ -4332,12 +4333,112 @@ section.panel .panel-desc {
   gap: 22px;
 }
 .monitor-section h3 {
-  margin: 0 0 10px;
+  margin: 0;
   font-size: 0.92em;
   font-weight: 600;
   color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+/* ── Metric blocks: on/off checkbox next to the title ───────────────────
+   Each block (CPU, Memory, Network, Disk, Power) has a checkbox. The
+   title is a <label> for it, so clicking the title toggles the block
+   too. A block that is switched off keeps its header line — otherwise
+   there would be no way to switch it back on. */
+
+.monitor-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.monitor-section-title h3 {
+  margin: 0;
+}
+
+.monitor-section-title input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1.5px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-elev);
+  display: grid;
+  place-content: center;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+
+.monitor-section-title input[type="checkbox"]::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  transform: scale(0);
+  transition: transform 0.1s ease-in-out;
+  background: var(--bg-elev);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+}
+
+.monitor-section-title input[type="checkbox"]:hover {
+  border-color: var(--accent);
+}
+
+.monitor-section-title input[type="checkbox"]:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.monitor-section-title input[type="checkbox"]:checked::after {
+  transform: scale(1);
+  background: #fff;
+}
+
+/* A block that is switched off: the header stays, dimmed, so it reads as
+   "off" rather than as a section with an empty body. */
+.monitor-section.is-off .monitor-section-title h3 {
+  color: var(--text-dim);
+  opacity: 0.55;
+}
+
+/* ── The memory block's detail list, behind a disclosure ────────────── */
+
+.monitor-details-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 12px 0 0;
+  padding: 2px 4px 2px 0;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.84em;
+  cursor: pointer;
+  border-radius: 5px;
+}
+
+.monitor-details-toggle:hover {
+  color: var(--text);
+}
+
+.monitor-details-caret {
+  font-size: 0.9em;
+  line-height: 1;
+  width: 1em;
+  text-align: center;
+}
+
+/* The list sits right under its toggle, so it has no top margin of its
+   own when the toggle is there. */
+.monitor-details-toggle + .monitor-mem-meta {
+  margin-top: 6px;
 }
 
 .monitor-cpu-list {
