@@ -2549,7 +2549,7 @@ section.panel .panel-desc {
   background: var(--bg);
 }
 
-.sm-export-dim input[type="checkbox"] {
+.sm-check {
   appearance: none;
   -webkit-appearance: none;
   flex: 0 0 auto;
@@ -2565,7 +2565,7 @@ section.panel .panel-desc {
   transition: background-color 0.12s, border-color 0.12s;
 }
 
-.sm-export-dim input[type="checkbox"]::after {
+.sm-check::after {
   content: "";
   width: 9px;
   height: 9px;
@@ -2575,12 +2575,12 @@ section.panel .panel-desc {
   clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
 }
 
-.sm-export-dim input[type="checkbox"]:checked {
+.sm-check:checked {
   background: var(--accent);
   border-color: var(--accent);
 }
 
-.sm-export-dim input[type="checkbox"]:checked::after {
+.sm-check:checked::after {
   transform: scale(1);
 }
 
@@ -2621,6 +2621,65 @@ section.panel .panel-desc {
 .sm-export-count {
   font-size: 0.88em;
   font-variant-numeric: tabular-nums;
+}
+
+/* Collection sheet: one row per metric, two checkboxes that mean
+   different things. Show implies collect, so the second box is disabled
+   when the first is off — an undrawable state is not offered. */
+.sm-collect-head,
+.sm-collect-row {
+  display: grid;
+  grid-template-columns: 1fr 56px 56px;
+  align-items: center;
+  gap: 8px;
+}
+
+.sm-collect-head {
+  padding: 0 6px 4px;
+  font-size: 0.78em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+.sm-collect-head span:not(:first-child) {
+  text-align: center;
+}
+
+.sm-collect-row {
+  padding: 5px 6px;
+  border-radius: 7px;
+}
+
+.sm-collect-row:hover {
+  background: var(--bg);
+}
+
+.sm-collect-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sm-collect-label {
+  font-weight: 500;
+}
+
+.sm-collect-hint {
+  font-size: 0.86em;
+  color: var(--text-dim);
+}
+
+.sm-collect-row .sm-check {
+  justify-self: center;
+  margin: 0;
+}
+
+.sm-collect-row .sm-check:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .sm-export-note {

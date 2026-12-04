@@ -864,6 +864,121 @@ export class AdbClient {
   }
 
   /**
+   * Per-core CPU clock speeds, in kHz, in core order.
+   *
+   * `scaling_cur_freq` is the governor's current target and is what the
+   * kernel actually reports as "the frequency" on nearly every device;
+   * `cpuinfo_cur_freq` is the fallback where that file is missing. A core
+   * that is offline has no file at all and is left out rather than
+   * reported as 0 — a 0 MHz core would draw a false cliff in the chart.
+   *
+   * `cpuinfo_max_freq` comes along so the chart can scale itself: on a
+   * big.LITTLE device the two clusters have different ceilings and an
+   * axis drawn to the bigger one would flatten the little cores.
+   */
+  async getCpuFrequencies(): Promise<CpuFreq[]> {
+    const s = this.requireSession();
+    const out = await spawnText(s.adb, [
+      "for d in /sys/devices/system/cpu/cpu*/cpufreq; do " +
+        "[ -d \"$d\" ] || continue; " +
+        "c=${d%/cpufreq}; c=${c##*/cpu}; " +
+        "cur=$(cat $d/scaling_cur_freq 2>/dev/null || cat $d/cpuinfo_cur_freq 2>/dev/null); " +
+        "max=$(cat $d/cpuinfo_max_freq 2>/dev/null); " +
+        'if [ -n "$cur" ]; then echo "C $c $cur $max"; fi; done; exit 0',
+    ]);
+    return parseCpuFreqs(out);
+  }
+
+  /**
+   * Find out whether this device publishes GPU utilisation and clock.
+   *
+   * There is no Android API for it, only vendor sysfs nodes, and they
+   * differ by GPU family. This tries the three families that cover
+   * almost everything — Adreno (kgsl), Mali, and the generic devfreq
+   * class — and returns the first readable node of each kind. A device
+   * with a clock but no utilisation node (common on older Mali) gets a
+   * source with `utilPath: null` rather than nothing.
+   *
+   * `null` means the GPU is not readable at all; the panel then says so
+   * instead of drawing an empty chart forever.
+   */
+  async probeGpuSource(): Promise<GpuSource | null> {
+    const s = this.requireSession();
+    const utilCandidates = [
+      "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage",
+      "/sys/class/kgsl/kgsl-3d0/gpubusy",
+      "/sys/class/misc/mali0/device/utilisation",
+      "/sys/class/misc/mali0/device/gpu_utilisation",
+      "/sys/kernel/ged/hal/gpu_utilization",
+    ];
+    const freqCandidates = [
+      "/sys/class/kgsl/kgsl-3d0/gpuclk",
+      "/sys/class/kgsl/kgsl-3d0/devfreq/cur_freq",
+      "/sys/class/kgsl/kgsl-3d0/clock",
+      "/sys/class/misc/mali0/device/devfreq/cur_freq",
+      "/sys/class/misc/mali0/device/clock",
+      "/sys/devices/platform/*.mali/devfreq/*.mali/cur_freq",
+      "/sys/class/devfreq/*gpu*/cur_freq",
+      "/sys/class/devfreq/*.mali/cur_freq",
+    ];
+    const paths = [...utilCandidates, ...freqCandidates];
+    const out = await spawnText(s.adb, [
+      // Globs are expanded by the device's shell, so each line names the
+      // path that actually exists.
+      `for p in ${paths.join(" ")}; do ` +
+        '[ -r "$p" ] && echo "P $p"; done; exit 0',
+    ]);
+
+    const readable = new Set(
+      out
+        .split("\n")
+        .map((l) => l.trim().replace(/^P /, ""))
+        .filter(Boolean),
+    );
+    if (!readable.size) return null;
+
+    const utilPath = utilCandidates.find((p) => readable.has(p)) ?? null;
+    const freqPath =
+      freqCandidates.find((p) => readable.has(p)) ??
+      [...readable].find((p) => p.includes("gpu") || p.includes("mali")) ??
+      null;
+    if (!utilPath && !freqPath) return null;
+
+    return {
+      utilPath,
+      freqPath,
+      label: utilPath?.includes("kgsl")
+        ? "Adreno"
+        : utilPath?.includes("mali") || freqPath?.includes("mali")
+          ? "Mali"
+          : "GPU",
+    };
+  }
+
+  /**
+   * Read the GPU nodes found by {@link probeGpuSource}. Either half may
+   * be null — a device can report a clock without a load figure.
+   */
+  async readGpu(source: GpuSource): Promise<GpuSample> {
+    const s = this.requireSession();
+    const parts: string[] = [];
+    if (source.utilPath) parts.push(`u=$(cat ${source.utilPath} 2>/dev/null); echo "U $u";`);
+    if (source.freqPath) parts.push(`f=$(cat ${source.freqPath} 2>/dev/null); echo "F $f";`);
+    parts.push("exit 0");
+    const out = await spawnText(s.adb, [parts.join(" ")]);
+
+    let util: number | null = null;
+    let mhz: number | null = null;
+    for (const raw of out.split("\n")) {
+      const line = raw.trim();
+      if (line.startsWith("U ")) util = parseGpuUtil(line.slice(2).trim());
+      else if (line.startsWith("F ")) mhz = parseGpuClockMhz(line.slice(2).trim());
+    }
+    if (util === null && mhz === null) return { util: null, mhz: null };
+    return { util, mhz };
+  }
+
+  /**
    * Find out how this device publishes its power draw.
    *
    * This is a one-off probe: it dumps every power supply the device
@@ -3370,3 +3485,85 @@ export function computeCpuPercents(
 
 /** Convenience re-export of the internal idle/total helpers. */
 export const _cpuHelpers = { cpuTotal, cpuIdle };
+
+// ── CPU frequency + GPU ─────────────────────────────────────────────────────
+
+/** One core's clock, in kHz, as the kernel reports it. */
+export interface CpuFreq {
+  core: number;
+  khz: number;
+  maxKhz: number | null;
+}
+
+/** Where this device publishes the GPU's load and clock. */
+export interface GpuSource {
+  utilPath: string | null;
+  freqPath: string | null;
+  label: string;
+}
+
+/** One reading of the GPU. Either half can be missing on a given device. */
+export interface GpuSample {
+  util: number | null;
+  mhz: number | null;
+}
+
+/** Parse the `C <core> <cur> <max>` lines from getCpuFrequencies. */
+export function parseCpuFreqs(out: string): CpuFreq[] {
+  const rows: CpuFreq[] = [];
+  for (const raw of out.split("\n")) {
+    const line = raw.trim();
+    if (!line.startsWith("C ")) continue;
+    const parts = line.split(/\s+/);
+    const core = Number(parts[1]);
+    const khz = Number(parts[2]);
+    const max = Number(parts[3]);
+    if (!Number.isFinite(core) || !Number.isFinite(khz) || khz <= 0) continue;
+    rows.push({
+      core,
+      khz,
+      maxKhz: Number.isFinite(max) && max > 0 ? max : null,
+    });
+  }
+  rows.sort((a, b) => a.core - b.core);
+  return rows;
+}
+
+/**
+ * GPU load as a percentage, from whichever shape the vendor node has:
+ *
+ *   "42"            → 42                        (mali utilisation, kgsl_3d0 gpu_busy_percentage)
+ *   "1234 5678"     → busy / total × 100        (kgsl gpubusy: busy and total samples)
+ *   "12 34 56"      → the same, third field is the total (MTK ged)
+ *
+ * A percent node can overshoot slightly (some kernels count a sample
+ * twice); clamping keeps the chart inside its axis.
+ */
+export function parseGpuUtil(raw: string): number | null {
+  if (!raw) return null;
+  const parts = raw
+    .split(/\s+/)
+    .map((t) => Number(t))
+    .filter((n) => Number.isFinite(n));
+  if (!parts.length) return null;
+  const clamp = (v: number) => Math.max(0, Math.min(100, v));
+  if (parts.length === 1) return clamp(parts[0]);
+  const denom = parts.length >= 3 ? parts[2] : parts[1];
+  if (!denom) return null;
+  return clamp((parts[0] / denom) * 100);
+}
+
+/**
+ * GPU clock in MHz.
+ *
+ * kgsl and the devfreq class publish Hz; a few vendor nodes publish kHz;
+ * a handful already publish MHz. A real GPU clock is never below ~100
+ * MHz, which is what makes this guess safe.
+ */
+export function parseGpuClockMhz(raw: string): number | null {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  if (n >= 1_000_000) return n / 1_000_000;
+  if (n >= 1_000) return n / 1_000;
+  return n;
+}

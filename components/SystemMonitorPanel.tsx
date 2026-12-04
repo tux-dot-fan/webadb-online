@@ -27,6 +27,9 @@ import {
   type DiskRates,
   type PowerSource,
   type PowerSample,
+  type CpuFreq,
+  type GpuSource,
+  type GpuSample,
   computeCpuPercents,
   computeNetworkRates,
   computeDiskRates,
@@ -39,18 +42,45 @@ interface Props {
 
 type Tab = "general" | "processes";
 
-/** The metric blocks of the General tab, each of which can be switched off. */
-export type MetricKey = "cpu" | "memory" | "network" | "disk" | "power";
+/**
+ * The metric blocks of the General tab.
+ *
+ * Collection and display are separate on purpose: a chart you are not
+ * looking at is still worth recording (the export can use it), and a
+ * metric you do not want to pay for at all — the GPU probe, the power
+ * enumeration — can be switched off entirely.
+ */
+export type MetricKey =
+  | "cpu"
+  | "memory"
+  | "network"
+  | "disk"
+  | "power"
+  | "cpufreq"
+  | "gpuutil"
+  | "gpufreq";
 
-const METRIC_KEYS: MetricKey[] = ["cpu", "memory", "network", "disk", "power"];
+const METRIC_KEYS: MetricKey[] = [
+  "cpu",
+  "memory",
+  "network",
+  "disk",
+  "power",
+  "cpufreq",
+  "gpuutil",
+  "gpufreq",
+];
 
-/** The toolbar checkboxes, in the order they appear. */
-const METRICS: { key: MetricKey; label: string }[] = [
-  { key: "cpu", label: "CPU" },
-  { key: "memory", label: "Memory" },
-  { key: "network", label: "Network" },
-  { key: "disk", label: "Disk" },
-  { key: "power", label: "Power" },
+/** The toolbar checkboxes, and the rows of the collection dialog. */
+const METRICS: { key: MetricKey; label: string; hint: string }[] = [
+  { key: "cpu", label: "CPU", hint: "Load, total and per core" },
+  { key: "memory", label: "Memory", hint: "Used, cache, free, swap" },
+  { key: "network", label: "Network", hint: "Bytes per second, both ways" },
+  { key: "disk", label: "Disk", hint: "Bytes per second, both ways" },
+  { key: "power", label: "Power", hint: "Milliwatts, where the device reports it" },
+  { key: "cpufreq", label: "CPU frequency", hint: "Clock per core, in MHz" },
+  { key: "gpuutil", label: "GPU utilisation", hint: "Load percentage" },
+  { key: "gpufreq", label: "GPU frequency", hint: "Clock in MHz" },
 ];
 
 /**
@@ -61,14 +91,25 @@ const METRICS: { key: MetricKey; label: string }[] = [
  * look at when something feels slow.
  */
 interface MonitorPrefs {
-  visible: Record<MetricKey, boolean>;
+  /** What the device is asked for. */
+  collect: Record<MetricKey, boolean>;
+  /** What is drawn. Always a subset of `collect`. */
+  show: Record<MetricKey, boolean>;
   memDetails: boolean;
+}
+
+function allOn(): Record<MetricKey, boolean> {
+  return Object.fromEntries(METRIC_KEYS.map((k) => [k, true])) as Record<
+    MetricKey,
+    boolean
+  >;
 }
 
 const PREFS_KEY = "webadb.online:monitor-prefs";
 
 const DEFAULT_PREFS: MonitorPrefs = {
-  visible: { cpu: true, memory: true, network: true, disk: true, power: true },
+  collect: allOn(),
+  show: allOn(),
   memDetails: true,
 };
 
@@ -79,15 +120,29 @@ function loadPrefs(): MonitorPrefs {
   try {
     const raw = window.localStorage.getItem(PREFS_KEY);
     if (!raw) return DEFAULT_PREFS;
-    const parsed = JSON.parse(raw) as Partial<MonitorPrefs>;
-    const visible = { ...DEFAULT_PREFS.visible };
+    const parsed = JSON.parse(raw) as Partial<MonitorPrefs> & {
+      /** The pre-split shape; still in people's browsers. */
+      visible?: Record<MetricKey, boolean>;
+    };
+
+    const collect = allOn();
+    const show = allOn();
     for (const key of METRIC_KEYS) {
-      if (typeof parsed.visible?.[key] === "boolean") {
-        visible[key] = parsed.visible[key];
-      }
+      const legacy = parsed.visible?.[key];
+      const c = parsed.collect?.[key] ?? legacy;
+      const s = parsed.show?.[key] ?? legacy;
+      collect[key] = typeof c === "boolean" ? c : true;
+      show[key] = typeof s === "boolean" ? s : true;
     }
+    // Showing something that is not collected is not a state this app
+    // has; a hand-edited or half-written pref must not create it.
+    for (const key of METRIC_KEYS) {
+      if (show[key]) collect[key] = true;
+    }
+
     return {
-      visible,
+      collect,
+      show,
       memDetails:
         typeof parsed.memDetails === "boolean"
           ? parsed.memDetails
@@ -140,6 +195,10 @@ interface LogSample {
   net: { rxRate: number; txRate: number } | null;
   disk: { readRate: number; writeRate: number } | null;
   powerMw: number | null;
+  /** Clock per core, in MHz. */
+  cpuFreq: number[] | null;
+  /** GPU load and clock, either of which can be missing. */
+  gpu: { util: number | null; mhz: number | null } | null;
 }
 
 /**
@@ -149,7 +208,25 @@ interface LogSample {
 const LOG_MAX = 36_000;
 
 /** Which dimensions the export dialog can include. */
-type ExportDim = "cpu" | "memory" | "network" | "disk" | "power";
+type ExportDim =
+  | "cpu"
+  | "memory"
+  | "network"
+  | "disk"
+  | "power"
+  | "cpufreq"
+  | "gpu";
+
+/** Which collected metric makes a dimension available at all. */
+const EXPORT_DIM_SOURCE: Record<ExportDim, MetricKey[]> = {
+  cpu: ["cpu"],
+  memory: ["memory"],
+  network: ["network"],
+  disk: ["disk"],
+  power: ["power"],
+  cpufreq: ["cpufreq"],
+  gpu: ["gpuutil", "gpufreq"],
+};
 
 const EXPORT_DIMS: { key: ExportDim; label: string; hint: string }[] = [
   { key: "cpu", label: "CPU", hint: "Total, plus one column per core" },
@@ -157,6 +234,8 @@ const EXPORT_DIMS: { key: ExportDim; label: string; hint: string }[] = [
   { key: "network", label: "Network", hint: "Bytes per second, both directions" },
   { key: "disk", label: "Disk", hint: "Bytes per second read and written" },
   { key: "power", label: "Power", hint: "Milliwatts, where the device reports it" },
+  { key: "cpufreq", label: "CPU frequency", hint: "One column per core, in MHz" },
+  { key: "gpu", label: "GPU", hint: "Load percentage and clock in MHz" },
 ];
 
 /** The x-axis captions for a `WINDOW_SEC` window. */
@@ -339,6 +418,8 @@ export function SystemMonitorPanel({ session }: Props) {
    */
   const logRef = useRef<LogSample[]>([]);
   const [exportOpen, setExportOpen] = useState(false);
+  /** The collect/show matrix. */
+  const [collectOpen, setCollectOpen] = useState(false);
 
   /**
    * Which metric blocks are shown. `null` until the saved prefs have
@@ -349,15 +430,42 @@ export function SystemMonitorPanel({ session }: Props) {
   useEffect(() => {
     setPrefs(loadPrefs());
   }, []);
-  const visible = prefs?.visible ?? DEFAULT_PREFS.visible;
+  const collect = prefs?.collect ?? DEFAULT_PREFS.collect;
+  const visible = prefs?.show ?? DEFAULT_PREFS.show;
   const memDetails = prefs?.memDetails ?? DEFAULT_PREFS.memDetails;
 
-  function toggleMetric(key: MetricKey, on: boolean) {
+  /**
+   * The tick is a long-lived callback, so it reads the collection set
+   * through a ref instead of a dependency — re-creating the interval
+   * every time a checkbox moves would drop the charts' timing.
+   */
+  const collectRef = useRef(collect);
+  useEffect(() => {
+    collectRef.current = collect;
+  }, [collect]);
+
+  /** Show implies collect: you cannot draw what was never read. */
+  function toggleShow(key: MetricKey, on: boolean) {
     setPrefs((prev) => {
       const base = prev ?? loadPrefs();
       const next: MonitorPrefs = {
         ...base,
-        visible: { ...base.visible, [key]: on },
+        show: { ...base.show, [key]: on },
+        collect: on ? { ...base.collect, [key]: true } : base.collect,
+      };
+      savePrefs(next);
+      return next;
+    });
+  }
+
+  /** Turning collection off takes the chart with it. */
+  function toggleCollect(key: MetricKey, on: boolean) {
+    setPrefs((prev) => {
+      const base = prev ?? loadPrefs();
+      const next: MonitorPrefs = {
+        ...base,
+        collect: { ...base.collect, [key]: on },
+        show: on ? base.show : { ...base.show, [key]: false },
       };
       savePrefs(next);
       return next;
@@ -391,6 +499,13 @@ export function SystemMonitorPanel({ session }: Props) {
   const [powerSource, setPowerSource] = useState<PowerSource | null>(null);
   const [powerHistory, setPowerHistory] = useState<number[]>([]);
 
+  /** CPU clock per core, and the GPU's load and clock. */
+  const [cpuFreqNow, setCpuFreqNow] = useState<CpuFreq[] | null>(null);
+  const [cpuFreqError, setCpuFreqError] = useState<string | null>(null);
+  const [gpuNow, setGpuNow] = useState<GpuSample | null>(null);
+  const [gpuSource, setGpuSource] = useState<GpuSource | null>(null);
+  const [gpuError, setGpuError] = useState<string | null>(null);
+
   // ── Chart history ────────────────────────────────────────────────────────
   // One entry per tick. The charts need the *past*, not the present, so
   // these ring buffers are what turns the old bars into curves.
@@ -400,6 +515,10 @@ export function SystemMonitorPanel({ session }: Props) {
   const [diskHistory, setDiskHistory] = useState<DiskRates[]>([]);
   const [netNow, setNetNow] = useState<NetRates | null>(null);
   const [diskNow, setDiskNow] = useState<DiskRates | null>(null);
+  /** Per-core MHz, one row per tick. */
+  const [cpuFreqHistory, setCpuFreqHistory] = useState<number[][]>([]);
+  const [gpuUtilHistory, setGpuUtilHistory] = useState<number[]>([]);
+  const [gpuFreqHistory, setGpuFreqHistory] = useState<number[]>([]);
 
   // A new device means the old history describes a different machine.
   useEffect(() => {
@@ -411,6 +530,15 @@ export function SystemMonitorPanel({ session }: Props) {
     setPowerNow(null);
     setPowerSource(null);
     setPowerError(null);
+    setCpuFreqHistory([]);
+    setCpuFreqNow(null);
+    setCpuFreqError(null);
+    setGpuUtilHistory([]);
+    setGpuFreqHistory([]);
+    setGpuNow(null);
+    setGpuSource(null);
+    setGpuError(null);
+    gpuProbeRef.current = null;
     prevCpuRef.current = null;
     prevNetRef.current = null;
     prevDiskRef.current = null;
@@ -450,6 +578,11 @@ export function SystemMonitorPanel({ session }: Props) {
    * never pay for the full enumeration again.
    */
   const powerProbeRef = useRef<{ source: PowerSource | null } | null>(null);
+  /**
+   * Same idea for the GPU: the vendor nodes are found once, then read
+   * every tick. `source: null` means the device has none.
+   */
+  const gpuProbeRef = useRef<{ source: GpuSource | null } | null>(null);
 
   const tick = useCallback(async () => {
     const client = getAdbClient();
@@ -458,30 +591,62 @@ export function SystemMonitorPanel({ session }: Props) {
     // Everything is fetched in parallel, but the sources are settled
     // separately: a denied `/proc/diskstats` must not stop the CPU and
     // memory charts from updating.
-    const [coreRes, netRes, diskRes, powerRes] = await Promise.allSettled([
-      Promise.all([
-        client.getCpuStats(),
-        client.getMemoryInfo(),
-        client.getProcessList(),
-      ]),
-      netBlockedRef.current ? Promise.resolve(null) : client.getNetworkCounters(),
-      diskBlockedRef.current ? Promise.resolve(null) : client.getDiskCounters(),
-      // Probe once, then keep reading whatever worked.
-      (async () => {
-        if (!powerProbeRef.current) {
-          const source = await client.probePowerSource();
-          powerProbeRef.current = { source };
-          setPowerSource(source);
-          if (!source) {
-            setPowerError("no readable power sensor on this device");
-            return null;
+    // A source that is switched off is not asked for at all — the point
+    // of the collect checkboxes is to stop paying for it, not to hide it.
+    const collectNow = collectRef.current;
+
+    const [coreRes, netRes, diskRes, powerRes, cpuFreqRes, gpuRes] =
+      await Promise.allSettled([
+        // The two base readings follow their own checkboxes; the process
+        // list is not a chart, it is the Processes tab, and stays.
+        Promise.all([
+          collectNow.cpu ? client.getCpuStats() : null,
+          collectNow.memory ? client.getMemoryInfo() : null,
+          client.getProcessList(),
+        ]),
+        collectNow.network && !netBlockedRef.current
+          ? client.getNetworkCounters()
+          : Promise.resolve(null),
+        collectNow.disk && !diskBlockedRef.current
+          ? client.getDiskCounters()
+          : Promise.resolve(null),
+        // Probe once, then keep reading whatever worked.
+        (async () => {
+          if (!collectNow.power) return null;
+          if (!powerProbeRef.current) {
+            const source = await client.probePowerSource();
+            powerProbeRef.current = { source };
+            setPowerSource(source);
+            if (!source) {
+              setPowerError("no readable power sensor on this device");
+              return null;
+            }
           }
-        }
-        const source = powerProbeRef.current.source;
-        if (!source) return null;
-        return client.readPower(source);
-      })(),
-    ]);
+          const source = powerProbeRef.current.source;
+          if (!source) return null;
+          return client.readPower(source);
+        })(),
+        // CPU clock: one read of the cpufreq nodes per tick.
+        collectNow.cpufreq
+          ? client.getCpuFrequencies()
+          : Promise.resolve(null),
+        // GPU: the vendor nodes are found once, then read every tick.
+        (async () => {
+          if (!collectNow.gpuutil && !collectNow.gpufreq) return null;
+          if (!gpuProbeRef.current) {
+            const source = await client.probeGpuSource();
+            gpuProbeRef.current = { source };
+            setGpuSource(source);
+            if (!source) {
+              setGpuError("no readable GPU nodes on this device");
+              return null;
+            }
+          }
+          const source = gpuProbeRef.current.source;
+          if (!source) return null;
+          return client.readGpu(source);
+        })(),
+      ]);
 
     // ── Core sources: if these fail the panel really is broken ─────────────
     if (coreRes.status === "rejected") {
@@ -493,11 +658,17 @@ export function SystemMonitorPanel({ session }: Props) {
       return;
     }
     const [nextCpu, nextMem, nextProcs] = coreRes.value;
-    const pcts = computeCpuPercents(prevCpuRef.current, nextCpu);
-    prevCpuRef.current = nextCpu;
-    setCpu(nextCpu);
-    setCpuPct(pcts);
-    setMem(nextMem);
+    // Null when that metric is not collected — nothing is differenced,
+    // nothing is drawn, and the chart keeps what it already has.
+    const pcts = nextCpu
+      ? computeCpuPercents(prevCpuRef.current, nextCpu)
+      : null;
+    if (nextCpu) {
+      prevCpuRef.current = nextCpu;
+      setCpu(nextCpu);
+      setCpuPct(pcts);
+    }
+    if (nextMem) setMem(nextMem);
     setProcs(nextProcs);
     setLastUpdate(Date.now());
     setError(null);
@@ -548,12 +719,44 @@ export function SystemMonitorPanel({ session }: Props) {
       setPowerError(errText(powerRes.reason));
     }
 
+    // ── CPU clock ─────────────────────────────────────────────────────────
+    let cpuFreqSample: number[] | null = null;
+    if (cpuFreqRes.status === "fulfilled" && cpuFreqRes.value) {
+      setCpuFreqError(null);
+      setCpuFreqNow(cpuFreqRes.value);
+      // A core that is offline has no node, so rows can be shorter than
+      // the core count; the chart indexes by position, so pad with the
+      // last known value rather than dropping to zero.
+      const cores = nextCpu?.perCpu.length ?? cpuFreqRes.value.length;
+      const row = new Array<number>(cores).fill(0);
+      for (const f of cpuFreqRes.value) {
+        if (f.core < cores) row[f.core] = f.khz / 1000;
+      }
+      setCpuFreqHistory((prev) => push(prev, row));
+      if (cpuFreqRes.value.length) cpuFreqSample = row;
+    } else if (cpuFreqRes.status === "rejected") {
+      setCpuFreqError(errText(cpuFreqRes.reason));
+    }
+
+    // ── GPU ───────────────────────────────────────────────────────────────
+    let gpuSample: { util: number | null; mhz: number | null } | null = null;
+    if (gpuRes.status === "fulfilled" && gpuRes.value) {
+      setGpuError(null);
+      const gpu = gpuRes.value;
+      setGpuNow(gpu);
+      if (gpu.util !== null) setGpuUtilHistory((prev) => push(prev, gpu.util!));
+      if (gpu.mhz !== null) setGpuFreqHistory((prev) => push(prev, gpu.mhz!));
+      if (gpu.util !== null || gpu.mhz !== null) gpuSample = gpu;
+    } else if (gpuRes.status === "rejected") {
+      setGpuError(errText(gpuRes.reason));
+    }
+
     // The very first tick has no previous sample to diff against, so
     // every percentage is null — there is nothing to plot yet.
-    if (pcts.some((v) => v !== null)) {
+    if (pcts && pcts.some((v) => v !== null) && nextCpu) {
       const row = pcts.map((v) => v ?? 0);
       setCpuHistory((prev) => push(prev, row));
-      setMemHistory((prev) => push(prev, memSample(nextMem)));
+      if (nextMem) setMemHistory((prev) => push(prev, memSample(nextMem)));
 
       // The chart buffer is a window; the log is the whole session.
       const log = logRef.current;
@@ -561,13 +764,15 @@ export function SystemMonitorPanel({ session }: Props) {
         t: now,
         cpu: row,
         cpuTotal: row.reduce((a, b) => a + b, 0) / Math.max(1, row.length),
-        mem: nextMem,
+        mem: nextMem ?? null,
         net: netSample,
         disk: diskSample,
         powerMw:
           powerRes.status === "fulfilled" && powerRes.value
             ? powerRes.value.milliwatts
             : null,
+        cpuFreq: cpuFreqSample,
+        gpu: gpuSample,
       });
       if (log.length > LOG_MAX) log.shift();
     }
@@ -644,12 +849,19 @@ export function SystemMonitorPanel({ session }: Props) {
               <label
                 key={m.key}
                 className="monitor-metric"
-                title={visible[m.key] ? `Hide ${m.label}` : `Show ${m.label}`}
+                title={
+                  !collect[m.key]
+                    ? `${m.label} is not being collected — open ⚙ to turn it on`
+                    : visible[m.key]
+                      ? `Hide ${m.label}`
+                      : `Show ${m.label}`
+                }
               >
                 <input
                   type="checkbox"
                   checked={visible[m.key]}
-                  onChange={(e) => toggleMetric(m.key, e.target.checked)}
+                  disabled={!collect[m.key]}
+                  onChange={(e) => toggleShow(m.key, e.target.checked)}
                 />
                 {m.label}
               </label>
@@ -681,6 +893,14 @@ export function SystemMonitorPanel({ session }: Props) {
             title="Refresh now"
           >
             ↻
+          </button>
+          <button
+            type="button"
+            onClick={() => setCollectOpen(true)}
+            title="Choose what is collected and what is shown"
+            aria-label="Data collection settings"
+          >
+            ⚙
           </button>
           <button
             type="button"
@@ -719,15 +939,36 @@ export function SystemMonitorPanel({ session }: Props) {
           powerNow={powerNow}
           powerSource={powerSource}
           powerError={powerError}
+          cpuFreqNow={cpuFreqNow}
+          cpuFreqHistory={cpuFreqHistory}
+          cpuFreqError={cpuFreqError}
+          gpuNow={gpuNow}
+          gpuSource={gpuSource}
+          gpuError={gpuError}
+          gpuUtilHistory={gpuUtilHistory}
+          gpuFreqHistory={gpuFreqHistory}
           intervalMs={intervalMs}
           visible={visible}
           memDetails={memDetails}
-          onToggleMetric={toggleMetric}
+          onToggleMetric={toggleShow}
           onToggleMemDetails={toggleMemDetails}
         />
       )}
       {exportOpen && (
-        <ExportDialog log={logRef.current} onClose={() => setExportOpen(false)} />
+        <ExportDialog
+          log={logRef.current}
+          collected={collect}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
+      {collectOpen && (
+        <CollectDialog
+          collect={collect}
+          show={visible}
+          onCollect={toggleCollect}
+          onShow={toggleShow}
+          onClose={() => setCollectOpen(false)}
+        />
       )}
       {tab === "processes" && (
         <ProcessesTab
@@ -787,6 +1028,14 @@ interface GeneralTabProps {
   powerNow: PowerSample | null;
   powerSource: PowerSource | null;
   powerError: string | null;
+  cpuFreqNow: CpuFreq[] | null;
+  cpuFreqHistory: number[][];
+  cpuFreqError: string | null;
+  gpuNow: GpuSample | null;
+  gpuSource: GpuSource | null;
+  gpuError: string | null;
+  gpuUtilHistory: number[];
+  gpuFreqHistory: number[];
   intervalMs: number;
   /** Which metric blocks are shown. */
   visible: Record<MetricKey, boolean>;
@@ -804,6 +1053,8 @@ const NET_COLORS = { rx: "#3584e4", tx: "#33d17a" };
 const DISK_COLORS = { read: "#1c71d8", write: "#ff7800" };
 /** Power: GNOME yellow — it reads as energy without clashing. */
 const POWER_COLOR = "#f6d32d";
+/** GPU: GNOME purple; distinct from every core colour and from power. */
+const GPU_COLOR = "#9141ac";
 
 function GeneralTab({
   cpu,
@@ -821,6 +1072,14 @@ function GeneralTab({
   powerNow,
   powerSource,
   powerError,
+  cpuFreqNow,
+  cpuFreqHistory,
+  cpuFreqError,
+  gpuNow,
+  gpuSource,
+  gpuError,
+  gpuUtilHistory,
+  gpuFreqHistory,
   intervalMs,
   visible,
   memDetails,
@@ -960,6 +1219,56 @@ function GeneralTab({
     ],
     [powerHistory],
   );
+  // ── CPU frequency series ─────────────────────────────────────────────────
+  // Independent lines, not a stack: eight cores at 1.8 GHz are not
+  // "14 GHz", they are eight readings of the same quantity.
+  const cpuFreqSeries = useMemo(
+    () =>
+      cores.map((_, i) => ({
+        key: `cpu${i}-mhz`,
+        label: `CPU${i + 1}`,
+        color: coreColor(i),
+        values: cpuFreqHistory.map((row) => row[i] ?? 0),
+      })),
+    [cores, cpuFreqHistory],
+  );
+  const cpuFreqMax = Math.max(
+    1000,
+    niceMax(cpuFreqHistory.flat()),
+  );
+  const cpuFreqNowValue = (i: number): string => {
+    const f = cpuFreqNow?.find((x) => x.core === i);
+    return f ? `${Math.round(f.khz / 1000)} MHz` : "—";
+  };
+  const cpuFreqAvg = cpuFreqNow?.length
+    ? cpuFreqNow.reduce((a, f) => a + f.khz, 0) / cpuFreqNow.length / 1000
+    : null;
+
+  // ── GPU series ───────────────────────────────────────────────────────────
+  const gpuUtilSeries = useMemo(
+    () => [
+      {
+        key: "gpuutil",
+        label: "GPU",
+        color: GPU_COLOR,
+        values: gpuUtilHistory,
+      },
+    ],
+    [gpuUtilHistory],
+  );
+  const gpuFreqSeries = useMemo(
+    () => [
+      {
+        key: "gpufreq",
+        label: "GPU",
+        color: GPU_COLOR,
+        values: gpuFreqHistory,
+      },
+    ],
+    [gpuFreqHistory],
+  );
+  const gpuFreqMax = Math.max(100, niceMax(gpuFreqHistory));
+
   const powerMaxW = niceMax(powerSeries[0].values);
   const fmtPowerAxis = (maxW: number) => (v: number) =>
     maxW >= 1 ? `${v.toFixed(2)} W` : `${Math.round(v * 1000)} mW`;
@@ -1122,6 +1431,52 @@ function GeneralTab({
       </MonitorSection>
       )}
 
+      {/* ── CPU frequency ─────────────────────────────────────────────── */}
+      {visible.cpufreq && (
+        <MonitorSection
+          title="CPU frequency"
+          summary={
+            cpuFreqAvg !== null && !cpuFreqError ? (
+              <span className="muted">{Math.round(cpuFreqAvg)} MHz avg</span>
+            ) : undefined
+          }
+        >
+          {cpuFreqError ? (
+            <p className="muted monitor-source-unavailable">
+              Not available on this device — the cpufreq nodes are not
+              readable.
+            </p>
+          ) : cpuFreqNow && cpuFreqNow.length === 0 ? (
+            <p className="muted">
+              This kernel exposes no per-core clock — some devices report it
+              only per cluster, or not at all.
+            </p>
+          ) : (
+            <>
+              <StackedAreaChart
+                series={cpuFreqSeries}
+                max={cpuFreqMax}
+                stacked={false}
+                height={130}
+                ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * cpuFreqMax)}
+                formatTick={(v) => `${Math.round(v)} MHz`}
+                xLabels={WINDOW_LABELS}
+                windowSec={WINDOW_SEC}
+                sampleSec={sampleSec}
+                emptyLabel="Waiting for the first reading…"
+              />
+              <ChartLegend
+                items={cores.map((_, i) => ({
+                  label: `CPU${i + 1}`,
+                  color: coreColor(i),
+                  value: cpuFreqNowValue(i),
+                }))}
+              />
+            </>
+          )}
+        </MonitorSection>
+      )}
+
       {/* ── Network ───────────────────────────────────────────────────── */}
       {visible.network && (
       <MonitorSection
@@ -1248,6 +1603,98 @@ function GeneralTab({
           </>
         )}
       </MonitorSection>
+      )}
+
+      {/* ── GPU utilisation ───────────────────────────────────────────── */}
+      {visible.gpuutil && (
+        <MonitorSection
+          title="GPU utilisation"
+          summary={
+            gpuNow?.util != null && !gpuError ? (
+              <span className="muted">{Math.round(gpuNow.util)}%</span>
+            ) : undefined
+          }
+        >
+          {gpuError || (gpuSource && !gpuSource.utilPath) ? (
+            <p className="muted monitor-source-unavailable">
+              {gpuError
+                ? "Not available on this device — the GPU nodes are not readable."
+                : `Not available on this device — ${gpuSource?.label ?? "the GPU"} publishes a clock but no load figure.`}
+            </p>
+          ) : (
+            <>
+              <StackedAreaChart
+                series={gpuUtilSeries}
+                max={100}
+                height={130}
+                ticks={[0, 25, 50, 75, 100]}
+                formatTick={(v) => `${Math.round(v)}%`}
+                xLabels={WINDOW_LABELS}
+                windowSec={WINDOW_SEC}
+                sampleSec={sampleSec}
+                emptyLabel="Waiting for the first reading…"
+              />
+              <ChartLegend
+                items={[
+                  {
+                    label: gpuSource?.label ?? "GPU",
+                    color: GPU_COLOR,
+                    value:
+                      gpuNow?.util != null
+                        ? `${Math.round(gpuNow.util)}%`
+                        : "—",
+                  },
+                ]}
+              />
+            </>
+          )}
+        </MonitorSection>
+      )}
+
+      {/* ── GPU frequency ─────────────────────────────────────────────── */}
+      {visible.gpufreq && (
+        <MonitorSection
+          title="GPU frequency"
+          summary={
+            gpuNow?.mhz != null && !gpuError ? (
+              <span className="muted">{Math.round(gpuNow.mhz)} MHz</span>
+            ) : undefined
+          }
+        >
+          {gpuError || (gpuSource && !gpuSource.freqPath) ? (
+            <p className="muted monitor-source-unavailable">
+              {gpuError
+                ? "Not available on this device — the GPU nodes are not readable."
+                : `Not available on this device — ${gpuSource?.label ?? "the GPU"} publishes no clock node.`}
+            </p>
+          ) : (
+            <>
+              <StackedAreaChart
+                series={gpuFreqSeries}
+                max={gpuFreqMax}
+                height={130}
+                ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * gpuFreqMax)}
+                formatTick={(v) => `${Math.round(v)} MHz`}
+                xLabels={WINDOW_LABELS}
+                windowSec={WINDOW_SEC}
+                sampleSec={sampleSec}
+                emptyLabel="Waiting for the first reading…"
+              />
+              <ChartLegend
+                items={[
+                  {
+                    label: gpuSource?.label ?? "GPU",
+                    color: GPU_COLOR,
+                    value:
+                      gpuNow?.mhz != null
+                        ? `${Math.round(gpuNow.mhz)} MHz`
+                        : "—",
+                  },
+                ]}
+              />
+            </>
+          )}
+        </MonitorSection>
       )}
     </div>
   );
@@ -1421,6 +1868,10 @@ function buildCsv(samples: LogSample[], dims: Set<ExportDim>): string {
   if (dims.has("network")) header.push("net_rx_bps", "net_tx_bps");
   if (dims.has("disk")) header.push("disk_read_bps", "disk_write_bps");
   if (dims.has("power")) header.push("power_mw");
+  if (dims.has("cpufreq")) {
+    for (let i = 0; i < cores; i++) header.push(`cpu${i}_mhz`);
+  }
+  if (dims.has("gpu")) header.push("gpu_util_pct", "gpu_mhz");
 
   const first = samples[0].t;
   const rows = samples.map((s) => {
@@ -1454,6 +1905,12 @@ function buildCsv(samples: LogSample[], dims: Set<ExportDim>): string {
       row.push(cell(s.disk?.readRate, 0), cell(s.disk?.writeRate, 0));
     }
     if (dims.has("power")) row.push(cell(s.powerMw, 0));
+    if (dims.has("cpufreq")) {
+      for (let i = 0; i < cores; i++) row.push(cell(s.cpuFreq?.[i] ?? null, 0));
+    }
+    if (dims.has("gpu")) {
+      row.push(cell(s.gpu?.util ?? null, 1), cell(s.gpu?.mhz ?? null, 0));
+    }
     return row.map(csvCell).join(",");
   });
   return [header.map(csvCell).join(","), ...rows].join("\n") + "\n";
@@ -1495,9 +1952,121 @@ function buildJson(samples: LogSample[], dims: Set<ExportDim>): string {
       o.disk = s.disk ? { read_bps: s.disk.readRate, write_bps: s.disk.writeRate } : null;
     }
     if (dims.has("power")) o.power_mw = s.powerMw;
+    if (dims.has("cpufreq")) o.cpu_freq_mhz = s.cpuFreq;
+    if (dims.has("gpu")) {
+      o.gpu = s.gpu
+        ? { util_pct: round1(s.gpu.util), mhz: s.gpu.mhz }
+        : null;
+    }
     return o;
   });
   return JSON.stringify(out, null, 2);
+}
+
+/**
+ * The collect/show matrix.
+ *
+ * These are two different questions and they were being answered by one
+ * checkbox. Collect decides what the device is asked for — turning the
+ * GPU off stops the sysfs reads entirely, which is the point on a phone
+ * where they need root. Show decides what is drawn. Showing something
+ * always records it, so the Show box is disabled while its Collect box
+ * is off, and turning Collect off clears Show.
+ */
+function CollectDialog({
+  collect,
+  show,
+  onCollect,
+  onShow,
+  onClose,
+}: {
+  collect: Record<MetricKey, boolean>;
+  show: Record<MetricKey, boolean>;
+  onCollect: (key: MetricKey, on: boolean) => void;
+  onShow: (key: MetricKey, on: boolean) => void;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const collected = METRICS.filter((m) => collect[m.key]).length;
+
+  return (
+    <div
+      className="modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sm-collect-title"
+    >
+      <div className="modal-window sm-export" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-titlebar">
+          <span className="modal-title-icon" aria-hidden="true">⚙</span>
+          <span id="sm-collect-title" className="modal-title">
+            Data collection
+          </span>
+          <button
+            type="button"
+            className="window-ctrl window-ctrl-close modal-close"
+            onClick={onClose}
+            aria-label="Close"
+          />
+        </div>
+
+        <div className="modal-body">
+          <p className="sm-export-lede">
+            <strong>Collect</strong> is what the device is asked for — turn a
+            metric off and it is never read. <strong>Show</strong> is what is
+            drawn; showing a metric always records it, so the chart can be off
+            while its data still goes into the export.
+          </p>
+
+          <div className="sm-collect-head" aria-hidden="true">
+            <span>{collected} of {METRICS.length} collected</span>
+            <span>Collect</span>
+            <span>Show</span>
+          </div>
+
+          {METRICS.map((m) => (
+            <div key={m.key} className="sm-collect-row">
+              <span className="sm-collect-text">
+                <span className="sm-collect-label">{m.label}</span>
+                <span className="sm-collect-hint">{m.hint}</span>
+              </span>
+              <input
+                type="checkbox"
+                className="sm-check"
+                checked={collect[m.key]}
+                onChange={(e) => onCollect(m.key, e.target.checked)}
+                aria-label={`Collect ${m.label}`}
+              />
+              <input
+                type="checkbox"
+                className="sm-check"
+                checked={show[m.key]}
+                disabled={!collect[m.key]}
+                onChange={(e) => onShow(m.key, e.target.checked)}
+                aria-label={`Show ${m.label}`}
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="modal-foot">
+          <button type="button" className="primary" onClick={onClose}>
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -1507,13 +2076,30 @@ function buildJson(samples: LogSample[], dims: Set<ExportDim>): string {
  * "export what you have recorded" — and the shorter spans exist so a
  * long session can be sliced without editing the file afterwards.
  */
-function ExportDialog({ log, onClose }: { log: LogSample[]; onClose: () => void }) {
+function ExportDialog({
+  log,
+  collected,
+  onClose,
+}: {
+  log: LogSample[];
+  collected: Record<MetricKey, boolean>;
+  onClose: () => void;
+}) {
+  /**
+   * Only dimensions that were actually collected are offered: a column
+   * of blanks is not an export, it is a hint that the data is missing.
+   */
+  const available = EXPORT_DIMS.filter((d) =>
+    EXPORT_DIM_SOURCE[d.key].some((k) => collected[k]),
+  );
   const [dims, setDims] = useState<Record<ExportDim, boolean>>({
     cpu: true,
     memory: true,
     network: true,
     disk: true,
     power: true,
+    cpufreq: true,
+    gpu: true,
   });
   const [range, setRange] = useState<string>("all");
   const [format, setFormat] = useState<"csv" | "json">("csv");
@@ -1534,13 +2120,11 @@ function ExportDialog({ log, onClose }: { log: LogSample[]; onClose: () => void 
       ? log
       : log.filter((s) => s.t >= last - Number(range) * 1000);
   const pickedSec = picked.length ? (picked[picked.length - 1].t - picked[0].t) / 1000 : 0;
-  const anyDim = EXPORT_DIMS.some((d) => dims[d.key]);
+  const anyDim = available.some((d) => dims[d.key]);
   const canExport = picked.length > 0 && anyDim;
 
   function doExport() {
-    const set = new Set(
-      EXPORT_DIMS.filter((d) => dims[d.key]).map((d) => d.key),
-    );
+    const set = new Set(available.filter((d) => dims[d.key]).map((d) => d.key));
     const isCsv = format === "csv";
     const text = isCsv ? buildCsv(picked, set) : buildJson(picked, set);
     downloadText(
@@ -1590,10 +2174,11 @@ function ExportDialog({ log, onClose }: { log: LogSample[]; onClose: () => void 
 
           <div className="sm-export-group">
             <div className="sm-export-group-title">Dimensions</div>
-            {EXPORT_DIMS.map((d) => (
+            {available.map((d) => (
               <label key={d.key} className="sm-export-dim">
                 <input
                   type="checkbox"
+                  className="sm-check"
                   checked={dims[d.key]}
                   onChange={(e) =>
                     setDims((prev) => ({ ...prev, [d.key]: e.target.checked }))

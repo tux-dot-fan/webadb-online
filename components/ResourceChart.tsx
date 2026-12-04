@@ -145,6 +145,16 @@ interface StackedAreaChartProps {
   windowSec?: number;
   /** The seconds between two samples. */
   sampleSec?: number;
+  /**
+   * Stack the series (the default) or draw them as independent lines.
+   *
+   * Stacking is right for anything that adds up — per-core CPU load,
+   * memory, network. It is wrong for a set of readings of the same
+   * quantity: eight cores each at 1.8 GHz would stack to "14 GHz". With
+   * `stacked: false` each band is drawn as a stroked line at its own
+   * value, with no fill, so the lines stay readable where they cross.
+   */
+  stacked?: boolean;
 }
 
 const Y_LABEL_W = 42;
@@ -161,6 +171,7 @@ export function StackedAreaChart({
   emptyLabel = "Collecting data…",
   windowSec,
   sampleSec,
+  stacked = true,
 }: StackedAreaChartProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -203,13 +214,18 @@ export function StackedAreaChart({
   const yAt = (v: number) => plotH - (Math.max(0, Math.min(max, v)) / max) * plotH;
 
   // Cumulative stack: cum[k][i] is the top edge of series k at sample i.
+  // Non-stacked, each entry is simply that series' own value.
   const cum: number[][] = [];
   const running = new Array<number>(samples).fill(0);
   for (const s of used) {
     const top = new Array<number>(samples);
     for (let i = 0; i < samples; i++) {
-      running[i] += (s.values[i] ?? 0) / scale;
-      top[i] = running[i];
+      if (stacked) {
+        running[i] += (s.values[i] ?? 0) / scale;
+        top[i] = running[i];
+      } else {
+        top[i] = (s.values[i] ?? 0) / scale;
+      }
     }
     cum.push(top);
   }
@@ -230,7 +246,7 @@ export function StackedAreaChart({
           width={width}
           height={height}
           role="img"
-          aria-label={`Stacked area chart, ${used.length} series`}
+          aria-label={`${stacked ? "Stacked area" : "Line"} chart, ${used.length} series`}
         >
           {/* Gridlines + y labels (GNOME puts the scale on the right). */}
           {tickValues.map((t) => (
@@ -275,6 +291,18 @@ export function StackedAreaChart({
             const area =
               `${monotonePath(topPts)} L ${fmt(reversed[0].x)} ${fmt(reversed[0].y)}` +
               `${monotoneCurves(reversed)} Z`;
+            // Independent lines get no fill: a filled area per series
+            // would hide the ones drawn before it.
+            if (!stacked) {
+              return (
+                <path
+                  key={s.key}
+                  className="rc-line"
+                  d={monotonePath(topPts)}
+                  stroke={s.color}
+                />
+              );
+            }
             return (
               <g key={s.key}>
                 <path className="rc-area" d={area} fill={s.color} />
