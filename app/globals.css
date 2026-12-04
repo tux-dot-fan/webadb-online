@@ -2471,6 +2471,16 @@ section.panel .panel-desc {
   white-space: nowrap;
 }
 
+.fm-upload-progress-count {
+  flex: none;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
 .fm-upload-progress-cancel {
   flex: none;
   padding: 2px 8px;

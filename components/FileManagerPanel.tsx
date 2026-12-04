@@ -1111,6 +1111,9 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
    */
   const [upload, setUpload] = useState<{
     name: string;
+    /** Position in a multi-file drop: 2 of 7. 1 of 1 for a single file. */
+    index: number;
+    count: number;
     sent: number;
     total: number;
     startedAt: number;
@@ -1118,61 +1121,112 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
   } | null>(null);
   const uploadAbortRef = useRef<AbortController | null>(null);
 
+  /**
+   * Upload everything the picker returned, one file at a time.
+   *
+   * The picker is `multiple`, so this is a queue, not a single transfer:
+   * files go up sequentially because the transport is one USB pipe and
+   * interleaving would only make the progress bar lie. Cancel stops the
+   * queue — the file in flight is removed from the device, the rest are
+   * not started.
+   */
   async function onUpload(e: ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
+    const files = Array.from(e.target.files ?? []);
     e.target.value = "";
-    if (!f) return;
+    if (files.length === 0) return;
     setUploading(true);
     setError(null);
     setNotice(null);
 
-    const safeName = f.name.replace(/[^A-Za-z0-9._-]/g, "_");
-    const remotePath = fullPath(cwd, safeName);
     const controller = new AbortController();
     uploadAbortRef.current = controller;
-    setUpload({
-      name: f.name,
-      sent: 0,
-      total: f.size,
-      startedAt: Date.now(),
-      remote: remotePath,
-    });
+    const donePaths: string[] = [];
+    const failures: string[] = [];
+    let cancelledMidFile = false;
 
-    try {
-      // The file is streamed to the device in slices — it is never held
-      // in memory, so its size does not matter.
-      const sent = await pushFileToDevice(session.adb, remotePath, f, {
-        signal: controller.signal,
-        onProgress: (done, total) =>
-          setUpload((prev) =>
-            prev ? { ...prev, sent: done, total } : prev,
-          ),
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      const safeName = f.name.replace(/[^A-Za-z0-9._-]/g, "_");
+      const remotePath = fullPath(cwd, safeName);
+      setUpload({
+        name: f.name,
+        index: i + 1,
+        count: files.length,
+        sent: 0,
+        total: f.size,
+        startedAt: Date.now(),
+        remote: remotePath,
       });
-      if (sent < f.size) {
-        // The transfer was stopped early: the device has a half-written
-        // file, so take it away again.
-        await shellRemovePath(session.adb, remotePath, { recursive: false });
-        setNotice(`Upload cancelled — ${remotePath} was removed`);
-        setUpload(null);
-      } else {
-        setNotice(`Uploaded → ${remotePath}`);
-        setUpload(null);
-        await list(cwd);
-      }
-    } catch (err) {
-      // A failed push can leave a partial file behind too.
+
       try {
-        await shellRemovePath(session.adb, remotePath, { recursive: false });
-      } catch {
-        // best effort
+        // The file is streamed to the device in slices — it is never held
+        // in memory, so its size does not matter.
+        const sent = await pushFileToDevice(session.adb, remotePath, f, {
+          signal: controller.signal,
+          onProgress: (written, total) =>
+            setUpload((prev) =>
+              prev ? { ...prev, sent: written, total } : prev,
+            ),
+        });
+        if (sent < f.size) {
+          // Stopped early: the device has a half-written file, take it
+          // away and stop the queue.
+          await shellRemovePath(session.adb, remotePath, { recursive: false });
+          cancelledMidFile = true;
+          break;
+        }
+        donePaths.push(remotePath);
+      } catch (err) {
+        // A failed push can leave a partial file behind too.
+        try {
+          await shellRemovePath(session.adb, remotePath, { recursive: false });
+        } catch {
+          // best effort
+        }
+        if (controller.signal.aborted) {
+          cancelledMidFile = true;
+          break;
+        }
+        failures.push(
+          `${f.name}: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
-      setError(err instanceof Error ? err.message : String(err));
-      setNotice(null);
-      setUpload(null);
-    } finally {
-      uploadAbortRef.current = null;
-      setUploading(false);
+
+      if (controller.signal.aborted) {
+        cancelledMidFile = true;
+        break;
+      }
     }
+
+    uploadAbortRef.current = null;
+    setUpload(null);
+    setUploading(false);
+    if (donePaths.length > 0) await list(cwd);
+
+    if (cancelledMidFile) {
+      setNotice(
+        donePaths.length > 0
+          ? `Upload cancelled — ${donePaths.length} file(s) already uploaded`
+          : "Upload cancelled — nothing was written",
+      );
+      return;
+    }
+    if (failures.length > 0) {
+      setError(
+        failures.length === 1
+          ? failures[0]
+          : `${failures.length} files failed — ${failures.join("; ")}`,
+      );
+      if (donePaths.length > 0) {
+        setNotice(`Uploaded ${donePaths.length} of ${files.length} files`);
+      }
+      return;
+    }
+    setNotice(
+      donePaths.length === 1
+        ? `Uploaded → ${donePaths[0]}`
+        : `Uploaded ${donePaths.length} files → ${cwd}`,
+    );
   }
 
   function cancelUpload() {
@@ -1399,9 +1453,15 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
               >
                 <FmIcon name="gear" size={17} />
               </button>
-              <label className="fm-upload-btn" title={uploading ? "Uploading…" : "Upload file here"}>
+              <label className="fm-upload-btn" title={uploading ? "Uploading…" : "Upload files here"}>
                 {uploading ? <span className="fm-uploading-dot">⬤</span> : (<><FmIcon name="upload" size={13} /><span>Upload</span></>)}
-                <input type="file" onChange={(e) => void onUpload(e)} disabled={uploading} style={{ display: "none" }} />
+                <input
+                  type="file"
+                  multiple
+                  onChange={(e) => void onUpload(e)}
+                  disabled={uploading}
+                  style={{ display: "none" }}
+                />
               </label>
             </div>
           </div>
@@ -1692,6 +1752,8 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
       {upload && (
         <UploadProgress
           name={upload.name}
+          index={upload.index}
+          count={upload.count}
           sent={upload.sent}
           total={upload.total}
           startedAt={upload.startedAt}
@@ -2390,12 +2452,16 @@ function ThumbnailStrip({
  */
 function UploadProgress({
   name,
+  index,
+  count,
   sent,
   total,
   startedAt,
   onCancel,
 }: {
   name: string;
+  index: number;
+  count: number;
   sent: number;
   total: number;
   startedAt: number;
@@ -2411,6 +2477,11 @@ function UploadProgress({
         <span className="fm-upload-progress-name" title={name}>
           {name}
         </span>
+        {count > 1 && (
+          <span className="fm-upload-progress-count">
+            {index} of {count}
+          </span>
+        )}
         <button
           type="button"
           className="fm-upload-progress-cancel"
