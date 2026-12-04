@@ -1646,6 +1646,36 @@ export class AdbClient {
     };
   }
 
+  /**
+   * Send SIGINT to a terminal's shell, and to everything it started.
+   *
+   * Root mode needs this. With `su` between adbd and the shell, a Ctrl+C
+   * byte written to the pty raises SIGINT on the *pty's* foreground
+   * process group — which is su's, not the shell's — and su does not
+   * survive it: the pty closes and the terminal reports a disconnect.
+   *
+   * So the keystroke becomes a targeted signal instead, aimed at the pid
+   * the shell wrote to `pidFile` when it started. The shell itself gets
+   * SIGINT (it re-prompts, exactly as a tty would have made it), and its
+   * descendants get it too, so the command in front of you actually dies
+   * rather than leaving a silent prompt behind it.
+   *
+   * Walks `/proc/<pid>/task/<pid>/children` rather than shelling out to
+   * `ps`, whose column flags differ between toybox versions.
+   */
+  async interruptTerminal(pidFile: string): Promise<void> {
+    const s = this.requireSession();
+    const script =
+      `p=$(cat ${escapeArg(pidFile)} 2>/dev/null); [ -n "$p" ] || exit 0; ` +
+      `q=$p; for n in 1 2 3 4 5; do k=""; ` +
+      `for x in $q; do c=$(cat /proc/$x/task/$x/children 2>/dev/null); ` +
+      `[ -n "$c" ] && k="$k $c"; done; ` +
+      `[ -z "$k" ] && break; ` +
+      `for x in $k; do kill -INT $x 2>/dev/null; done; q=$k; done; ` +
+      `kill -INT $p 2>/dev/null; exit 0`;
+    await spawnText(s.adb, [script]);
+  }
+
   // ─── Device file ops used by the Terminal sidebar ──────────────────────
   //
   // We push user-uploaded scripts/binaries to `/data/local/tmp/webadb/`

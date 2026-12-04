@@ -161,7 +161,15 @@ export function installRootTransport(adb: Adb): RootTransport {
           `if setsid ${flag} true 2>/dev/null; then exec setsid ${flag} ${inner}; fi`,
       )
       .join("; ");
-    return `${tries}; exec ${inner}`;
+    // Reaching here means no setsid form worked on this device. Say so:
+    // Ctrl+C is then forwarded as a targeted signal instead (see
+    // `interruptTerminal`), and that is worth one line rather than a
+    // mystery later.
+    return (
+      `${tries}; ` +
+      `printf '\\033[33m[webadb] setsid unavailable — Ctrl+C is sent as a signal\\033[0m\\r\\n'; ` +
+      `exec ${inner}`
+    );
   }
 
   /** Run one command as root and return its stdout, or throw its stderr. */
