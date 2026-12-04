@@ -12,7 +12,7 @@
     "start": "next start -p 3000",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx lib/apk-package-name.test.ts && tsx lib/root-mode.test.ts"
+    "test": "tsx lib/apk-package-name.test.ts && tsx lib/root-mode.test.ts && tsx lib/context-menu-policy.test.ts"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",

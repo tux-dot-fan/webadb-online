@@ -12,6 +12,7 @@ import { LauncherApp } from "@/components/LauncherApp";
 import { DashApp } from "@/components/DashApp";
 import { SettingsApp } from "@/components/SettingsApp";
 import { ShellPanel, type ShellPanelHandle } from "@/components/ShellPanel";
+import { useDesktopContextMenu } from "@/lib/use-desktop-context-menu";
 import type { AdbSession } from "@/lib/adb-client";
 import {
   REGISTERED_APPS, getApp,
@@ -189,6 +190,10 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
       delete document.body.dataset.mode;
     };
   }, [isLandingMode]);
+
+  // The browser's own right-click menu is suppressed in desktop mode —
+  // each window provides its own menu instead.
+  useDesktopContextMenu(!isLandingMode);
 
   /**
    * Open or focus one of the overlay apps. If the overlay is already

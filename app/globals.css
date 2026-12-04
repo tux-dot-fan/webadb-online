@@ -2965,6 +2965,22 @@ section.panel .panel-desc {
   padding: 0;
 }
 
+/* Separator between groups of items in a shared context menu. */
+.ctx-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 0;
+}
+
+/* Right-aligned hint (e.g. a reason an item is disabled). */
+.ctx-hint {
+  color: var(--text-dim);
+  font-size: 11px;
+  margin-left: auto;
+  padding-left: 12px;
+  white-space: nowrap;
+}
+
 .muted {
   color: var(--text-dim);
 }

@@ -24,29 +24,9 @@
  */
 
 import { useEffect, useState } from "react";
+import { applyTheme, resolveTheme, type Theme } from "@/lib/theme";
 
-export type Theme = "light" | "dark";
-
-const STORAGE_KEY = "webadb.online:theme";
-
-function readStoredTheme(): Theme | null {
-  if (typeof localStorage === "undefined") return null;
-  const v = localStorage.getItem(STORAGE_KEY);
-  return v === "light" || v === "dark" ? v : null;
-}
-
-function resolveInitial(): Theme {
-  // Order of precedence: stored choice > OS preference > light (default).
-  const stored = readStoredTheme();
-  if (stored) return stored;
-  if (
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-color-scheme: dark)").matches
-  ) {
-    return "dark";
-  }
-  return "light";
-}
+export type { Theme };
 
 export function ThemeToggle() {
   // Render the same switch on first paint to avoid hydration mismatch;
@@ -57,19 +37,15 @@ export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>("light");
 
   useEffect(() => {
-    setTheme(resolveInitial());
+    setTheme(resolveTheme());
   }, []);
 
   function toggle() {
     const next: Theme = theme === "dark" ? "light" : "dark";
     setTheme(next);
-    document.documentElement.setAttribute("data-theme", next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Storage may be disabled (private mode). The visual state still
-      // works for the current session; we just can't persist.
-    }
+    // `applyTheme` writes both the `data-theme` attribute and the
+    // localStorage key — the same code path the window context menus use.
+    applyTheme(next);
   }
 
   const isDark = theme === "dark";

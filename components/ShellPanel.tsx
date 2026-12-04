@@ -36,6 +36,8 @@ import type { AdbSession } from "@/lib/adb-client";
 import { getAdbClient, type AdbClient } from "@/lib/adb-client";
 import { useRootMode } from "@/lib/use-root-mode";
 import { SplitHandle, useSplitWidth } from "@/components/SplitHandle";
+import { ContextMenu, type ContextMenuItem } from "@/components/ContextMenu";
+import { applyTheme, resolveTheme } from "@/lib/theme";
 import { LinuxFileType } from "@yume-chan/adb";
 
 // ── Public ref contract ────────────────────────────────────────────────────
@@ -107,6 +109,9 @@ const DEFAULT_COMMANDS: SavedCommand[] = [
   { id: "c-tmpstaged",  label: "Check staged APK size",  command: "ls -l /data/local/tmp/xiuxin-app-v0.5.0-glide-optimized.apk 2>&1; stat -c %s /data/local/tmp/xiuxin-app-v0.5.0-glide-optimized.apk 2>&1" },
   { id: "c-checkapp",   label: "Is app installed?",     command: "pm list packages | grep -i xiuxin" },
 ];
+
+/** Default terminal font size — also the "reset" target for the menu. */
+const TERMINAL_BASE_FONT_SIZE = 14;
 
 const SCRIPTS_DIR = "/data/local/tmp/webadb/scripts";
 const BIN_DIR     = "/data/local/tmp/webadb/bin";
@@ -229,6 +234,35 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
     });
     const sidebarRef = useRef<HTMLElement>(null);
 
+    // ── Terminal context menu ────────────────────────────────────────────
+    //
+    // The browser's own context menu is suppressed in desktop mode, so
+    // the terminal has to provide the commands a user expects from a
+    // right-click: copy the selection, paste into the shell, and the
+    // window-level extras (font size, theme, restart).
+    const [termMenu, setTermMenu] = useState<{ x: number; y: number } | null>(null);
+    const [fontSize, setFontSize] = useState(TERMINAL_BASE_FONT_SIZE);
+
+    // The size the terminal should be created with. The setup effect
+    // runs asynchronously, so it cannot read the state directly — a
+    // ref carries the current value across the await.
+    const fontSizeRef = useRef(fontSize);
+    fontSizeRef.current = fontSize;
+
+    // Applying a font size to the live terminal needs the handle, which
+    // only exists after the PTY has been opened — so re-apply whenever
+    // the size changes and whenever a new terminal comes up.
+    useEffect(() => {
+      const term = termRef.current;
+      if (!term) return;
+      term.options.fontSize = fontSize;
+      try {
+        handleRef.current?.fit.fit();
+      } catch {
+        // The addon may not be ready yet — the next resize fixes it.
+      }
+    }, [fontSize, remountKey]);
+
     // ── Imperative handle ────────────────────────────────────────────────
     //
     // `runCommand` is used by the sidebar's "Commands" section and by
@@ -294,7 +328,7 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
         };
 
         const term = new Terminal({
-          fontSize: 14,
+          fontSize: fontSizeRef.current,
           fontFamily: '"JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace',
           fontWeight: "400",
           fontWeightBold: "700",
@@ -439,6 +473,120 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
       };
     }, [serial, remountKey, rootMode.active]);
 
+    /**
+     * Build the terminal's right-click menu.
+     *
+     * The clipboard is the system clipboard, not a private buffer: the
+     * point of "Copy" here is to get text out of the device shell and
+     * into the user's real clipboard.
+     */
+    function buildTerminalMenu(): ContextMenuItem[] {
+      const term = termRef.current;
+      const hasSelection = !!term?.hasSelection();
+
+      async function copySelection() {
+        const text = term?.getSelection() ?? "";
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          // Clipboard permission denied — fall back to a selectable
+          // prompt so the text is not lost.
+          window.prompt("Copy from terminal:", text);
+        }
+      }
+
+      async function pasteClipboard() {
+        try {
+          const text = await navigator.clipboard.readText();
+          if (!text) return;
+          term?.paste(text);
+          term?.focus();
+        } catch {
+          // readText needs a permission prompt in some browsers; if the
+          // user declined there is nothing sensible to paste.
+        }
+      }
+
+      const currentTheme = resolveTheme();
+
+      return [
+        {
+          icon: "📋",
+          label: "Copy",
+          hint: hasSelection ? undefined : "No selection",
+          disabled: !hasSelection,
+          onSelect: () => void copySelection(),
+        },
+        {
+          icon: "📥",
+          label: "Paste",
+          onSelect: () => void pasteClipboard(),
+        },
+        {
+          icon: "⨯",
+          label: "Select All",
+          onSelect: () => {
+            term?.selectAll();
+            term?.focus();
+          },
+        },
+        {
+          icon: "🧹",
+          label: "Clear Screen",
+          onSelect: () => {
+            term?.clear();
+            term?.focus();
+          },
+        },
+        { separator: true },
+        {
+          icon: "A+",
+          label: "Increase Font Size",
+          disabled: fontSize >= 28,
+          onSelect: () => setFontSize((s) => Math.min(28, s + 1)),
+        },
+        {
+          icon: "A−",
+          label: "Decrease Font Size",
+          disabled: fontSize <= 9,
+          onSelect: () => setFontSize((s) => Math.max(9, s - 1)),
+        },
+        {
+          icon: "↺",
+          label: "Reset Font Size",
+          disabled: fontSize === TERMINAL_BASE_FONT_SIZE,
+          onSelect: () => setFontSize(TERMINAL_BASE_FONT_SIZE),
+        },
+        { separator: true },
+        {
+          icon: "☀️",
+          label: "Light Theme",
+          checked: currentTheme === "light",
+          onSelect: () => applyTheme("light"),
+        },
+        {
+          icon: "🌙",
+          label: "Dark Theme",
+          checked: currentTheme === "dark",
+          onSelect: () => applyTheme("dark"),
+        },
+        { separator: true },
+        {
+          icon: "⟳",
+          label: "Restart Shell",
+          danger: true,
+          onSelect: () => setRemountKey((k) => k + 1),
+        },
+      ];
+    }
+
+    function openTerminalMenu(e: React.MouseEvent) {
+      e.preventDefault();
+      e.stopPropagation();
+      setTermMenu({ x: e.clientX, y: e.clientY });
+    }
+
     return (
       <section className="panel shell-panel">
         {/*
@@ -471,6 +619,7 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
             key={remountKey}
             ref={containerRef}
             className="xterm-container panel-fill"
+            onContextMenu={openTerminalMenu}
           />
           {sidebarOpen && (
             <SplitHandle
@@ -484,6 +633,15 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
             />
           )}
         </div>
+
+        {termMenu && (
+          <ContextMenu
+            x={termMenu.x}
+            y={termMenu.y}
+            items={buildTerminalMenu()}
+            onClose={() => setTermMenu(null)}
+          />
+        )}
       </section>
     );
   },
