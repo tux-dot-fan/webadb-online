@@ -173,6 +173,16 @@ function saveViewMode(mode: ViewMode) {
 }
 
 /**
+ * Whether the tick-a-checkbox multi-select mode is offered.
+ *
+ * Dragging a rectangle over the files is how people actually pick
+ * several of them here, so the checkbox mode is switched off — but its
+ * code is all still in place, because it was a way of selecting that
+ * someone may want back. Flip this to `true` and the toggle reappears.
+ */
+const CHECKBOX_SELECT = false;
+
+/**
  * A pending deletion. `isDir` decides whether we pass `rm -r`, and the
  * confirmation dialog spells out the consequence ("and everything inside
  * it") so a recursive delete is never a surprise.
@@ -572,7 +582,9 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
   };
 
   // ── Multi-select ─────────────────────────────────────────────────────────
-  const [selectMode, setSelectMode] = useState(false); // multi-select toggle
+  // The mode can only be on when the feature is offered at all.
+  const [selectModeRequested, setSelectMode] = useState(false);
+  const selectMode = CHECKBOX_SELECT && selectModeRequested;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [lastSelected, setLastSelected] = useState<string | null>(null);
 
@@ -1246,21 +1258,23 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
                   <FmIcon name="grid" size={15} />
                 </button>
               </div>
-              <button
-                className={`fm-icon-btn${selectMode ? " active" : ""}`}
-                onClick={() => {
-                  if (selectMode) exitSelectMode();
-                  else setSelectMode(true);
-                }}
-                title={
-                  selectMode
-                    ? "Hide the checkboxes"
-                    : "Show checkboxes to tick files one by one"
-                }
-                aria-pressed={selectMode}
-              >
-                <FmIcon name="check" size={16} />
-              </button>
+              {CHECKBOX_SELECT && (
+                <button
+                  className={`fm-icon-btn${selectMode ? " active" : ""}`}
+                  onClick={() => {
+                    if (selectMode) exitSelectMode();
+                    else setSelectMode(true);
+                  }}
+                  title={
+                    selectMode
+                      ? "Hide the checkboxes"
+                      : "Show checkboxes to tick files one by one"
+                  }
+                  aria-pressed={selectMode}
+                >
+                  <FmIcon name="check" size={16} />
+                </button>
+              )}
               <button
                 className="fm-icon-btn"
                 onClick={() => setSettingsOpen(true)}
