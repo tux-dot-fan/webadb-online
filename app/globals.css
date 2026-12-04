@@ -2234,6 +2234,8 @@ section.panel .panel-desc {
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  /* The upload progress card is positioned against this. */
+  position: relative;
 }
 
 /* ── FM left sidebar (pinned paths) ────────────────────────────────────── */
@@ -2364,6 +2366,77 @@ section.panel .panel-desc {
   font-style: italic;
   opacity: 0.75;
   margin-right: 2px;
+}
+
+/* ── Upload progress ────────────────────────────────────────────────────
+   A big upload takes a while, so it gets a card of its own with a bar,
+   the rate and a way out. Floated over the panel, bottom right. */
+
+.fm-upload-progress {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 60;
+  min-width: 240px;
+  max-width: 320px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85em;
+}
+
+.fm-upload-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.fm-upload-progress-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fm-upload-progress-cancel {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.92em;
+  cursor: pointer;
+}
+
+.fm-upload-progress-cancel:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.fm-upload-progress-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  overflow: hidden;
+}
+
+.fm-upload-progress-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 120ms linear;
+}
+
+.fm-upload-progress-meta {
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 /* The rubber-band rectangle. Absolutely positioned inside .fm-main, so

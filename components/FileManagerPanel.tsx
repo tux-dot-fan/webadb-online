@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo, type ChangeEvent, Fragment } from "react";
 import type { AdbSession } from "@/lib/adb-client";
-import { shellRemovePath } from "@/lib/adb-client";
+import { pushFileToDevice, shellRemovePath } from "@/lib/adb-client";
 import { LinuxFileType } from "@yume-chan/adb";
 
 interface Props {
@@ -1008,32 +1008,79 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
 
   // ── Upload ────────────────────────────────────────────────────────────────
 
+  /**
+   * The upload in flight, with enough state to draw a progress bar.
+   * A gigabyte over USB takes a while, so the user needs to see that
+   * something is happening — and be able to stop it.
+   */
+  const [upload, setUpload] = useState<{
+    name: string;
+    sent: number;
+    total: number;
+    startedAt: number;
+    remote: string;
+  } | null>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
+
   async function onUpload(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     e.target.value = "";
     if (!f) return;
     setUploading(true);
-    setNotice(`Reading ${f.name} (${formatSize(f.size)})…`);
     setError(null);
+    setNotice(null);
+
+    const safeName = f.name.replace(/[^A-Za-z0-9._-]/g, "_");
+    const remotePath = fullPath(cwd, safeName);
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+    setUpload({
+      name: f.name,
+      sent: 0,
+      total: f.size,
+      startedAt: Date.now(),
+      remote: remotePath,
+    });
+
     try {
-      const buf = new Uint8Array(await f.arrayBuffer());
-      const safeName = f.name.replace(/[^A-Za-z0-9._-]/g, "_");
-      const remotePath = fullPath(cwd, safeName);
-      setNotice(`Uploading to ${remotePath}…`);
-      await session.adb.sync.write({
-        filename: remotePath,
-        file: new ReadableStream({
-          start(c) { c.enqueue(buf); c.close(); },
-        }) as unknown as Parameters<typeof session.adb.sync.write>[0]["file"],
+      // The file is streamed to the device in slices — it is never held
+      // in memory, so its size does not matter.
+      const sent = await pushFileToDevice(session.adb, remotePath, f, {
+        signal: controller.signal,
+        onProgress: (done, total) =>
+          setUpload((prev) =>
+            prev ? { ...prev, sent: done, total } : prev,
+          ),
       });
-      setNotice(`Uploaded → ${remotePath}`);
-      await list(cwd);
+      if (sent < f.size) {
+        // The transfer was stopped early: the device has a half-written
+        // file, so take it away again.
+        await shellRemovePath(session.adb, remotePath, { recursive: false });
+        setNotice(`Upload cancelled — ${remotePath} was removed`);
+        setUpload(null);
+      } else {
+        setNotice(`Uploaded → ${remotePath}`);
+        setUpload(null);
+        await list(cwd);
+      }
     } catch (err) {
+      // A failed push can leave a partial file behind too.
+      try {
+        await shellRemovePath(session.adb, remotePath, { recursive: false });
+      } catch {
+        // best effort
+      }
       setError(err instanceof Error ? err.message : String(err));
       setNotice(null);
+      setUpload(null);
     } finally {
+      uploadAbortRef.current = null;
       setUploading(false);
     }
+  }
+
+  function cancelUpload() {
+    uploadAbortRef.current?.abort();
   }
 
   // ── Render ───────────────────────────────────────────────────────────────
@@ -1485,6 +1532,17 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
           settings={settings}
           onChange={updateSettings}
           onClose={() => setSettingsOpen(false)}
+        />
+      )}
+
+      {/* ── Upload progress ───────────────────────────────────────── */}
+      {upload && (
+        <UploadProgress
+          name={upload.name}
+          sent={upload.sent}
+          total={upload.total}
+          startedAt={upload.startedAt}
+          onCancel={cancelUpload}
         />
       )}
 
@@ -1993,6 +2051,63 @@ function ThumbnailStrip({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+// ── Upload progress ──────────────────────────────────────────────────────────
+
+/**
+ * The little card that shows an upload going on.
+ *
+ * A gigabyte over USB takes a while, and a spinner that says nothing is
+ * how people end up thinking the app has hung. This shows the bytes
+ * sent, the rate, the time left, and offers a way out.
+ */
+function UploadProgress({
+  name,
+  sent,
+  total,
+  startedAt,
+  onCancel,
+}: {
+  name: string;
+  sent: number;
+  total: number;
+  startedAt: number;
+  onCancel: () => void;
+}) {
+  const pct = total > 0 ? Math.min(100, (sent / total) * 100) : 0;
+  const elapsed = Math.max(0.001, (Date.now() - startedAt) / 1000);
+  const rate = sent / elapsed;
+  const left = rate > 0 ? (total - sent) / rate : 0;
+  return (
+    <div className="fm-upload-progress" role="status" aria-live="polite">
+      <div className="fm-upload-progress-head">
+        <span className="fm-upload-progress-name" title={name}>
+          {name}
+        </span>
+        <button
+          type="button"
+          className="fm-upload-progress-cancel"
+          onClick={onCancel}
+          title="Cancel the upload"
+        >
+          Cancel
+        </button>
+      </div>
+      <div className="fm-upload-progress-bar">
+        <div
+          className="fm-upload-progress-fill"
+          style={{ width: `${pct.toFixed(1)}%` }}
+        />
+      </div>
+      <div className="fm-upload-progress-meta">
+        {formatSize(sent)} / {formatSize(total)} ({pct.toFixed(0)}%)
+        {" · "}
+        {formatSize(rate)}/s
+        {left > 0 && left < 3600 && ` · ${Math.ceil(left)}s left`}
+      </div>
     </div>
   );
 }

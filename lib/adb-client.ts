@@ -111,6 +111,74 @@ const CREDENTIAL_MANAGER = new AdbWebCryptoCredentialManager(
   ADB_KEY_NAME,
 );
 
+/**
+ * Push a browser File to a device path without ever holding it in
+ * memory.
+ *
+ * The File is read in slices and streamed into the sync service, so the
+ * memory use stays flat however big the file is — a 1 GB upload costs
+ * the same as a 1 MB one. (Reading the whole file into an ArrayBuffer
+ * first, which is what this replaced, needs the file's size in RAM
+ * *twice* and fails outright on a big file.)
+ *
+ * `onProgress` is called with the bytes sent so far. Aborting through
+ * `signal` stops the transfer early; the device is then left with a
+ * truncated file, so the caller should delete it.
+ *
+ * Returns the number of bytes the device accepted.
+ */
+export async function pushFileToDevice(
+  adb: Adb,
+  remotePath: string,
+  file: File,
+  options: {
+    onProgress?: (sent: number, total: number) => void;
+    signal?: AbortSignal;
+  } = {},
+): Promise<number> {
+  const CHUNK = 1024 * 1024;
+  let sent = 0;
+  let readError: unknown = null;
+
+  const source = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (options.signal?.aborted) {
+        controller.close();
+        return;
+      }
+      const start = sent;
+      if (start >= file.size) {
+        controller.close();
+        return;
+      }
+      const end = Math.min(file.size, start + CHUNK);
+      let buf: Uint8Array;
+      try {
+        buf = new Uint8Array(await file.slice(start, end).arrayBuffer());
+      } catch (e) {
+        // Do not *error* the stream: the sync service would then wait
+        // for a response that never comes. Closing it ends the
+        // transfer with a truncated file, and the error is raised
+        // below instead.
+        readError = e;
+        controller.close();
+        return;
+      }
+      sent = end;
+      controller.enqueue(buf);
+      options.onProgress?.(sent, file.size);
+    },
+  });
+
+  await adb.sync.write({
+    filename: remotePath,
+    file: source as unknown as Parameters<typeof adb.sync.write>[0]["file"],
+  });
+
+  if (readError) throw readError;
+  return sent;
+}
+
 export class AdbClient {
   private manager: AdbDaemonWebUsbDeviceManager | null = null;
   private session: AdbSession | null = null;
@@ -1378,6 +1446,38 @@ export class AdbClient {
       file: stream as unknown as Parameters<typeof s.adb.sync.write>[0]["file"],
     });
     return data.byteLength;
+  }
+
+  /**
+   * Push a browser File to a device path without ever holding it in
+   * memory.
+   *
+   * The File is read in slices and streamed into the sync service, so
+   * the memory use stays flat however big the file is — a 1 GB upload
+   * costs the same as a 1 MB one. (Reading the whole file into an
+   * ArrayBuffer first, which is what this replaced, needs the file's
+   * size in RAM *twice* and fails outright on a big file.)
+   *
+   * `onProgress` is called with the bytes sent so far. Aborting through
+   * `signal` stops the transfer early; the device is then left with a
+   * truncated file, so the caller should delete it.
+   *
+   * Returns the number of bytes the device accepted.
+   */
+  async pushFile(
+    remotePath: string,
+    file: File,
+    options: {
+      onProgress?: (sent: number, total: number) => void;
+      signal?: AbortSignal;
+    } = {},
+  ): Promise<number> {
+    return pushFileToDevice(
+      this.requireSession().adb,
+      remotePath,
+      file,
+      options,
+    );
   }
 
   /**

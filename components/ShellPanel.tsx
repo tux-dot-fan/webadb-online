@@ -621,8 +621,14 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
         const f = files[i];
         const safe = sanitizeName(f.name, kind);
         const remote = `${dir}/${safe}`;
-        const buf = new Uint8Array(await f.arrayBuffer());
-        const written = await adb.pushBytes(remote, buf);
+        // Streamed in slices — the file is never held in memory, so its
+        // size does not matter.
+        const written = await adb.pushFile(remote, f, {
+          onProgress: (sent, total) =>
+            setStatus(
+              `Pushing ${safe} — ${Math.round((sent / total) * 100)}%`,
+            ),
+        });
         if (kind === "binary" || /\.sh$|\.bash$/i.test(safe)) {
           await adb.shellChmod(remote, "0755");
         }
