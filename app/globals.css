@@ -3552,21 +3552,6 @@ section.panel .panel-desc {
   gap: 6px;
   flex-wrap: wrap;
 }
-.shell-cmd-add {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  background: var(--bg);
-  border: 1px dashed var(--border);
-  border-radius: 6px;
-}
-.shell-cmd-add input,
-.shell-cmd-add textarea {
-  width: 100%;
-  font-size: 0.84em;
-}
-
 /* ── Shell editor dialog ────────────────────────────────────────────────── */
 
 .sed-window {

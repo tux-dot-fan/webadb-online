@@ -648,9 +648,6 @@ function TabBtn(
 
 function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) {
   const [list, setList] = useState<SavedCommand[]>(() => loadSavedCommands());
-  const [adding, setAdding] = useState(false);
-  const [draftLabel, setDraftLabel] = useState("");
-  const [draftCmd, setDraftCmd] = useState("");
   /**
    * The palette editor. While it is open we keep a working copy of the
    * whole list so the picker column and the text area stay in sync; the
@@ -658,21 +655,12 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
    */
   const [palette, setPalette] = useState<SavedCommand[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [paletteError, setPaletteError] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
 
   function persist(next: SavedCommand[]) {
     setList(next);
     saveSavedCommands(next);
-  }
-
-  function add() {
-    const label = draftLabel.trim();
-    const command = draftCmd.trim();
-    if (!label || !command) return;
-    persist([...list, { id: newCommandId(), label, command }]);
-    setDraftLabel("");
-    setDraftCmd("");
-    setAdding(false);
   }
 
   function remove(id: string) {
@@ -691,6 +679,22 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
     setSelectedId(id ?? copy[0]?.id ?? null);
   }
 
+  /**
+   * Open the editor with a blank entry already selected. Adding goes
+   * through the same dialog as editing — the sidebar itself stays a
+   * plain list you click to run.
+   */
+  function openEditorWithNew() {
+    const entry: SavedCommand = {
+      id: newCommandId(),
+      label: "New command",
+      command: "",
+    };
+    setPalette([...list.map((c) => ({ ...c })), entry]);
+    setSelectedId(entry.id);
+    setPaletteError(null);
+  }
+
   /** Patch the entry that is currently open in the editor. */
   function patchSelected(patch: Partial<SavedCommand>) {
     setPalette((prev) =>
@@ -698,14 +702,35 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
         ? prev.map((c) => (c.id === selectedId ? { ...c, ...patch } : c))
         : prev,
     );
+    // Typing is the fix for a "no command text" complaint — clear it.
+    if (patch.command !== undefined) setPaletteError(null);
   }
 
   function savePalette() {
     if (!palette) return;
-    const cleaned = palette
-      .map((c) => ({ ...c, label: c.label.trim(), command: c.command.trim() }))
-      .filter((c) => c.label && c.command);
-    persist(cleaned);
+    const cleaned = palette.map((c) => ({
+      ...c,
+      label: c.label.trim(),
+      command: c.command.trim(),
+    }));
+    // An entry with no command can't be run, so refuse the save rather
+    // than silently dropping it — the user may just have cleared the
+    // text by accident and would lose the entry without a trace.
+    const empty = cleaned.find((c) => !c.command);
+    if (empty) {
+      setPaletteError(
+        `"${empty.label || "Untitled"}" has no command text — give it one or delete it.`,
+      );
+      return;
+    }
+    // A label is only cosmetic, so fall back to the command's first line.
+    persist(
+      cleaned.map((c) => ({
+        ...c,
+        label: c.label || c.command.split("\n")[0].slice(0, 40),
+      })),
+    );
+    setPaletteError(null);
     setPalette(null);
   }
 
@@ -717,6 +742,7 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
     const next = palette.filter((c) => c.id !== selectedId);
     setPalette(next);
     setSelectedId(next[0]?.id ?? null);
+    setPaletteError(null);
   }
 
   async function copyCommand(c: SavedCommand) {
@@ -733,8 +759,8 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
     <div className="shell-cmds">
       <p className="shell-sidebar-hint">
         Click a command to inject it into the current PTY. Right-click an
-        entry for more options, or use <strong>Edit</strong> to open the
-        palette editor.
+        entry to run, edit, copy or remove it, or use{" "}
+        <strong>Edit</strong> to open the palette editor.
       </p>
       <ul className="shell-cmd-list">
         {list.map((c) => (
@@ -764,8 +790,12 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
         ))}
       </ul>
       <div className="shell-cmd-actions">
-        <button className="ghost" onClick={() => setAdding((v) => !v)}>
-          {adding ? "Cancel" : "+ Add command"}
+        <button
+          className="ghost"
+          onClick={openEditorWithNew}
+          title="Add a command to the palette"
+        >
+          + Add command
         </button>
         <button
           className="ghost"
@@ -778,29 +808,6 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
           Reset
         </button>
       </div>
-      {adding && (
-        <div className="shell-cmd-add">
-          <input
-            placeholder="Label (e.g. List users)"
-            value={draftLabel}
-            onChange={(e) => setDraftLabel(e.target.value)}
-          />
-          <textarea
-            placeholder="Command (e.g. pm list users)"
-            value={draftCmd}
-            onChange={(e) => setDraftCmd(e.target.value)}
-            rows={2}
-          />
-          <button
-            className="primary"
-            disabled={!draftLabel.trim() || !draftCmd.trim()}
-            onClick={add}
-          >
-            Save
-          </button>
-        </div>
-      )}
-
       {menu && (
         <ContextMenu
           x={menu.x}
@@ -858,6 +865,7 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
             };
             setPalette((prev) => (prev ? [...prev, entry] : prev));
             setSelectedId(entry.id);
+            setPaletteError(null);
           }}
           newLabel="＋ New command"
           labelValue={selected?.label ?? ""}
@@ -866,7 +874,11 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
           onChange={(v) => patchSelected({ command: v })}
           onSave={savePalette}
           onDelete={selected ? deleteSelected : undefined}
-          onClose={() => setPalette(null)}
+          onClose={() => {
+            setPalette(null);
+            setPaletteError(null);
+          }}
+          error={paletteError}
           note={
             selected ? (
               <>
