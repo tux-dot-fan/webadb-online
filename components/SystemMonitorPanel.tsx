@@ -30,6 +30,7 @@ import {
   type CpuFreq,
   type GpuSource,
   type GpuSample,
+  type TempZone,
   computeCpuPercents,
   computeNetworkRates,
   computeDiskRates,
@@ -58,7 +59,8 @@ export type MetricKey =
   | "power"
   | "cpufreq"
   | "gpuutil"
-  | "gpufreq";
+  | "gpufreq"
+  | "temp";
 
 const METRIC_KEYS: MetricKey[] = [
   "cpu",
@@ -69,6 +71,25 @@ const METRIC_KEYS: MetricKey[] = [
   "cpufreq",
   "gpuutil",
   "gpufreq",
+  "temp",
+];
+
+/**
+ * Metrics belong together in the settings sheet, and a group is also a
+ * switch: "stop collecting the GPU" is one click, not two.
+ *
+ * The grouping is by what the numbers describe, which is how people
+ * think about a phone that is getting hot: the processor, the graphics
+ * unit, memory, the I/O paths, and power with temperature. A group with
+ * one member is not worth a header, so memory and the I/O pair are the
+ * two small ones.
+ */
+const METRIC_GROUPS: { label: string; metrics: MetricKey[] }[] = [
+  { label: "Processor", metrics: ["cpu", "cpufreq"] },
+  { label: "Memory", metrics: ["memory"] },
+  { label: "Graphics", metrics: ["gpuutil", "gpufreq"] },
+  { label: "Storage and network", metrics: ["disk", "network"] },
+  { label: "Power and temperature", metrics: ["power", "temp"] },
 ];
 
 /** The toolbar checkboxes, and the rows of the collection dialog. */
@@ -81,6 +102,7 @@ const METRICS: { key: MetricKey; label: string; hint: string }[] = [
   { key: "cpufreq", label: "CPU frequency", hint: "Clock per core, in MHz" },
   { key: "gpuutil", label: "GPU utilisation", hint: "Load percentage" },
   { key: "gpufreq", label: "GPU frequency", hint: "Clock in MHz" },
+  { key: "temp", label: "Temperature", hint: "Thermal zones, grouped by component" },
 ];
 
 /**
@@ -199,6 +221,8 @@ interface LogSample {
   cpuFreq: number[] | null;
   /** GPU load and clock, either of which can be missing. */
   gpu: { util: number | null; mhz: number | null } | null;
+  /** Hottest zone per component, in °C. */
+  temp: Partial<Record<TempCat, number>> | null;
 }
 
 /**
@@ -215,7 +239,8 @@ type ExportDim =
   | "disk"
   | "power"
   | "cpufreq"
-  | "gpu";
+  | "gpu"
+  | "temp";
 
 /** Which collected metric makes a dimension available at all. */
 const EXPORT_DIM_SOURCE: Record<ExportDim, MetricKey[]> = {
@@ -226,6 +251,7 @@ const EXPORT_DIM_SOURCE: Record<ExportDim, MetricKey[]> = {
   power: ["power"],
   cpufreq: ["cpufreq"],
   gpu: ["gpuutil", "gpufreq"],
+  temp: ["temp"],
 };
 
 const EXPORT_DIMS: { key: ExportDim; label: string; hint: string }[] = [
@@ -236,6 +262,7 @@ const EXPORT_DIMS: { key: ExportDim; label: string; hint: string }[] = [
   { key: "power", label: "Power", hint: "Milliwatts, where the device reports it" },
   { key: "cpufreq", label: "CPU frequency", hint: "One column per core, in MHz" },
   { key: "gpu", label: "GPU", hint: "Load percentage and clock in MHz" },
+  { key: "temp", label: "Temperature", hint: "One column per component, in °C" },
 ];
 
 /** The x-axis captions for a `WINDOW_SEC` window. */
@@ -505,6 +532,9 @@ export function SystemMonitorPanel({ session }: Props) {
   const [gpuNow, setGpuNow] = useState<GpuSample | null>(null);
   const [gpuSource, setGpuSource] = useState<GpuSource | null>(null);
   const [gpuError, setGpuError] = useState<string | null>(null);
+  /** Every thermal zone the device exposes, as of the last tick. */
+  const [tempNow, setTempNow] = useState<TempZone[] | null>(null);
+  const [tempError, setTempError] = useState<string | null>(null);
 
   // ── Chart history ────────────────────────────────────────────────────────
   // One entry per tick. The charts need the *past*, not the present, so
@@ -519,6 +549,8 @@ export function SystemMonitorPanel({ session }: Props) {
   const [cpuFreqHistory, setCpuFreqHistory] = useState<number[][]>([]);
   const [gpuUtilHistory, setGpuUtilHistory] = useState<number[]>([]);
   const [gpuFreqHistory, setGpuFreqHistory] = useState<number[]>([]);
+  /** Hottest zone per component, one column per entry of TEMP_CATS. */
+  const [tempHistory, setTempHistory] = useState<number[][]>([]);
 
   // A new device means the old history describes a different machine.
   useEffect(() => {
@@ -539,6 +571,9 @@ export function SystemMonitorPanel({ session }: Props) {
     setGpuSource(null);
     setGpuError(null);
     gpuProbeRef.current = null;
+    setTempHistory([]);
+    setTempNow(null);
+    setTempError(null);
     prevCpuRef.current = null;
     prevNetRef.current = null;
     prevDiskRef.current = null;
@@ -595,7 +630,7 @@ export function SystemMonitorPanel({ session }: Props) {
     // of the collect checkboxes is to stop paying for it, not to hide it.
     const collectNow = collectRef.current;
 
-    const [coreRes, netRes, diskRes, powerRes, cpuFreqRes, gpuRes] =
+    const [coreRes, netRes, diskRes, powerRes, cpuFreqRes, gpuRes, tempRes] =
       await Promise.allSettled([
         // The two base readings follow their own checkboxes; the process
         // list is not a chart, it is the Processes tab, and stays.
@@ -646,6 +681,9 @@ export function SystemMonitorPanel({ session }: Props) {
           if (!source) return null;
           return client.readGpu(source);
         })(),
+        // Thermal zones: one small loop over /sys/class/thermal, no probe
+        // — the zone set is fixed for the session and a change is cheap.
+        collectNow.temp ? client.getTemperatures() : Promise.resolve(null),
       ]);
 
     // ── Core sources: if these fail the panel really is broken ─────────────
@@ -751,6 +789,29 @@ export function SystemMonitorPanel({ session }: Props) {
       setGpuError(errText(gpuRes.reason));
     }
 
+    // ── Temperature ───────────────────────────────────────────────────────
+    let tempSample: Partial<Record<TempCat, number>> | null = null;
+    if (tempRes.status === "fulfilled" && tempRes.value) {
+      setTempError(null);
+      setTempNow(tempRes.value);
+      const cats = tempByCategory(tempRes.value);
+      if (Object.keys(cats).length) {
+        tempSample = cats;
+        setTempHistory((prev) => {
+          // A zone can vanish (a core goes offline); carry the last value
+          // forward rather than dropping the line to 0 °C, which would
+          // read as a broken sensor rather than a missing one.
+          const last = prev[prev.length - 1];
+          const row = TEMP_CATS.map(
+            (c, i) => cats[c.key] ?? last?.[i] ?? 0,
+          );
+          return push(prev, row);
+        });
+      }
+    } else if (tempRes.status === "rejected") {
+      setTempError(errText(tempRes.reason));
+    }
+
     // The very first tick has no previous sample to diff against, so
     // every percentage is null — there is nothing to plot yet.
     if (pcts && pcts.some((v) => v !== null) && nextCpu) {
@@ -773,6 +834,7 @@ export function SystemMonitorPanel({ session }: Props) {
             : null,
         cpuFreq: cpuFreqSample,
         gpu: gpuSample,
+        temp: tempSample,
       });
       if (log.length > LOG_MAX) log.shift();
     }
@@ -838,35 +900,17 @@ export function SystemMonitorPanel({ session }: Props) {
           </button>
         </div>
         <div className="monitor-toolbar">
-          {/* Which blocks are shown. Checking one shows it below. */}
-          <div
-            className="monitor-metrics"
-            role="group"
-            aria-label="Metrics shown"
+          {/* Which charts are on lives in the ⚙ sheet now — thirteen
+              checkboxes across the toolbar was a wall, and that sheet is
+              where collection is decided anyway. This count keeps the
+              toolbar answering "is something hidden?". */}
+          <span
+            className="monitor-toolbar-count"
+            title="Charts shown / available"
             hidden={tab !== "general"}
           >
-            {METRICS.map((m) => (
-              <label
-                key={m.key}
-                className="monitor-metric"
-                title={
-                  !collect[m.key]
-                    ? `${m.label} is not being collected — open ⚙ to turn it on`
-                    : visible[m.key]
-                      ? `Hide ${m.label}`
-                      : `Show ${m.label}`
-                }
-              >
-                <input
-                  type="checkbox"
-                  checked={visible[m.key]}
-                  disabled={!collect[m.key]}
-                  onChange={(e) => toggleShow(m.key, e.target.checked)}
-                />
-                {m.label}
-              </label>
-            ))}
-          </div>
+            {METRIC_KEYS.filter((k) => visible[k]).length}/{METRIC_KEYS.length}
+          </span>
           <span className="monitor-toolbar-sep" aria-hidden="true" />
           <select
             value={intervalMs}
@@ -947,6 +991,9 @@ export function SystemMonitorPanel({ session }: Props) {
           gpuError={gpuError}
           gpuUtilHistory={gpuUtilHistory}
           gpuFreqHistory={gpuFreqHistory}
+          tempNow={tempNow}
+          tempHistory={tempHistory}
+          tempError={tempError}
           intervalMs={intervalMs}
           visible={visible}
           memDetails={memDetails}
@@ -1036,6 +1083,9 @@ interface GeneralTabProps {
   gpuError: string | null;
   gpuUtilHistory: number[];
   gpuFreqHistory: number[];
+  tempNow: TempZone[] | null;
+  tempHistory: number[][];
+  tempError: string | null;
   intervalMs: number;
   /** Which metric blocks are shown. */
   visible: Record<MetricKey, boolean>;
@@ -1055,6 +1105,47 @@ const DISK_COLORS = { read: "#1c71d8", write: "#ff7800" };
 const POWER_COLOR = "#f6d32d";
 /** GPU: GNOME purple; distinct from every core colour and from power. */
 const GPU_COLOR = "#9141ac";
+
+/**
+ * Thermal zones, folded into components.
+ *
+ * The kernel names zones after whatever the board vendor felt like
+ * ("cpu-0-0", "soc_thermal", "quiet_therm", "gpu", "pa_therm0"), and a
+ * phone can expose thirty of them. Charts want a handful of stable
+ * series, so each zone is filed under the first pattern that matches and
+ * a category's value is its hottest zone. Order matters: "soc" is the
+ * processor, "pa_therm0" is the power amplifier, and so on.
+ */
+type TempCat = "cpu" | "gpu" | "batt" | "skin" | "other";
+
+const TEMP_CATS: {
+  key: TempCat;
+  label: string;
+  color: string;
+  match: RegExp;
+}[] = [
+  { key: "cpu", label: "CPU", color: "#e01b24", match: /cpu|cluster|core|soc|ap_?therm/i },
+  { key: "gpu", label: "GPU", color: "#9141ac", match: /gpu|kgsl|mali/i },
+  { key: "batt", label: "Battery", color: "#33d17a", match: /batt|bms|chg|charg|usb/i },
+  { key: "skin", label: "Skin", color: "#f6d32d", match: /skin|shell|back|frame|quiet|display/i },
+  { key: "other", label: "Other", color: "#9a9996", match: /.*/ },
+];
+
+/** File a zone under the first category that claims its name. */
+function tempCat(type: string): TempCat {
+  return TEMP_CATS.find((c) => c.match.test(type))!.key;
+}
+
+/** Hottest zone per category, for one reading. */
+function tempByCategory(zones: TempZone[]): Partial<Record<TempCat, number>> {
+  const out: Partial<Record<TempCat, number>> = {};
+  for (const z of zones) {
+    const key = tempCat(z.type);
+    const prev = out[key];
+    if (prev === undefined || z.celsius > prev) out[key] = z.celsius;
+  }
+  return out;
+}
 
 function GeneralTab({
   cpu,
@@ -1080,6 +1171,9 @@ function GeneralTab({
   gpuError,
   gpuUtilHistory,
   gpuFreqHistory,
+  tempNow,
+  tempHistory,
+  tempError,
   intervalMs,
   visible,
   memDetails,
@@ -1268,6 +1362,34 @@ function GeneralTab({
     [gpuFreqHistory],
   );
   const gpuFreqMax = Math.max(100, niceMax(gpuFreqHistory));
+
+  // ── Temperature series ───────────────────────────────────────────────────
+  // One line per component, independent (they are readings, not parts of
+  // a total). Only components this device actually reports get a line.
+  const presentTempCats = useMemo(
+    () => TEMP_CATS.filter((_, i) => tempHistory.some((row) => (row[i] ?? 0) > 0)),
+    [tempHistory],
+  );
+  const tempSeries = useMemo(
+    () =>
+      presentTempCats.map((c) => ({
+        key: `temp-${c.key}`,
+        label: c.label,
+        color: c.color,
+        values: tempHistory.map((row) => row[TEMP_CATS.indexOf(c)] ?? 0),
+      })),
+    [presentTempCats, tempHistory],
+  );
+  const tempMax = Math.max(
+    60,
+    Math.ceil(niceMax(tempHistory.flat()) / 10) * 10,
+  );
+  /** Every zone, hottest first — the "which component" part of the panel. */
+  const zonesSorted = useMemo(
+    () => (tempNow ? [...tempNow].sort((a, b) => b.celsius - a.celsius) : []),
+    [tempNow],
+  );
+  const hottest = zonesSorted[0];
 
   const powerMaxW = niceMax(powerSeries[0].values);
   const fmtPowerAxis = (maxW: number) => (v: number) =>
@@ -1696,6 +1818,74 @@ function GeneralTab({
           )}
         </MonitorSection>
       )}
+
+      {/* ── Temperature ───────────────────────────────────────────────── */}
+      {visible.temp && (
+        <MonitorSection
+          title={`Temperature${zonesSorted.length ? ` (${zonesSorted.length})` : ""}`}
+          summary={
+            hottest && !tempError ? (
+              <span className="muted">
+                {hottest.celsius.toFixed(1)} °C hottest · {hottest.type}
+              </span>
+            ) : undefined
+          }
+        >
+          {tempError ? (
+            <p className="muted monitor-source-unavailable">
+              Not available on this device — the thermal zones are not
+              readable.
+            </p>
+          ) : tempNow && tempNow.length === 0 ? (
+            <p className="muted">
+              This device exposes no thermal zones to the shell user.
+            </p>
+          ) : (
+            <>
+              <StackedAreaChart
+                series={tempSeries}
+                max={tempMax}
+                stacked={false}
+                height={130}
+                ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * tempMax)}
+                formatTick={(v) => `${Math.round(v)}°`}
+                xLabels={WINDOW_LABELS}
+                windowSec={WINDOW_SEC}
+                sampleSec={sampleSec}
+                emptyLabel="Waiting for the first reading…"
+              />
+              <ChartLegend
+                items={presentTempCats.map((c) => {
+                  const read = zonesSorted.find((z) => tempCat(z.type) === c.key);
+                  return {
+                    label: c.label,
+                    color: c.color,
+                    value: read ? `${read.celsius.toFixed(1)} °C` : "—",
+                  };
+                })}
+              />
+              {/* Every zone, not just the categories: a phone names them
+                  after the part that is hot, and that name is the
+                  interesting part. */}
+              <dl className="monitor-temp-zones">
+                {zonesSorted.map((z, i) => (
+                  <div key={`${z.type}-${i}`} className="monitor-temp-zone">
+                    <dt>
+                      <span
+                        className="monitor-temp-dot"
+                        style={{ background: TEMP_CATS.find((c) => c.key === tempCat(z.type))!.color }}
+                        aria-hidden="true"
+                      />
+                      {z.type}
+                    </dt>
+                    <dd>{z.celsius.toFixed(1)} °C</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
+        </MonitorSection>
+      )}
     </div>
   );
 }
@@ -1872,6 +2062,19 @@ function buildCsv(samples: LogSample[], dims: Set<ExportDim>): string {
     for (let i = 0; i < cores; i++) header.push(`cpu${i}_mhz`);
   }
   if (dims.has("gpu")) header.push("gpu_util_pct", "gpu_mhz");
+  /**
+   * Temperatures get one column per component, but only for components
+   * this device actually reports — a device with no battery sensor
+   * should not hand out an empty column forever. The set is read from
+   * the log, so the header and the rows always agree.
+   */
+  const tempKeys = dims.has("temp")
+    ? TEMP_CATS.filter((c) => samples.some((s) => s.temp?.[c.key] != null))
+    : [];
+  if (tempKeys.length) {
+    header.push("temp_max_c");
+    for (const c of tempKeys) header.push(`temp_${c.key}_c`);
+  }
 
   const first = samples[0].t;
   const rows = samples.map((s) => {
@@ -1910,6 +2113,16 @@ function buildCsv(samples: LogSample[], dims: Set<ExportDim>): string {
     }
     if (dims.has("gpu")) {
       row.push(cell(s.gpu?.util ?? null, 1), cell(s.gpu?.mhz ?? null, 0));
+    }
+    if (tempKeys.length) {
+      const t = s.temp;
+      const vals = tempKeys.map((c) => t?.[c.key] ?? null);
+      const max = vals.reduce<number | null>(
+        (m, v) => (v === null ? m : m === null ? v : Math.max(m, v)),
+        null,
+      );
+      row.push(cell(max, 1));
+      for (const v of vals) row.push(cell(v, 1));
     }
     return row.map(csvCell).join(",");
   });
@@ -1958,6 +2171,7 @@ function buildJson(samples: LogSample[], dims: Set<ExportDim>): string {
         ? { util_pct: round1(s.gpu.util), mhz: s.gpu.mhz }
         : null;
     }
+    if (dims.has("temp")) o.temp_c = s.temp ?? null;
     return o;
   });
   return JSON.stringify(out, null, 2);
@@ -1994,7 +2208,21 @@ function CollectDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const collected = METRICS.filter((m) => collect[m.key]).length;
+  const collected = METRIC_KEYS.filter((k) => collect[k]).length;
+  const shown = METRIC_KEYS.filter((k) => show[k]).length;
+
+  /** A group checkbox switches all of its members at once. */
+  function toggleGroup(group: MetricKey[], kind: "collect" | "show", on: boolean) {
+    for (const key of group) {
+      if (kind === "collect") onCollect(key, on);
+      else onShow(key, on);
+    }
+  }
+
+  /** A checkbox that shows "some of these are on" as a dash. */
+  const tri = (all: boolean, some: boolean) => (el: HTMLInputElement | null) => {
+    if (el) el.indeterminate = some && !all;
+  };
 
   return (
     <div
@@ -2006,11 +2234,14 @@ function CollectDialog({
       aria-modal="true"
       aria-labelledby="sm-collect-title"
     >
-      <div className="modal-window sm-export" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal-window sm-settings"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-titlebar">
           <span className="modal-title-icon" aria-hidden="true">⚙</span>
           <span id="sm-collect-title" className="modal-title">
-            Data collection
+            System Monitor settings
           </span>
           <button
             type="button"
@@ -2020,46 +2251,98 @@ function CollectDialog({
           />
         </div>
 
-        <div className="modal-body">
-          <p className="sm-export-lede">
-            <strong>Collect</strong> is what the device is asked for — turn a
-            metric off and it is never read. <strong>Show</strong> is what is
-            drawn; showing a metric always records it, so the chart can be off
-            while its data still goes into the export.
+        <div className="modal-body sm-settings-body">
+          <p className="sm-settings-lede">
+            <strong>Collect</strong> is what the device is asked for; turning a
+            metric off stops the read. <strong>Show</strong> is what is drawn —
+            showing always records, so a chart can stay hidden while its data
+            still goes into the export.
           </p>
 
-          <div className="sm-collect-head" aria-hidden="true">
-            <span>{collected} of {METRICS.length} collected</span>
+          <div className="sm-set-columns" aria-hidden="true">
+            <span />
             <span>Collect</span>
             <span>Show</span>
           </div>
 
-          {METRICS.map((m) => (
-            <div key={m.key} className="sm-collect-row">
-              <span className="sm-collect-text">
-                <span className="sm-collect-label">{m.label}</span>
-                <span className="sm-collect-hint">{m.hint}</span>
-              </span>
-              <input
-                type="checkbox"
-                className="sm-check"
-                checked={collect[m.key]}
-                onChange={(e) => onCollect(m.key, e.target.checked)}
-                aria-label={`Collect ${m.label}`}
-              />
-              <input
-                type="checkbox"
-                className="sm-check"
-                checked={show[m.key]}
-                disabled={!collect[m.key]}
-                onChange={(e) => onShow(m.key, e.target.checked)}
-                aria-label={`Show ${m.label}`}
-              />
-            </div>
-          ))}
+          {METRIC_GROUPS.map((g) => {
+            const allC = g.metrics.every((k) => collect[k]);
+            const someC = g.metrics.some((k) => collect[k]);
+            const allS = g.metrics.every((k) => show[k]);
+            const someS = g.metrics.some((k) => show[k]);
+            return (
+              <section key={g.label} className="sm-set-group">
+                <div className="sm-set-head">
+                  <h4>{g.label}</h4>
+                  <input
+                    type="checkbox"
+                    className="sm-check"
+                    checked={allC}
+                    ref={tri(allC, someC)}
+                    onChange={(e) =>
+                      toggleGroup(g.metrics, "collect", e.target.checked)
+                    }
+                    aria-label={`Collect all of ${g.label}`}
+                    title={
+                      allC
+                        ? `Stop collecting ${g.label.toLowerCase()}`
+                        : `Collect all of ${g.label.toLowerCase()}`
+                    }
+                  />
+                  <input
+                    type="checkbox"
+                    className="sm-check"
+                    checked={allS}
+                    disabled={!someC}
+                    ref={tri(allS, someS && someC)}
+                    onChange={(e) =>
+                      toggleGroup(g.metrics, "show", e.target.checked)
+                    }
+                    aria-label={`Show all of ${g.label}`}
+                    title={
+                      someC
+                        ? `Show all of ${g.label.toLowerCase()}`
+                        : `Nothing in ${g.label.toLowerCase()} is collected`
+                    }
+                  />
+                </div>
+
+                {g.metrics.map((key) => {
+                  const m = METRICS.find((x) => x.key === key)!;
+                  return (
+                    <div key={key} className="sm-set-row">
+                      <span className="sm-set-text">
+                        <span className="sm-set-label">{m.label}</span>
+                        <span className="sm-set-hint">{m.hint}</span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        className="sm-check"
+                        checked={collect[key]}
+                        onChange={(e) => onCollect(key, e.target.checked)}
+                        aria-label={`Collect ${m.label}`}
+                      />
+                      <input
+                        type="checkbox"
+                        className="sm-check"
+                        checked={show[key]}
+                        disabled={!collect[key]}
+                        onChange={(e) => onShow(key, e.target.checked)}
+                        aria-label={`Show ${m.label}`}
+                      />
+                    </div>
+                  );
+                })}
+              </section>
+            );
+          })}
+
         </div>
 
         <div className="modal-foot">
+          <span className="sm-settings-foot">
+            {collected} of {METRIC_KEYS.length} collected · {shown} shown
+          </span>
           <button type="button" className="primary" onClick={onClose}>
             Done
           </button>
@@ -2100,6 +2383,7 @@ function ExportDialog({
     power: true,
     cpufreq: true,
     gpu: true,
+    temp: true,
   });
   const [range, setRange] = useState<string>("all");
   const [format, setFormat] = useState<"csv" | "json">("csv");

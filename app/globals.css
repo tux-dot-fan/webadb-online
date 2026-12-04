@@ -2584,6 +2584,22 @@ section.panel .panel-desc {
   transform: scale(1);
 }
 
+/* "Some of this group is on". Without this rule the group checkbox is
+   indistinguishable from an empty one, and a partly-on group reads as
+   off — the exact misreading the tri-state exists to prevent. */
+.sm-check:indeterminate {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.sm-check:indeterminate::after {
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  transform: none;
+  clip-path: none;
+}
+
 .sm-export-dim-text {
   display: flex;
   flex-direction: column;
@@ -2623,63 +2639,175 @@ section.panel .panel-desc {
   font-variant-numeric: tabular-nums;
 }
 
-/* Collection sheet: one row per metric, two checkboxes that mean
-   different things. Show implies collect, so the second box is disabled
-   when the first is off — an undrawable state is not offered. */
-.sm-collect-head,
-.sm-collect-row {
+/* ── System Monitor settings ─────────────────────────────────────────────
+   A sheet of cards, one per component group, each with a master pair of
+   checkboxes and its metrics underneath. Thirteen flat rows read as a
+   wall; five cards read as "the processor, the GPU, memory, I/O, power
+   and temperature". */
+
+.sm-settings {
+  max-width: 560px;
+}
+
+.sm-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.sm-settings-lede {
+  margin: 0;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+.sm-settings-lede strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Column titles, aligned with the cards below (the card header uses the
+   same three columns so everything lines up down the sheet). */
+.sm-set-columns,
+.sm-set-head,
+.sm-set-row {
   display: grid;
-  grid-template-columns: 1fr 56px 56px;
+  grid-template-columns: 1fr 58px 58px;
   align-items: center;
   gap: 8px;
 }
 
-.sm-collect-head {
-  padding: 0 6px 4px;
-  font-size: 0.78em;
+.sm-set-columns {
+  padding: 0 12px;
+  font-size: 0.74em;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   color: var(--text-dim);
 }
 
-.sm-collect-head span:not(:first-child) {
+.sm-set-columns span:not(:first-child),
+.sm-set-head .sm-check,
+.sm-set-row .sm-check {
+  justify-self: center;
   text-align: center;
 }
 
-.sm-collect-row {
-  padding: 5px 6px;
-  border-radius: 7px;
-}
-
-.sm-collect-row:hover {
+.sm-set-group {
+  /* The body is a flex column with a max height: without this the cards
+     are squeezed to a few pixels each and clip their own contents. */
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
   background: var(--bg);
 }
 
-.sm-collect-text {
+.sm-set-head {
+  padding: 8px 12px;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+}
+
+.sm-set-head h4 {
+  margin: 0;
+  font-size: 0.82em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+}
+
+.sm-set-row {
+  padding: 7px 12px;
+}
+
+.sm-set-row + .sm-set-row {
+  border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+.sm-set-row:hover {
+  background: var(--bg-elev);
+}
+
+.sm-set-text {
   display: flex;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
 }
 
-.sm-collect-label {
+.sm-set-label {
   font-weight: 500;
 }
 
-.sm-collect-hint {
+.sm-set-hint {
+  font-size: 0.84em;
+  color: var(--text-dim);
+}
+
+.sm-set-row .sm-check:disabled,
+.sm-set-head .sm-check:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.sm-settings-foot {
+  /* In the footer, pushed left so Done stays on the right. */
+  margin-right: auto;
   font-size: 0.86em;
   color: var(--text-dim);
 }
 
-.sm-collect-row .sm-check {
-  justify-self: center;
-  margin: 0;
+/* Every thermal zone, hottest first. */
+.monitor-temp-zones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 2px 14px;
+  margin: 8px 0 0;
 }
 
-.sm-collect-row .sm-check:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
+.monitor-temp-zone {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+}
+
+.monitor-temp-zone dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-size: 0.88em;
+}
+
+.monitor-temp-zone dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.88em;
+}
+
+.monitor-temp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+/* How many charts are showing, in the toolbar. */
+.monitor-toolbar-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  font-size: 0.88em;
+  padding: 0 2px;
 }
 
 .sm-export-note {

@@ -890,6 +890,26 @@ export class AdbClient {
   }
 
   /**
+   * Read every thermal zone the kernel exposes.
+   *
+   * There is no fixed schema: the zone *names* are whatever the board
+   * vendor chose ("cpu-0-0", "soc_thermal", "quiet_therm", "gpu",
+   * "battery"), and the count ranges from three to thirty. So the raw
+   * zones are returned and the categories are worked out in the panel —
+   * guessing here would throw away the one thing that is trustworthy,
+   * which is what the kernel calls them.
+   */
+  async getTemperatures(): Promise<TempZone[]> {
+    const s = this.requireSession();
+    const out = await spawnText(s.adb, [
+      "for z in /sys/class/thermal/thermal_zone*; do " +
+        "t=$(cat $z/type 2>/dev/null); v=$(cat $z/temp 2>/dev/null); " +
+        '[ -n "$t" ] && [ -n "$v" ] && echo "Z $t $v"; done; exit 0',
+    ]);
+    return parseThermalZones(out);
+  }
+
+  /**
    * Find out whether this device publishes GPU utilisation and clock.
    *
    * There is no Android API for it, only vendor sysfs nodes, and they
@@ -3566,4 +3586,38 @@ export function parseGpuClockMhz(raw: string): number | null {
   if (n >= 1_000_000) return n / 1_000_000;
   if (n >= 1_000) return n / 1_000;
   return n;
+}
+
+/** One thermal zone: the kernel's own name for it, and its temperature. */
+export interface TempZone {
+  type: string;
+  celsius: number;
+}
+
+/**
+ * Parse the `Z <type> <value>` lines from getTemperatures.
+ *
+ * The unit is not in the file — most kernels print millidegrees
+ * ("45000"), a few print degrees ("45"). Anything at or above 1000 is
+ * millidegrees; no phone runs at 1000 °C, and no phone reports 0.045 °C.
+ * Duplicate zone types are kept: some boards expose the same sensor
+ * twice and the second one is not always the same reading.
+ */
+export function parseThermalZones(out: string): TempZone[] {
+  const zones: TempZone[] = [];
+  for (const raw of out.split("\n")) {
+    const line = raw.trim();
+    if (!line.startsWith("Z ")) continue;
+    // The type can contain spaces on some boards, so split from the right.
+    const cut = line.lastIndexOf(" ");
+    const type = line.slice(2, cut).trim();
+    const v = Number(line.slice(cut + 1));
+    if (!type || !Number.isFinite(v)) continue;
+    const celsius = v >= 1000 ? v / 1000 : v;
+    // A zone reading below absolute zero or above any real silicon is a
+    // broken sensor, not a temperature.
+    if (celsius < -40 || celsius > 150) continue;
+    zones.push({ type, celsius: Math.round(celsius * 10) / 10 });
+  }
+  return zones;
 }
