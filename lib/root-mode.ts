@@ -130,6 +130,40 @@ export function installRootTransport(adb: Adb): RootTransport {
     throw new Error("This device exposes no shell service to run su through");
   }
 
+  /**
+   * Give the interactive shell its own session with the pty as its
+   * controlling terminal.
+   *
+   * `su -c 'sh -i'` leaves the shell as an ordinary child of `su`, so the
+   * pty's *foreground process group* is su's. Ctrl+C makes the tty raise
+   * SIGINT on that group; su has no handler, su dies, its side of the pty
+   * closes, and the terminal reports a disconnect. Wrong twice over:
+   * Ctrl+C should interrupt the command, not the session, and it never
+   * reaches the shell at all.
+   *
+   * `setsid` (toybox, present on every Android since 9) puts the shell in
+   * a new session and, with the tty flag, makes it the tty's foreground
+   * group — so the keyboard signals land on the shell's own process
+   * group, exactly as they do for a normal `adb shell`. Ctrl+C interrupts
+   * the foreground job, Ctrl+Z suspends it, su waits untouched.
+   *
+   * The flag differs between toybox versions (`-t` on Android 9, `-c`
+   * later, `-cc` where stealing the tty from su's session is needed), so
+   * each form is tried with a no-op command first. If none of them work
+   * the plain shell runs, which is the old behaviour — no worse than
+   * before, and the user can still type `exit`.
+   */
+  function terminalCommand(inner: string): string {
+    const ladder = ["-cc", "-c", "-t"];
+    const tries = ladder
+      .map(
+        (flag) =>
+          `if setsid ${flag} true 2>/dev/null; then exec setsid ${flag} ${inner}; fi`,
+      )
+      .join("; ");
+    return `${tries}; exec ${inner}`;
+  }
+
   /** Run one command as root and return its stdout, or throw its stderr. */
   async function run(command: string): Promise<string> {
     const service = shell?.isSupported ? shell : none;
@@ -150,7 +184,7 @@ export function installRootTransport(adb: Adb): RootTransport {
       // gives a root prompt that still has a real tty (Ctrl+C, vim…).
       service.pty!({
         ...options,
-        command: suArgs(commandText(options?.command ?? "sh")),
+        command: suArgs(terminalCommand(commandText(options?.command ?? "sh"))),
       }),
   });
 

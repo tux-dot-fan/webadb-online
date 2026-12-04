@@ -25,12 +25,25 @@ import type { AdbSession } from "@/lib/adb-client";
  * `session` is guaranteed non-null by Workspace — apps that don't need
  * ADB (Launcher / Dash / Settings) just ignore the prop.
  */
+/** Extra state a caller can hand an app when it opens a window. */
+export interface OpenAppOptions {
+  /** Shell: the command to run once the PTY is up. */
+  shellCmd?: string;
+  /** Editor: the device file to open, absolute path. */
+  initialPath?: string;
+}
+
 export interface AppProps {
   session: AdbSession;
   /** Optional callback (used by File Manager to open Terminal Here). */
   onOpenShell?: (cwd: string, initialCommand?: string) => void;
   /** Optional callback used by Launcher / Dash to open another app. */
-  onLaunchApp?: (appId: string) => void;
+  onLaunchApp?: (appId: string, opts?: OpenAppOptions) => void;
+  /**
+   * Set when this window was opened with a file in mind (File Manager →
+   * Open in Text Editor). Apps that have no use for it ignore it.
+   */
+  initialPath?: string;
 }
 
 /** App descriptor. */

@@ -10,6 +10,8 @@ interface Props {
   session: AdbSession;
   /** Called when the user chooses "Open Terminal Here". Receives the directory path. */
   onOpenShell?: (path: string) => void;
+  /** Opens another app window — used to hand a file to the text editor. */
+  onLaunchApp?: (appId: string, opts?: { initialPath?: string }) => void;
 }
 
 interface Entry {
@@ -429,6 +431,7 @@ function ContextMenuUI({
   onClose,
   onOpen,
   onPreview,
+  onEdit,
   onOpenTerminalHere,
   onPin,
   onUnpin,
@@ -441,6 +444,7 @@ function ContextMenuUI({
   onClose: () => void;
   onOpen: () => void;
   onPreview: () => void;
+  onEdit: () => void;
   onOpenTerminalHere: () => void;
   onPin: () => void;
   onUnpin: () => void;
@@ -494,6 +498,10 @@ function ContextMenuUI({
       {/* Preview — only for files (not dirs) */}
       {!menu.isDir && item("Preview", "👁", onPreview)}
 
+      {/* Edit — text files only: the editor is a textarea, not a viewer. */}
+      {!menu.isDir && previewKind(menu.entry.name) === "text" &&
+        item("Edit in Text Editor", "✏️", onEdit)}
+
       {sep()}
 
       {/* Open Terminal Here — only for directories */}
@@ -522,7 +530,7 @@ function ContextMenuUI({
 
 // ── Main component ───────────────────────────────────────────────────────────
 
-export function FileManagerPanel({ session, onOpenShell }: Props) {
+export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
   const [cwd, setCwd] = useState("/sdcard");
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -980,6 +988,19 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
       path: fullPath(cwd, entry.name),
       isPinned: pinned.includes(fullPath(cwd, entry.name)),
     });
+  };
+
+  /**
+   * Hand a file to the text editor window.
+   *
+   * The editor is a separate app, so this goes through the same launcher
+   * callback the Dock uses, with the absolute path attached. Only text
+   * files are offered it — opening a JPEG in a textarea shows bytes, not
+   * a picture, and that is not a useful thing to do.
+   */
+  const ctxEdit = (entry: Entry) => {
+    if (!onLaunchApp) return;
+    onLaunchApp("editor", { initialPath: fullPath(cwd, entry.name) });
   };
 
   const ctxOpen = (entry: Entry) => {
@@ -1615,6 +1636,7 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
           onClose={() => setContextMenu(null)}
           onOpen={() => ctxOpen(contextMenu.entry)}
           onPreview={() => ctxPreview(contextMenu.entry)}
+          onEdit={() => ctxEdit(contextMenu.entry)}
           onOpenTerminalHere={() => ctxOpenTerminalHere(contextMenu.path)}
           onPin={() => ctxPin(contextMenu.path)}
           onUnpin={() => ctxUnpin(contextMenu.path)}

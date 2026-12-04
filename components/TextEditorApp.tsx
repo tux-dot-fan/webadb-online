@@ -26,6 +26,12 @@ import { LinuxFileType } from "@yume-chan/adb";
 
 interface Props {
   session: AdbSession;
+  /**
+   * A device file to open straight away — set when the window is opened
+   * from the File Manager ("Edit in Text Editor"). The editor switches to
+   * the device source, browses to the file's directory, and loads it.
+   */
+  initialPath?: string;
 }
 
 // ── Source switching ────────────────────────────────────────────────────────
@@ -101,7 +107,7 @@ async function streamToBlob(stream: ReadableStream<Uint8Array>): Promise<Blob> {
 
 // ── Main component ──────────────────────────────────────────────────────────
 
-export function TextEditorApp({ session }: Props): React.JSX.Element {
+export function TextEditorApp({ session, initialPath }: Props): React.JSX.Element {
   const [source, setSource] = useState<Source>("local");
 
   // ── Local files state ──────────────────────────────────────────────────
@@ -168,6 +174,43 @@ export function TextEditorApp({ session }: Props): React.JSX.Element {
   useEffect(() => {
     if (source === "device") void refreshDevice(deviceRoot);
   }, [source, deviceRoot, refreshDevice]);
+
+  /**
+   * Open the file the window was launched with.
+   *
+   * Runs once: `initialPath` is the window's launch argument, not a live
+   * binding — re-reading it on every render would fight the user's own
+   * navigation (and throw away unsaved edits).
+   */
+  const initialDone = useRef(false);
+  useEffect(() => {
+    if (!initialPath || initialDone.current) return;
+    initialDone.current = true;
+    const cut = initialPath.lastIndexOf("/");
+    const dir = cut > 0 ? initialPath.slice(0, cut) : "/";
+    const name = initialPath.slice(cut + 1) || initialPath;
+    setSource("device");
+    setDeviceRoot(dir);
+    setDevicePathInput(dir);
+    void (async () => {
+      setError(null);
+      try {
+        const stream = session.adb.sync.read(initialPath) as unknown as ReadableStream<Uint8Array>;
+        const content = await (await streamToBlob(stream)).text();
+        setOpen({
+          source: "device",
+          name,
+          devicePath: initialPath,
+          content,
+          savedContent: content,
+          updatedAt: Date.now(),
+        });
+        setStatus(`Opened ${name} (device)`);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+    })();
+  }, [initialPath, session]);
 
   // ── Open a file ────────────────────────────────────────────────────────
   const openLocal = useCallback(async (file: LocalFile) => {

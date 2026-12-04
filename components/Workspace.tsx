@@ -39,6 +39,8 @@ interface WinState {
   _savedW?: number; _savedH?: number; _savedX?: number; _savedY?: number;
   // Shell-only: initial command to run on PTY start
   shellCmd?: string;
+  // Editor-only: the file this window was opened to edit
+  initialPath?: string;
 }
 
 const MIN_WIN_SIZE = { width: 320, height: 200 };
@@ -241,7 +243,12 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
 
   const openWindow = useCallback((
     appId: string,
-    opts?: { shellCmd?: string; minimizeIfOpen?: boolean; autoMaximize?: boolean },
+    opts?: {
+      shellCmd?: string;
+      initialPath?: string;
+      minimizeIfOpen?: boolean;
+      autoMaximize?: boolean;
+    },
   ) => {
     const app = getApp(appId);
     if (!app) return;
@@ -334,6 +341,7 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
             _savedX: 30 + (count % 6) * WIN_OFFSET,
             _savedY: 30 + (count % 6) * WIN_OFFSET,
             shellCmd: opts?.shellCmd,
+            initialPath: opts?.initialPath,
           }
         : {
             id: newId,
@@ -346,6 +354,7 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
             minimized: false,
             maximized: false,
             shellCmd: opts?.shellCmd,
+            initialPath: opts?.initialPath,
           };
       return new Map(prev).set(newId, w);
     });
@@ -876,6 +885,7 @@ function DesktopWindow({
       session={safeSession as never}
       onOpenShell={onShellOpen ? (cwd) => onShellOpen(cwd) : undefined}
       onLaunchApp={onLaunchApp}
+      initialPath={win.initialPath}
     />
   );
 
