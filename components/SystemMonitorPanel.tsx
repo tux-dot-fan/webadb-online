@@ -14,7 +14,14 @@
 // the device every `intervalMs` (default 2 s) and re-render. CPU% needs
 // two consecutive samples so the first tick shows "—".
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   getAdbClient,
   type AdbSession,
@@ -1384,12 +1391,30 @@ function GeneralTab({
     60,
     Math.ceil(niceMax(tempHistory.flat()) / 10) * 10,
   );
-  /** Every zone, hottest first — the "which component" part of the panel. */
-  const zonesSorted = useMemo(
-    () => (tempNow ? [...tempNow].sort((a, b) => b.celsius - a.celsius) : []),
-    [tempNow],
-  );
-  const hottest = zonesSorted[0];
+  /**
+   * Every zone, laid out in a fixed order: component first (the same
+   * order as the chart), then the kernel's own name. Sorting by
+   * temperature makes the rows swap places every tick, which turns
+   * reading the list into a hunt — the list has to be findable, not
+   * ranked. The hottest one is called out in the section header.
+   */
+  const tempGroups = useMemo(() => {
+    if (!tempNow) return [];
+    return TEMP_CATS.map((cat) => {
+      const zones = tempNow
+        .filter((z) => tempCat(z.type) === cat.key)
+        .sort((a, b) => a.type.localeCompare(b.type));
+      const hottest = zones.reduce<number | null>(
+        (m, z) => (m === null ? z.celsius : Math.max(m, z.celsius)),
+        null,
+      );
+      return { cat, zones, hottest };
+    }).filter((g) => g.zones.length > 0);
+  }, [tempNow]);
+  const hottest = useMemo(() => {
+    if (!tempNow?.length) return undefined;
+    return [...tempNow].sort((a, b) => b.celsius - a.celsius)[0];
+  }, [tempNow]);
 
   const powerMaxW = niceMax(powerSeries[0].values);
   const fmtPowerAxis = (maxW: number) => (v: number) =>
@@ -1822,7 +1847,7 @@ function GeneralTab({
       {/* ── Temperature ───────────────────────────────────────────────── */}
       {visible.temp && (
         <MonitorSection
-          title={`Temperature${zonesSorted.length ? ` (${zonesSorted.length})` : ""}`}
+          title={`Temperature${tempNow?.length ? ` (${tempNow.length})` : ""}`}
           summary={
             hottest && !tempError ? (
               <span className="muted">
@@ -1856,7 +1881,9 @@ function GeneralTab({
               />
               <ChartLegend
                 items={presentTempCats.map((c) => {
-                  const read = zonesSorted.find((z) => tempCat(z.type) === c.key);
+                  const read = tempGroups
+                    .find((g) => g.cat.key === c.key)
+                    ?.zones.reduce((m, z) => (m === null || z.celsius > m.celsius ? z : m), null as null | TempZone);
                   return {
                     label: c.label,
                     color: c.color,
@@ -1868,18 +1895,28 @@ function GeneralTab({
                   after the part that is hot, and that name is the
                   interesting part. */}
               <dl className="monitor-temp-zones">
-                {zonesSorted.map((z, i) => (
-                  <div key={`${z.type}-${i}`} className="monitor-temp-zone">
-                    <dt>
-                      <span
-                        className="monitor-temp-dot"
-                        style={{ background: TEMP_CATS.find((c) => c.key === tempCat(z.type))!.color }}
-                        aria-hidden="true"
-                      />
-                      {z.type}
-                    </dt>
-                    <dd>{z.celsius.toFixed(1)} °C</dd>
-                  </div>
+                {tempGroups.map((g) => (
+                  <Fragment key={g.cat.key}>
+                    <div className="monitor-temp-group">
+                      <span className="monitor-temp-group-name">
+                        <span
+                          className="monitor-temp-dot"
+                          style={{ background: g.cat.color }}
+                          aria-hidden="true"
+                        />
+                        {g.cat.label}
+                      </span>
+                      <span className="monitor-temp-group-value">
+                        {g.hottest !== null ? `${g.hottest.toFixed(1)} °C` : "—"}
+                      </span>
+                    </div>
+                    {g.zones.map((z, i) => (
+                      <div key={`${z.type}-${i}`} className="monitor-temp-zone">
+                        <dt>{z.type}</dt>
+                        <dd>{z.celsius.toFixed(1)} °C</dd>
+                      </div>
+                    ))}
+                  </Fragment>
                 ))}
               </dl>
             </>

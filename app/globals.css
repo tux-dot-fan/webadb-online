@@ -2777,6 +2777,41 @@ section.panel .panel-desc {
   border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
 }
 
+/* Component headings inside the zone list. The list is ordered by
+   component, then by the kernel's own name, so a row never moves. */
+.monitor-temp-group {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0 2px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.76em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+}
+
+.monitor-temp-group:first-child {
+  margin-top: 4px;
+}
+
+.monitor-temp-group-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.monitor-temp-group-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.monitor-temp-zone dt {
+  padding-left: 13px;
+}
 .monitor-temp-zone dt {
   display: flex;
   align-items: center;
