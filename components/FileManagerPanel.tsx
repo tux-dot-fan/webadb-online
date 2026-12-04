@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, type ChangeEvent, Fragment } from "react";
 import type { AdbSession } from "@/lib/adb-client";
 import { pushFileToDevice, shellMkdirP, shellRemovePath, shellTouch } from "@/lib/adb-client";
+import { useRootMode } from "@/lib/use-root-mode";
 import { LinuxFileType } from "@yume-chan/adb";
 
 interface Props {
@@ -801,6 +802,23 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
 
   // Initial load
   useEffect(() => { void list("/sdcard"); }, [list]);
+
+  /**
+   * Root mode changes what the device will show us — a folder that was
+   * denied (or half-visible) becomes readable — so re-read whatever is
+   * on screen. Skipped on the first render: the mount already listed.
+   */
+  const rootMode = useRootMode();
+  const rootModeSeen = useRef(rootMode.active);
+  useEffect(() => {
+    if (rootMode.active === rootModeSeen.current) return;
+    rootModeSeen.current = rootMode.active;
+    void list(cwd);
+    // `cwd`/`list` are read at the moment root flips, deliberately not
+    // as dependencies: re-listing on every navigation is what the rest
+    // of the panel already does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rootMode.active]);
 
   // ── Path editing (double-click breadcrumb) ───────────────────────────────
   const [pathEditing, setPathEditing] = useState(false);

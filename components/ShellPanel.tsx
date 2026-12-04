@@ -34,6 +34,7 @@ import {
 } from "react";
 import type { AdbSession } from "@/lib/adb-client";
 import { getAdbClient, type AdbClient } from "@/lib/adb-client";
+import { useRootMode } from "@/lib/use-root-mode";
 import { LinuxFileType } from "@yume-chan/adb";
 
 // ── Public ref contract ────────────────────────────────────────────────────
@@ -206,6 +207,15 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
 
     const serial = session.adb.serial;
 
+    /**
+     * Root mode is decided at the moment the PTY is opened: the shell
+     * runs `su -c 'sh -i'` or plain `sh -i`. Switching it later leaves
+     * the running shell on the old side of the line, so a change here
+     * re-opens the PTY (a root shell cannot be turned into a non-root
+     * one, or back).
+     */
+    const rootMode = useRootMode();
+
     // ── Imperative handle ────────────────────────────────────────────────
     //
     // `runCommand` is used by the sidebar's "Commands" section and by
@@ -319,6 +329,12 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
           return;
         }
 
+        if (rootMode.active) {
+          term.writeln(
+            "\x1b[33m[webadb] root mode — this shell runs as root\x1b[0m",
+          );
+        }
+
         // Device → terminal pump.
         const reader = pty.output.getReader();
         const pump = (async () => {
@@ -387,7 +403,7 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
         handle?.cleanup();
         handleRef.current = null;
       };
-    }, [serial, remountKey]);
+    }, [serial, remountKey, rootMode.active]);
 
     return (
       <section className="panel shell-panel">
