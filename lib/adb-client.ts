@@ -55,7 +55,13 @@ export type ConnectionState =
 export type RootCapability =
   | { kind: "already-root" }
   | { kind: "possible" }
-  | { kind: "impossible"; reason: string };
+  /**
+   * `hasSu` separates the two reasons a device can have root *access*
+   * without letting adbd have it: Magisk-style `su` on a production
+   * build is the common case, and it is worth naming, because that is
+   * the door this app does not knock on.
+   */
+  | { kind: "impossible"; reason: string; hasSu: boolean };
 
 export interface AdbSession {
   readonly adb: Adb;
@@ -409,10 +415,17 @@ export class AdbClient {
         "-c",
         "echo UID=$(id -u 2>/dev/null); " +
           "echo DBG=$(getprop ro.debuggable 2>/dev/null); " +
-          "echo TYPE=$(getprop ro.build.type 2>/dev/null)",
+          "echo TYPE=$(getprop ro.build.type 2>/dev/null); " +
+          // Existence only — running `su -c id` would put a permission
+          // prompt on the phone just to answer a menu question.
+          "echo SU=$(command -v su 2>/dev/null)",
       ]);
     } catch {
-      return { kind: "impossible", reason: "could not read the device properties" };
+      return {
+        kind: "impossible",
+        reason: "could not read the device properties",
+        hasSu: false,
+      };
     }
     const pick = (key: string) =>
       out
@@ -425,6 +438,7 @@ export class AdbClient {
     const uid = pick("UID");
     const debuggable = pick("DBG");
     const buildType = pick("TYPE");
+    const hasSu = pick("SU") !== "";
 
     if (uid === "0") return { kind: "already-root" };
     // `ro.debuggable=1` is what adbd checks; userdebug/eng builds always
@@ -437,6 +451,7 @@ export class AdbClient {
       reason: buildType
         ? `${buildType} build — adbd refuses to run as root`
         : "this build does not allow adbd to run as root",
+      hasSu,
     };
   }
 

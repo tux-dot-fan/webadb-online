@@ -269,6 +269,25 @@ export function TopBar({
                     onClick={() => {}}
                   />
                 )}
+              {/* Say why the request is not offered. Without this the
+                  item simply vanishes on a build that refuses, and there
+                  is nothing to tell "cannot" apart from "not looked at".
+                  A `su` binary is named because that is the other way to
+                  root a phone, and it is not the door this app uses. */}
+              {rootState.status === "ready" &&
+                rootState.capability.kind === "impossible" && (
+                  <MenuItem
+                    icon="🛡"
+                    label="Root not available"
+                    hint={
+                      rootState.capability.hasSu
+                        ? `${rootState.capability.reason} · su present`
+                        : rootState.capability.reason
+                    }
+                    disabled
+                    onClick={() => {}}
+                  />
+                )}
               <MenuSep />
               <MenuItem
                 icon="⚙"

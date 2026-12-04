@@ -48,6 +48,7 @@ export function useRootCapability(session: AdbSession | null): RootCapabilitySta
             capability: {
               kind: "impossible",
               reason: "could not read the device properties",
+              hasSu: false,
             },
           });
         }
