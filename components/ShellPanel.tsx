@@ -988,25 +988,10 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
     setEditBusy(true);
     setEditError(null);
     try {
-      const stream = session.adb.sync.read(e.path) as unknown as ReadableStream<Uint8Array>;
-      const reader = stream.getReader();
-      const chunks: Uint8Array[] = [];
-      let total = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) {
-          chunks.push(value);
-          total += value.length;
-        }
-      }
-      const merged = new Uint8Array(total);
-      let off = 0;
-      for (const c of chunks) {
-        merged.set(c, off);
-        off += c.length;
-      }
-      const content = new TextDecoder().decode(merged);
+      // An empty script is legitimate (a placeholder the user is about
+      // to fill in), so don't let pullBytes reject it.
+      const bytes = await adb.pullBytes(e.path, { allowEmpty: true });
+      const content = new TextDecoder().decode(bytes);
       setEditFile({ entry: e, content, saved: content });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -1023,16 +1008,7 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
     setEditError(null);
     try {
       const bytes = new TextEncoder().encode(editFile.content);
-      const stream = new ReadableStream<Uint8Array>({
-        start(c) {
-          c.enqueue(bytes);
-          c.close();
-        },
-      });
-      await session.adb.sync.write({
-        filename: editFile.entry.path,
-        file: stream as unknown as Parameters<typeof session.adb.sync.write>[0]["file"],
-      });
+      await adb.pushBytes(editFile.entry.path, bytes);
       // Rewriting a file resets its mode on some devices — restore the
       // executable bit for scripts.
       await adb.shellChmod(editFile.entry.path, "0755");

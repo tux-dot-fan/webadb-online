@@ -1722,7 +1722,10 @@ export class AdbClient {
    * for files larger than the chunk size. We concatenate them all into
    * one Uint8Array so callers can treat the result as a single buffer.
    */
-  async pullBytes(remotePath: string): Promise<Uint8Array> {
+  async pullBytes(
+    remotePath: string,
+    options: { allowEmpty?: boolean } = {},
+  ): Promise<Uint8Array> {
     const s = this.requireSession();
     // sync.read is typed as the stream-extra ReadableStream, but at
     // runtime it's the standard WHATWG ReadableStream<Uint8Array>, which
@@ -1742,7 +1745,9 @@ export class AdbClient {
     } finally {
       reader.releaseLock();
     }
-    if (total === 0) throw new Error(`Empty file: ${remotePath}`);
+    if (total === 0 && !options.allowEmpty) {
+      throw new Error(`Empty file: ${remotePath}`);
+    }
     const out = new Uint8Array(total);
     let off = 0;
     for (const c of chunks) {
