@@ -2048,6 +2048,57 @@ section.panel .panel-desc {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The name sheet: a prompt, not a warning — left-aligned where the
+   confirm dialog is centred, because there is an input to read. */
+.fm-new {
+  text-align: left;
+}
+
+.fm-new .fm-confirm-icon {
+  text-align: center;
+}
+
+.fm-new .fm-confirm-title {
+  text-align: center;
+}
+
+.fm-confirm-path {
+  margin: 0 0 12px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  font-family: var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+}
+
+.fm-new-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.fm-new-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.fm-new-error {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--danger, #e5484d);
+  overflow-wrap: anywhere;
+}
+
 .fm-confirm-actions {
   display: flex;
   gap: 8px;

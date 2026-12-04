@@ -1767,6 +1767,82 @@ export async function shellRemovePath(
 }
 
 /**
+ * Run a command that is expected to succeed, throwing the device's own
+ * message when it does not.
+ *
+ * `spawnText` throws `Command failed (exit 1): mkdir -p '…'` followed by
+ * the stderr — accurate, but the useful half is the second line. The UI
+ * shows this string to a person, so it gets only the device's words
+ * ("Read-only file system"), the same way `shellRemovePath` does.
+ */
+async function runShell(adb: Adb, args: readonly string[]): Promise<void> {
+  const shell = adb.subprocess.shellProtocol;
+  if (shell && shell.isSupported) {
+    // Shell V2 gives us a real exit code and separate stderr.
+    const result = await shell.spawn(args).wait().toString();
+    if (result.exitCode !== 0) {
+      throw new Error(
+        (result.stderr || result.stdout || `exit ${result.exitCode}`).trim(),
+      );
+    }
+    return;
+  }
+
+  // Legacy fallback: the "none" protocol has no exit code, so the only
+  // signal that the command failed is the tool's own error line on the
+  // merged output stream ("mkdir: '…': Permission denied").
+  const proc = await adb.subprocess.noneProtocol.spawn(args);
+  const decoder = new TextDecoder();
+  let text = "";
+  const reader = proc.output.getReader();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
+  await proc.exited;
+  const prefix = `${args[0]}:`;
+  const failure = text
+    .split("\n")
+    .map((l) => l.trim())
+    .find((l) => l.startsWith(prefix));
+  if (failure) throw new Error(failure);
+}
+
+/**
+ * Create a directory — and any missing parents — on the device.
+ *
+ * `mkdir -p` is idempotent, so re-creating an existing folder is not an
+ * error. A *file* of that name is: the device answers "File exists",
+ * which surfaces as a thrown error the UI can show.
+ *
+ * The path is quoted with `escapeArg()` for the same reason as
+ * `shellRemovePath`: the ADB shell services hand the command string to
+ * `/system/bin/sh -c`, where an unquoted space splits the path in two.
+ */
+export async function shellMkdirP(adb: Adb, remotePath: string): Promise<void> {
+  const target = remotePath.startsWith("-") ? `./${remotePath}` : remotePath;
+  await runShell(adb, ["mkdir", "-p", escapeArg(target)]);
+}
+
+/**
+ * Create an empty file, or update an existing one's mtime.
+ *
+ * Callers check the name first, so in practice this only ever creates a
+ * new, empty file — `touch` is used rather than a zero-length sync push
+ * because a zero-byte write has to special-case an empty stream.
+ */
+export async function shellTouch(adb: Adb, remotePath: string): Promise<void> {
+  const target = remotePath.startsWith("-") ? `./${remotePath}` : remotePath;
+  await runShell(adb, ["touch", escapeArg(target)]);
+}
+
+/**
  * Run a short-lived command and collect its full stdout as text. Tries the
  * Shell V2 protocol first (so we get separate stderr and a real exit code),
  * but falls back to the legacy "none" protocol if V2 isn't supported.

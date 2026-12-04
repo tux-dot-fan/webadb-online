@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo, type ChangeEvent, Fragment } from "react";
 import type { AdbSession } from "@/lib/adb-client";
-import { pushFileToDevice, shellRemovePath } from "@/lib/adb-client";
+import { pushFileToDevice, shellMkdirP, shellRemovePath, shellTouch } from "@/lib/adb-client";
 import { LinuxFileType } from "@yume-chan/adb";
 
 interface Props {
@@ -580,6 +580,51 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
       return next;
     });
   };
+
+  // ── New folder / new file ────────────────────────────────────────────────
+  /**
+   * Where the "new item" popup is, in viewport coordinates. `null` means
+   * it is closed. It doubles as the picker and the anchor for whatever it
+   * opens, so opening the name dialog keeps the popup's position.
+   */
+  const [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null);
+  /** The name dialog, once a kind has been picked. */
+  const [newKind, setNewKind] = useState<"folder" | "file" | null>(null);
+
+  /** Strip anything a single path segment cannot contain. */
+  function validateName(raw: string): string | null {
+    const name = raw.trim();
+    if (!name) return "Give it a name.";
+    if (name.includes("/")) return "A name cannot contain “/”.";
+    if (name === "." || name === "..") return "That name is reserved.";
+    if (entries?.some((e) => e.name === name)) {
+      return `“${name}” is already in this folder.`;
+    }
+    return null;
+  }
+
+  /**
+   * Create the item on the device, then reload the folder and select it.
+   *
+   * Throws on failure — the dialog shows the device's own message (a
+   * read-only mount, no permission, a file where a folder was expected)
+   * rather than guessing at one.
+   */
+  async function createItem(kind: "folder" | "file", rawName: string) {
+    const name = rawName.trim();
+    const invalid = validateName(name);
+    if (invalid) throw new Error(invalid);
+
+    const base = cwd === "/" ? "" : cwd.replace(/\/+$/, "");
+    const target = `${base}/${name}`;
+    if (kind === "folder") await shellMkdirP(session.adb, target);
+    else await shellTouch(session.adb, target);
+
+    await list(cwd);
+    setSelected(new Set([name]));
+    setLastSelected(name);
+    setNotice(kind === "folder" ? `Created folder “${name}”` : `Created “${name}”`);
+  }
 
   // ── Multi-select ─────────────────────────────────────────────────────────
   // The mode can only be on when the feature is offered at all.
@@ -1167,6 +1212,22 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
         className="fm-main"
         ref={mainRef}
         onMouseDown={onItemsMouseDown}
+        onContextMenu={(ev) => {
+          // Only the empty part of the folder: the items have their own
+          // menu, and every control in the toolbar keeps the browser's.
+          // In list view the space below the last row belongs to this
+          // element rather than to the list, so it has to be caught here.
+          const el = ev.target as HTMLElement;
+          const onBackground =
+            el === ev.currentTarget ||
+            el === itemsRef.current ||
+            el.classList.contains("fm-grid") ||
+            el.classList.contains("file-list");
+          if (!onBackground) return;
+          ev.preventDefault();
+          clearSelection();
+          setNewMenu({ x: ev.clientX, y: ev.clientY });
+        }}
       >
         <section className="panel" style={{ margin: 0, padding: "10px 14px" }}>
           {/* ── Toolbar ── */}
@@ -1237,8 +1298,24 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
               )}
             </div>
 
-            {/* Right: view toggle + upload + select-mode toggle */}
+            {/* Right: new + view toggle + upload + select-mode toggle */}
             <div className="fm-toolbar-right">
+              {/* New folder / new text document. The menu is anchored to
+                  the button, and opens at the cursor when the empty part
+                  of the folder is right-clicked. */}
+              <button
+                className="fm-icon-btn"
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setNewMenu({ x: r.left, y: r.bottom + 6 });
+                }}
+                title="New folder or text document"
+                aria-label="New folder or text document"
+                aria-haspopup="menu"
+                aria-expanded={newMenu !== null}
+              >
+                <FmIcon name="plus" size={16} />
+              </button>
               {/* List ⇄ Grid view switch */}
               <div className="fm-view-toggle" role="group" aria-label="View mode">
                 <button
@@ -1540,6 +1617,28 @@ export function FileManagerPanel({ session, onOpenShell }: Props) {
         />
       )}
 
+      {/* ── New item ──────────────────────────────────────────────── */}
+      {newMenu && !newKind && (
+        <NewItemMenu
+          x={newMenu.x}
+          y={newMenu.y}
+          onPick={(kind) => {
+            setNewMenu(null);
+            setNewKind(kind);
+          }}
+          onClose={() => setNewMenu(null)}
+        />
+      )}
+      {newKind && (
+        <NewItemDialog
+          kind={newKind}
+          cwd={cwd}
+          validate={validateName}
+          onCreate={(name) => createItem(newKind, name)}
+          onClose={() => setNewKind(null)}
+        />
+      )}
+
       {/* ── Settings ──────────────────────────────────────────────── */}
       {settingsOpen && (
         <SettingsDialog
@@ -1597,7 +1696,9 @@ type FmIconName =
   | "check"
   | "gear"
   | "upload"
-  | "folder";
+  | "folder"
+  | "plus"
+  | "file";
 
 function FmIcon({ name, size = 16 }: { name: FmIconName; size?: number }) {
   return (
@@ -1655,7 +1756,176 @@ function FmIcon({ name, size = 16 }: { name: FmIconName; size?: number }) {
       {name === "folder" && (
         <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
       )}
+      {name === "plus" && <path d="M12 5v14M5 12h14" />}
+      {name === "file" && (
+        <>
+          <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+          <path d="M14 3v5h5" />
+        </>
+      )}
     </svg>
+  );
+}
+
+// ── New item: the popup and the name sheet ──────────────────────────────────
+//
+// Two ways in, one flow: the toolbar's ＋ button and a right-click on the
+// empty part of the folder both open the same little menu, which then
+// asks for a name. Creating something without asking what to call it
+// leaves a folder called "untitled folder" on the device, which nobody
+// wants.
+
+interface NewMenuProps {
+  x: number;
+  y: number;
+  onPick: (kind: "folder" | "file") => void;
+  onClose: () => void;
+}
+
+function NewItemMenu({ x, y, onPick, onClose }: NewMenuProps) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const down = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("mousedown", down, true);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("mousedown", down, true);
+      document.removeEventListener("keydown", key);
+    };
+  }, [onClose]);
+
+  // Keep the menu on screen when the click lands near the bottom edge.
+  const style: React.CSSProperties = {
+    position: "fixed",
+    top: Math.min(y, Math.max(8, window.innerHeight - 130)),
+    left: Math.min(x, Math.max(8, window.innerWidth - 210)),
+    zIndex: 9999,
+  };
+
+  return (
+    <div ref={ref} className="ctx-menu" style={style} role="menu">
+      <button className="ctx-item" role="menuitem" onClick={() => onPick("folder")}>
+        <FmIcon name="folder" size={14} />
+        New Folder
+      </button>
+      <button className="ctx-item" role="menuitem" onClick={() => onPick("file")}>
+        <FmIcon name="file" size={14} />
+        New Text Document
+      </button>
+    </div>
+  );
+}
+
+interface NewItemDialogProps {
+  kind: "folder" | "file";
+  cwd: string;
+  validate: (name: string) => string | null;
+  onCreate: (name: string) => Promise<void>;
+  onClose: () => void;
+}
+
+function NewItemDialog({ kind, cwd, validate, onCreate, onClose }: NewItemDialogProps) {
+  const isFolder = kind === "folder";
+  const [name, setName] = useState(isFolder ? "untitled folder" : "untitled.txt");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+    // Select the whole default name, so typing replaces it — the same
+    // thing Finder does.
+    inputRef.current?.select();
+  }, []);
+
+  // Escape closes from anywhere in the sheet, not only while the input
+  // has focus — the pointer may have wandered to the buttons.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !busy) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onClose]);
+
+  async function submit() {
+    if (busy) return;
+    const invalid = validate(name);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await onCreate(name.trim());
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className="fm-confirm-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose();
+      }}
+    >
+      <div
+        className="fm-confirm fm-new"
+        role="dialog"
+        aria-modal="true"
+        aria-label={isFolder ? "New folder" : "New text document"}
+      >
+        <div className="fm-confirm-icon" aria-hidden="true">
+          {isFolder ? "📁" : "📄"}
+        </div>
+        <div className="fm-confirm-title">
+          {isFolder ? "New Folder" : "New Text Document"}
+        </div>
+        <div className="fm-confirm-path" title={cwd}>
+          in {cwd}
+        </div>
+
+        <input
+          ref={inputRef}
+          className="fm-new-input"
+          value={name}
+          spellCheck={false}
+          autoComplete="off"
+          disabled={busy}
+          onChange={(e) => {
+            setName(e.target.value);
+            setError(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void submit();
+            }
+          }}
+        />
+
+        {error && <div className="fm-new-error">{error}</div>}
+
+        <div className="fm-confirm-actions">
+          <button className="ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button className="primary" onClick={() => void submit()} disabled={busy || !name.trim()}>
+            {busy ? "Creating…" : "Create"}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
