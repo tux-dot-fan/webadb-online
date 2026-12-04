@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo, type ChangeEvent, Fragment } from "react";
 import type { AdbSession } from "@/lib/adb-client";
+import { SplitHandle, useSplitWidth } from "@/components/SplitHandle";
 import { pushFileToDevice, shellMkdirP, shellRemovePath, shellTouch } from "@/lib/adb-client";
 import { useRootMode } from "@/lib/use-root-mode";
 import { LinuxFileType } from "@yume-chan/adb";
@@ -540,6 +541,17 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const [pinned, setPinned] = useState<string[]>(loadPins);
   const [contextMenu, setContextMenu] = useState<ContextMenu | null>(null);
+
+  // The pinned-paths column can be dragged wider or narrower; the width
+  // is remembered so the panel looks the same next time.
+  const split = useSplitWidth({
+    key: "filemanager",
+    initial: 180,
+    min: 120,
+    max: 420,
+    getBaseWidth: () => sidebarRef.current?.offsetWidth ?? 0,
+  });
+  const sidebarRef = useRef<HTMLElement>(null);
 
   // ── View mode (list / grid) ─────────────────────────────────────────────
   //
@@ -1256,7 +1268,7 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
   return (
     <div className="fm-two-col">
       {/* ── Left sidebar: pinned paths ───────────────────────────────── */}
-      <aside className="fm-sidebar">
+      <aside className="fm-sidebar" ref={sidebarRef} style={{ width: split.width }}>
         <div className="fm-sidebar-head">
           <span className="fm-sidebar-title">📌 Pinned</span>
           <button
@@ -1299,6 +1311,16 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
           ))}
         </div>
       </aside>
+
+      <SplitHandle
+        anchorRef={sidebarRef}
+        onDragStart={split.onDragStart}
+        onDrag={split.onDrag}
+        onNudge={split.onNudge}
+        onDragEnd={split.onDragEnd}
+        onReset={split.onReset}
+        label="Resize the pinned paths column"
+      />
 
       {/* ── Main area ─────────────────────────────────────────────── */}
       <main

@@ -20,6 +20,7 @@
 // package is instant. Falls back to the colored-letter avatar on failure.
 
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { SplitHandle, useSplitWidth } from "@/components/SplitHandle";
 import {
   getAdbClient,
   type AdbSession,
@@ -269,6 +270,16 @@ export function AppManagerPanel({ session: _session }: Props) {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortMode>("label");
   const [selected, setSelected] = useState<string | null>(null);
+
+  // The package list / detail split can be dragged either way.
+  const split = useSplitWidth({
+    key: "appmanager",
+    initial: 380,
+    min: 220,
+    max: 720,
+    getBaseWidth: () => listRef.current?.offsetWidth ?? 0,
+  });
+  const listRef = useRef<HTMLDivElement>(null);
 
   // ── Initial load ────────────────────────────────────────────────────────
   const refresh = useCallback(async () => {
@@ -584,7 +595,11 @@ export function AppManagerPanel({ session: _session }: Props) {
 
       <div className="apps-body">
         {/* ── Left: list ──────────────────────────────────────────── */}
-        <div className="apps-list">
+        <div
+          className="apps-list"
+          ref={listRef}
+          style={{ flex: `0 0 ${split.width}px` }}
+        >
           {!apps && !error && (
             <div className="muted" style={{ padding: "14px 12px" }}>
               Loading package list…
@@ -628,6 +643,16 @@ export function AppManagerPanel({ session: _session }: Props) {
             );
           })}
         </div>
+
+        <SplitHandle
+          anchorRef={listRef}
+          onDragStart={split.onDragStart}
+          onDrag={split.onDrag}
+          onNudge={split.onNudge}
+          onDragEnd={split.onDragEnd}
+          onReset={split.onReset}
+          label="Resize the app list column"
+        />
 
         {/* ── Right: detail ───────────────────────────────────────── */}
         {selectedRow ? (

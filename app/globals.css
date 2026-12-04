@@ -2305,10 +2305,53 @@ section.panel .panel-desc {
   position: relative;
 }
 
+/* ── Draggable split divider (sidebar ↔ main) ──────────────────────────── */
+
+/*
+ * The handle sits on top of the boundary instead of taking part in the
+ * layout, so dragging it cannot feed its own movement back into the
+ * width it is measuring.
+ */
+.split-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 11px;
+  transform: translateX(-50%);
+  cursor: col-resize;
+  z-index: 5;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+}
+
+.split-handle-grip {
+  width: 3px;
+  height: 26px;
+  border-radius: 3px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.split-handle:hover .split-handle-grip,
+.split-handle:focus-visible .split-handle-grip {
+  opacity: 0.75;
+}
+
+.split-handle:focus-visible .split-handle-grip {
+  opacity: 1;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
 /* ── FM left sidebar (pinned paths) ────────────────────────────────────── */
 .fm-sidebar {
   width: 180px;
-  min-width: 140px;
+  /* The width is set inline (draggable); the floor here is only a
+     safety net for the very first paint. */
+  min-width: 120px;
   flex-shrink: 0;
   border-right: 1px solid var(--border);
   padding: 10px 8px;
@@ -3345,8 +3388,14 @@ section.panel .panel-desc {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 280px 1fr;
+  /*
+   * The sidebar width is a CSS variable so the browser can still cap it
+   * on a narrow window (the sidebar never gets to eat the terminal).
+   */
+  grid-template-columns: clamp(160px, var(--shell-split-w, 280px), 60%) 1fr;
   gap: 10px;
+  /* The divider is positioned against this box. */
+  position: relative;
 }
 .shell-panel-body.sidebar-closed {
   grid-template-columns: 0 1fr;
@@ -3669,7 +3718,7 @@ section.panel .panel-desc {
 /* ── Responsive: below 480px the sidebar feels cramped, so narrow it ── */
 @media (max-width: 480px) {
   .shell-panel-body {
-    grid-template-columns: 200px 1fr;
+    grid-template-columns: clamp(140px, var(--shell-split-w, 200px), 60%) 1fr;
   }
 }
 
@@ -3991,6 +4040,8 @@ section.panel .panel-desc {
   flex: 1 1 auto;
   display: flex;
   min-height: 0;
+  /* The divider is positioned against this box. */
+  position: relative;
 }
 .apps-list {
   flex: 1 1 50%;
@@ -5342,11 +5393,13 @@ section.panel .panel-desc {
   flex: 1 1 auto;
   display: flex;
   min-height: 0;
+  /* The divider is positioned against this box. */
+  position: relative;
 }
 .editor-sidebar {
   flex: 0 0 240px;
-  min-width: 200px;
-  max-width: 360px;
+  min-width: 160px;
+  max-width: 520px;
   border-right: 1px solid var(--border);
   overflow-y: auto;
   background: var(--bg);

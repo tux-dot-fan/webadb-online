@@ -30,11 +30,12 @@
 
 import {
   forwardRef, useCallback, useEffect, useImperativeHandle,
-  useRef, useState,
+  useRef, useState, type RefObject,
 } from "react";
 import type { AdbSession } from "@/lib/adb-client";
 import { getAdbClient, type AdbClient } from "@/lib/adb-client";
 import { useRootMode } from "@/lib/use-root-mode";
+import { SplitHandle, useSplitWidth } from "@/components/SplitHandle";
 import { LinuxFileType } from "@yume-chan/adb";
 
 // ── Public ref contract ────────────────────────────────────────────────────
@@ -215,6 +216,18 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
      * one, or back).
      */
     const rootMode = useRootMode();
+
+    // The command palette column can be dragged wider or narrower.
+    const split = useSplitWidth({
+      key: "terminal",
+      initial: 280,
+      min: 180,
+      max: 560,
+      // CSS may clamp the column on a narrow window — drag from the
+      // width the column actually has, not the one we asked for.
+      getBaseWidth: () => sidebarRef.current?.offsetWidth ?? 0,
+    });
+    const sidebarRef = useRef<HTMLElement>(null);
 
     // ── Imperative handle ────────────────────────────────────────────────
     //
@@ -438,9 +451,13 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
           macOS-style top edge — window content flows directly from
           the titlebar down.
         */}
-        <div className={`shell-panel-body${sidebarOpen ? "" : " sidebar-closed"}`}>
+        <div
+          className={`shell-panel-body${sidebarOpen ? "" : " sidebar-closed"}`}
+          style={sidebarOpen ? ({ "--shell-split-w": `${split.width}px` } as React.CSSProperties) : undefined}
+        >
           {sidebarOpen && (
             <TerminalSidebar
+              sidebarRef={sidebarRef}
               session={session}
               onRunCommand={(cmd) => {
                 const w = writerRef.current;
@@ -455,6 +472,17 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
             ref={containerRef}
             className="xterm-container panel-fill"
           />
+          {sidebarOpen && (
+            <SplitHandle
+              anchorRef={sidebarRef}
+              onDragStart={split.onDragStart}
+              onDrag={split.onDrag}
+          onNudge={split.onNudge}
+              onDragEnd={split.onDragEnd}
+              onReset={split.onReset}
+              label="Resize the terminal sidebar"
+            />
+          )}
         </div>
       </section>
     );
@@ -466,14 +494,16 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
 interface SidebarProps {
   session: AdbSession;
   onRunCommand(cmd: string): void;
+  /** The sidebar element, so the divider can track its real edge. */
+  sidebarRef: RefObject<HTMLElement | null>;
 }
 
-function TerminalSidebar({ session, onRunCommand }: SidebarProps) {
+function TerminalSidebar({ session, onRunCommand, sidebarRef }: SidebarProps) {
   const [tab, setTab] = useState<Kind | "commands">("commands");
   const adb = getAdbClient();
 
   return (
-    <aside className="shell-sidebar">
+    <aside className="shell-sidebar" ref={sidebarRef}>
       <nav className="shell-sidebar-tabs" role="tablist">
         <TabBtn active={tab === "commands"} onClick={() => setTab("commands")}>⚡ Commands</TabBtn>
         <TabBtn active={tab === "script"}  onClick={() => setTab("script")}>📜 Scripts</TabBtn>

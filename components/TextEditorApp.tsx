@@ -19,9 +19,10 @@
 // bundle small.
 
 import {
-  useCallback, useEffect, useMemo, useRef, useState,
+  useCallback, useEffect, useMemo, useRef, useState, type RefObject,
 } from "react";
 import type { AdbSession } from "@/lib/adb-client";
+import { SplitHandle, useSplitWidth } from "@/components/SplitHandle";
 import { LinuxFileType } from "@yume-chan/adb";
 
 interface Props {
@@ -109,6 +110,16 @@ async function streamToBlob(stream: ReadableStream<Uint8Array>): Promise<Blob> {
 
 export function TextEditorApp({ session, initialPath }: Props): React.JSX.Element {
   const [source, setSource] = useState<Source>("local");
+
+  // The file-list column can be dragged wider or narrower.
+  const split = useSplitWidth({
+    key: "editor",
+    initial: 240,
+    min: 160,
+    max: 520,
+    getBaseWidth: () => sidebarRef.current?.offsetWidth ?? 0,
+  });
+  const sidebarRef = useRef<HTMLElement>(null);
 
   // ── Local files state ──────────────────────────────────────────────────
   const [localFiles, setLocalFiles] = useState<LocalFile[]>(() => loadLocalFiles());
@@ -438,7 +449,7 @@ export function TextEditorApp({ session, initialPath }: Props): React.JSX.Elemen
 
       {/* ── Body: file list + editor ─────────────────────────────── */}
       <div className="editor-body">
-        <aside className="editor-sidebar">
+        <aside className="editor-sidebar" ref={sidebarRef} style={{ flexBasis: split.width }}>
           {source === "local" ? (
             <LocalList files={localFiles} open={open} onOpen={openLocal} onDelete={deleteLocal} />
           ) : (
@@ -456,6 +467,16 @@ export function TextEditorApp({ session, initialPath }: Props): React.JSX.Elemen
             />
           )}
         </aside>
+
+        <SplitHandle
+          anchorRef={sidebarRef}
+          onDragStart={split.onDragStart}
+          onDrag={split.onDrag}
+          onNudge={split.onNudge}
+          onDragEnd={split.onDragEnd}
+          onReset={split.onReset}
+          label="Resize the file list column"
+        />
 
         <main className="editor-main">
           {open ? (
