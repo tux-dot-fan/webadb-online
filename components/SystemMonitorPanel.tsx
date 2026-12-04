@@ -123,6 +123,42 @@ const INTERVAL_OPTIONS = [
  */
 const WINDOW_SEC = 100;
 
+/**
+ * One tick's readings, kept for the export.
+ *
+ * The charts only hold `WINDOW_SEC` of history — enough to draw, not
+ * enough to hand someone. This log keeps every tick since the panel
+ * opened, so an export can cover the whole session.
+ */
+interface LogSample {
+  /** Epoch milliseconds. */
+  t: number;
+  /** Per-core percentages, or null on the first tick (nothing to diff). */
+  cpu: number[] | null;
+  cpuTotal: number | null;
+  mem: MemoryInfo | null;
+  net: { rxRate: number; txRate: number } | null;
+  disk: { readRate: number; writeRate: number } | null;
+  powerMw: number | null;
+}
+
+/**
+ * How many ticks the log holds. At 1 s that is 10 hours; the charts only
+ * ever look at the last 100 s, so this exists purely for the export.
+ */
+const LOG_MAX = 36_000;
+
+/** Which dimensions the export dialog can include. */
+type ExportDim = "cpu" | "memory" | "network" | "disk" | "power";
+
+const EXPORT_DIMS: { key: ExportDim; label: string; hint: string }[] = [
+  { key: "cpu", label: "CPU", hint: "Total, plus one column per core" },
+  { key: "memory", label: "Memory", hint: "Used, available, free, buffers, cached, dirty, swap" },
+  { key: "network", label: "Network", hint: "Bytes per second, both directions" },
+  { key: "disk", label: "Disk", hint: "Bytes per second read and written" },
+  { key: "power", label: "Power", hint: "Milliwatts, where the device reports it" },
+];
+
 /** The x-axis captions for a `WINDOW_SEC` window. */
 const WINDOW_LABELS = [
   `${WINDOW_SEC}s ago`,
@@ -298,6 +334,13 @@ export function SystemMonitorPanel({ session }: Props) {
   const [paused, setPaused] = useState(false);
 
   /**
+   * Every tick since this device was opened, for the export. A ref
+   * because nothing renders from it — the dialog reads it when it opens.
+   */
+  const logRef = useRef<LogSample[]>([]);
+  const [exportOpen, setExportOpen] = useState(false);
+
+  /**
    * Which metric blocks are shown. `null` until the saved prefs have
    * been read — the first render has to match the prerendered HTML, so
    * the defaults are used until then.
@@ -373,6 +416,9 @@ export function SystemMonitorPanel({ session }: Props) {
     prevDiskRef.current = null;
     // The new device may expose its power a different way — probe again.
     powerProbeRef.current = null;
+    // The log describes the previous device; it must not end up in this
+    // device's export.
+    logRef.current = [];
   }, [session]);
 
   /**
@@ -460,12 +506,17 @@ export function SystemMonitorPanel({ session }: Props) {
     const dtSec = prevAtRef.current ? (now - prevAtRef.current) / 1000 : 0;
     prevAtRef.current = now;
 
+    // Kept out here so the log below can pick them up.
+    let netSample: { rxRate: number; txRate: number } | null = null;
+    let diskSample: { readRate: number; writeRate: number } | null = null;
+
     // ── Optional sources: each one fails on its own ───────────────────────
     if (netRes.status === "fulfilled" && netRes.value) {
       setNetError(null);
       const net = computeNetworkRates(prevNetRef.current, netRes.value, dtSec);
       prevNetRef.current = netRes.value;
       setNetNow(net);
+      if (dtSec > 0) netSample = net;
       // The first tick has no previous sample, so there is no rate yet —
       // pushing a zero would draw a false dip at the left edge.
       if (dtSec > 0) setNetHistory((prev) => push(prev, net));
@@ -480,6 +531,7 @@ export function SystemMonitorPanel({ session }: Props) {
       const disk = computeDiskRates(prevDiskRef.current, diskRes.value, dtSec);
       prevDiskRef.current = diskRes.value;
       setDiskNow(disk);
+      if (dtSec > 0) diskSample = disk;
       if (dtSec > 0) setDiskHistory((prev) => push(prev, disk));
     } else if (diskRes.status === "rejected") {
       const msg = errText(diskRes.reason);
@@ -502,6 +554,22 @@ export function SystemMonitorPanel({ session }: Props) {
       const row = pcts.map((v) => v ?? 0);
       setCpuHistory((prev) => push(prev, row));
       setMemHistory((prev) => push(prev, memSample(nextMem)));
+
+      // The chart buffer is a window; the log is the whole session.
+      const log = logRef.current;
+      log.push({
+        t: now,
+        cpu: row,
+        cpuTotal: row.reduce((a, b) => a + b, 0) / Math.max(1, row.length),
+        mem: nextMem,
+        net: netSample,
+        disk: diskSample,
+        powerMw:
+          powerRes.status === "fulfilled" && powerRes.value
+            ? powerRes.value.milliwatts
+            : null,
+      });
+      if (log.length > LOG_MAX) log.shift();
     }
   }, []);
 
@@ -614,6 +682,14 @@ export function SystemMonitorPanel({ session }: Props) {
           >
             ↻
           </button>
+          <button
+            type="button"
+            onClick={() => setExportOpen(true)}
+            title="Export the recorded data as a file"
+            hidden={tab !== "general"}
+          >
+            Export
+          </button>
           <span className="monitor-stamp" title={lastUpdate ? new Date(lastUpdate).toLocaleTimeString() : "—"}>
             {lastUpdate ? `${Math.max(0, Math.round((Date.now() - lastUpdate) / 1000))}s ago` : "—"}
           </span>
@@ -649,6 +725,9 @@ export function SystemMonitorPanel({ session }: Props) {
           onToggleMetric={toggleMetric}
           onToggleMemDetails={toggleMemDetails}
         />
+      )}
+      {exportOpen && (
+        <ExportDialog log={logRef.current} onClose={() => setExportOpen(false)} />
       )}
       {tab === "processes" && (
         <ProcessesTab
@@ -1266,6 +1345,340 @@ function Bar({ value }: { value: number }) {
         style={{ width: `${v}%` }}
         data-level={v >= 80 ? "high" : v >= 50 ? "mid" : "low"}
       />
+    </div>
+  );
+}
+
+// ── Export ──────────────────────────────────────────────────────────────────
+
+/** A number for a CSV cell: empty when there is no reading, never `NaN`. */
+function cell(v: number | null | undefined, digits = 1): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return "";
+  return v.toFixed(digits);
+}
+
+function csvCell(s: string): string {
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** One decimal place — a percentage with 16 digits helps nobody. */
+function round1(v: number | null): number | null {
+  if (v === null || !Number.isFinite(v)) return null;
+  return Math.round(v * 10) / 10;
+}
+
+/** "3m 24s", "1h 12m" — the session length as a person reads it. */
+function fmtDuration(sec: number): string {
+  if (sec < 60) return `${Math.round(sec)}s`;
+  const m = Math.floor(sec / 60);
+  const s = Math.round(sec % 60);
+  if (m < 60) return s ? `${m}m ${s}s` : `${m}m`;
+  const h = Math.floor(m / 60);
+  return `${h}h ${m % 60}m`;
+}
+
+function fileStamp(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return (
+    `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}` +
+    `-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`
+  );
+}
+
+function downloadText(name: string, text: string, mime: string) {
+  const blob = new Blob([text], { type: `${mime};charset=utf-8` });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // The click reads the blob asynchronously; revoking straight away can
+  // cancel the download in some browsers.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * One row per tick, one column per reading — the shape a spreadsheet
+ * wants. Columns for the dimensions that were not chosen are left out
+ * entirely rather than filled with blanks.
+ */
+function buildCsv(samples: LogSample[], dims: Set<ExportDim>): string {
+  const cores = samples.reduce((m, s) => Math.max(m, s.cpu?.length ?? 0), 0);
+  const header = ["timestamp_iso", "timestamp_ms", "elapsed_s"];
+  if (dims.has("cpu")) {
+    header.push("cpu_total_pct");
+    for (let i = 0; i < cores; i++) header.push(`cpu${i}_pct`);
+  }
+  if (dims.has("memory")) {
+    header.push(
+      "mem_total_kb", "mem_used_kb", "mem_available_kb", "mem_free_kb",
+      "mem_buffers_kb", "mem_cached_kb", "mem_dirty_kb",
+      "swap_total_kb", "swap_used_kb",
+    );
+  }
+  if (dims.has("network")) header.push("net_rx_bps", "net_tx_bps");
+  if (dims.has("disk")) header.push("disk_read_bps", "disk_write_bps");
+  if (dims.has("power")) header.push("power_mw");
+
+  const first = samples[0].t;
+  const rows = samples.map((s) => {
+    const row: string[] = [
+      new Date(s.t).toISOString(),
+      String(s.t),
+      cell((s.t - first) / 1000),
+    ];
+    if (dims.has("cpu")) {
+      row.push(cell(s.cpuTotal));
+      for (let i = 0; i < cores; i++) row.push(cell(s.cpu?.[i] ?? null));
+    }
+    if (dims.has("memory")) {
+      const m = s.mem;
+      row.push(
+        cell(m?.total, 0),
+        cell(m ? m.total - m.available : null, 0),
+        cell(m?.available, 0),
+        cell(m?.free, 0),
+        cell(m?.buffers, 0),
+        cell(m?.cached, 0),
+        cell(m?.dirty, 0),
+        cell(m?.swapTotal, 0),
+        cell(m ? Math.max(0, m.swapTotal - m.swapFree) : null, 0),
+      );
+    }
+    if (dims.has("network")) {
+      row.push(cell(s.net?.rxRate, 0), cell(s.net?.txRate, 0));
+    }
+    if (dims.has("disk")) {
+      row.push(cell(s.disk?.readRate, 0), cell(s.disk?.writeRate, 0));
+    }
+    if (dims.has("power")) row.push(cell(s.powerMw, 0));
+    return row.map(csvCell).join(",");
+  });
+  return [header.map(csvCell).join(","), ...rows].join("\n") + "\n";
+}
+
+/** The same rows, nested — easier to feed to something that is not a
+ *  spreadsheet. A missing reading is `null`, not zero. */
+function buildJson(samples: LogSample[], dims: Set<ExportDim>): string {
+  const first = samples[0].t;
+  const out = samples.map((s) => {
+    const o: Record<string, unknown> = {
+      timestamp: new Date(s.t).toISOString(),
+      elapsed_s: Math.round((s.t - first) / 100) / 10,
+    };
+    if (dims.has("cpu")) {
+      o.cpu = s.cpu
+        ? { total_pct: round1(s.cpuTotal), cores_pct: s.cpu.map(round1) }
+        : null;
+    }
+    if (dims.has("memory")) {
+      o.memory = s.mem
+        ? {
+            total_kb: s.mem.total,
+            used_kb: s.mem.total - s.mem.available,
+            available_kb: s.mem.available,
+            free_kb: s.mem.free,
+            buffers_kb: s.mem.buffers,
+            cached_kb: s.mem.cached,
+            dirty_kb: s.mem.dirty,
+            swap_total_kb: s.mem.swapTotal,
+            swap_used_kb: Math.max(0, s.mem.swapTotal - s.mem.swapFree),
+          }
+        : null;
+    }
+    if (dims.has("network")) {
+      o.network = s.net ? { rx_bps: s.net.rxRate, tx_bps: s.net.txRate } : null;
+    }
+    if (dims.has("disk")) {
+      o.disk = s.disk ? { read_bps: s.disk.readRate, write_bps: s.disk.writeRate } : null;
+    }
+    if (dims.has("power")) o.power_mw = s.powerMw;
+    return o;
+  });
+  return JSON.stringify(out, null, 2);
+}
+
+/**
+ * The export sheet: which dimensions, how far back, and in what shape.
+ *
+ * The range defaults to the whole session — that is what people mean by
+ * "export what you have recorded" — and the shorter spans exist so a
+ * long session can be sliced without editing the file afterwards.
+ */
+function ExportDialog({ log, onClose }: { log: LogSample[]; onClose: () => void }) {
+  const [dims, setDims] = useState<Record<ExportDim, boolean>>({
+    cpu: true,
+    memory: true,
+    network: true,
+    disk: true,
+    power: true,
+  });
+  const [range, setRange] = useState<string>("all");
+  const [format, setFormat] = useState<"csv" | "json">("csv");
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const first = log.length ? log[0].t : 0;
+  const last = log.length ? log[log.length - 1].t : 0;
+  const spanSec = first ? Math.max(0, (last - first) / 1000) : 0;
+  const picked =
+    range === "all"
+      ? log
+      : log.filter((s) => s.t >= last - Number(range) * 1000);
+  const pickedSec = picked.length ? (picked[picked.length - 1].t - picked[0].t) / 1000 : 0;
+  const anyDim = EXPORT_DIMS.some((d) => dims[d.key]);
+  const canExport = picked.length > 0 && anyDim;
+
+  function doExport() {
+    const set = new Set(
+      EXPORT_DIMS.filter((d) => dims[d.key]).map((d) => d.key),
+    );
+    const isCsv = format === "csv";
+    const text = isCsv ? buildCsv(picked, set) : buildJson(picked, set);
+    downloadText(
+      `system-monitor-${fileStamp()}.${isCsv ? "csv" : "json"}`,
+      text,
+      isCsv ? "text/csv" : "application/json",
+    );
+    onClose();
+  }
+
+  return (
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sm-export-title"
+      onClick={onClose}
+    >
+      <div className="modal-window sm-export" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-titlebar">
+          <span className="modal-title-icon" aria-hidden="true">⤓</span>
+          <span id="sm-export-title" className="modal-title">
+            Export recorded data
+          </span>
+          <button
+            type="button"
+            className="window-ctrl window-ctrl-close modal-close"
+            onClick={onClose}
+            aria-label="Close"
+          />
+        </div>
+
+        <div className="modal-body">
+          <p className="sm-export-lede">
+            {log.length === 0 ? (
+              <>Nothing has been recorded yet — the first sample arrives on
+              the next refresh.</>
+            ) : (
+              <>
+                Recording since{" "}
+                <strong>{new Date(first).toLocaleTimeString()}</strong> —{" "}
+                {fmtDuration(spanSec)}, {log.length} sample
+                {log.length === 1 ? "" : "s"}.
+              </>
+            )}
+          </p>
+
+          <div className="sm-export-group">
+            <div className="sm-export-group-title">Dimensions</div>
+            {EXPORT_DIMS.map((d) => (
+              <label key={d.key} className="sm-export-dim">
+                <input
+                  type="checkbox"
+                  checked={dims[d.key]}
+                  onChange={(e) =>
+                    setDims((prev) => ({ ...prev, [d.key]: e.target.checked }))
+                  }
+                />
+                <span className="sm-export-dim-text">
+                  <span className="sm-export-dim-label">{d.label}</span>
+                  <span className="sm-export-dim-hint">{d.hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+
+          <div className="sm-export-group">
+            <div className="sm-export-group-title">Range</div>
+            <div className="sm-export-row">
+              <select
+                value={range}
+                onChange={(e) => setRange(e.target.value)}
+                aria-label="How far back to export"
+              >
+                <option value="all">
+                  Everything recorded ({fmtDuration(spanSec)})
+                </option>
+                <option value="60">Last minute</option>
+                <option value="300">Last 5 minutes</option>
+                <option value="900">Last 15 minutes</option>
+                <option value="3600">Last hour</option>
+              </select>
+              <span className="muted sm-export-count">
+                {picked.length} sample{picked.length === 1 ? "" : "s"}
+                {picked.length > 0 && ` · ${fmtDuration(pickedSec)}`}
+              </span>
+            </div>
+          </div>
+
+          <div className="sm-export-group">
+            <div className="sm-export-group-title">Format</div>
+            <div className="monitor-seg" role="group" aria-label="Export format">
+              <button
+                type="button"
+                className={`monitor-seg-btn${format === "csv" ? " is-active" : ""}`}
+                onClick={() => setFormat("csv")}
+                aria-pressed={format === "csv"}
+              >
+                CSV
+              </button>
+              <button
+                type="button"
+                className={`monitor-seg-btn${format === "json" ? " is-active" : ""}`}
+                onClick={() => setFormat("json")}
+                aria-pressed={format === "json"}
+              >
+                JSON
+              </button>
+            </div>
+            <p className="sm-export-note">
+              {format === "csv"
+                ? "One row per sample, one column per reading — opens in a spreadsheet."
+                : "The same rows as nested objects; a missing reading is null, not zero."}
+            </p>
+          </div>
+        </div>
+
+        <div className="modal-foot">
+          <button type="button" className="ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="primary"
+            onClick={doExport}
+            disabled={!canExport}
+            title={
+              !anyDim
+                ? "Pick at least one dimension"
+                : picked.length === 0
+                  ? "Nothing recorded in this range"
+                  : undefined
+            }
+          >
+            Export
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

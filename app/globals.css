@@ -2439,6 +2439,129 @@ section.panel .panel-desc {
   font-variant-numeric: tabular-nums;
 }
 
+/* ── System Monitor export sheet ───────────────────────────────────────
+   The dialog is the shared .modal-* window; these are the rows inside
+   it. Kept close to the monitor's own type scale so it does not read
+   as a different app. */
+
+.sm-export .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sm-export-lede {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.sm-export-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sm-export-group-title {
+  font-size: 0.82em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+.sm-export-dim {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 5px 6px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.sm-export-dim:hover {
+  background: var(--bg);
+}
+
+.sm-export-dim input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+  border: 1.5px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  display: grid;
+  place-content: center;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+
+.sm-export-dim input[type="checkbox"]::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  transform: scale(0);
+  transition: transform 0.1s ease-in-out;
+  background: #fff;
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+}
+
+.sm-export-dim input[type="checkbox"]:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.sm-export-dim input[type="checkbox"]:checked::after {
+  transform: scale(1);
+}
+
+.sm-export-dim-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sm-export-dim-label {
+  font-weight: 500;
+}
+
+.sm-export-dim-hint {
+  font-size: 0.86em;
+  color: var(--text-dim);
+}
+
+.sm-export-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sm-export-row select {
+  padding: 5px 9px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92em;
+  cursor: pointer;
+}
+
+.sm-export-count {
+  font-size: 0.88em;
+  font-variant-numeric: tabular-nums;
+}
+
+.sm-export-note {
+  margin: 2px 0 0;
+  font-size: 0.86em;
+  color: var(--text-dim);
+}
+
 /* The rubber-band rectangle. Absolutely positioned inside .fm-main, so
    it scrolls with the content instead of floating over the viewport. */
 .fm-marquee {
