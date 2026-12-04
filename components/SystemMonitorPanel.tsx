@@ -147,26 +147,55 @@ function fmtPower(milliwatts: number): string {
 /**
  * A one-line explanation of where the power figure comes from — which
  * supply and which formula — so the number is not a black box.
+ *
+ * The wording has to be honest about *what* is being measured: the
+ * battery measures the whole device, while a powercap zone only covers
+ * one power domain (usually the CPU cluster).
  */
 function describePowerSource(
   source: PowerSource | null,
   sample: PowerSample | null,
 ): string {
   if (!source) return "Looking for a power sensor…";
-  const how =
-    source.method === "power_now"
-      ? "power_now"
-      : `${source.currentField} × ${source.voltageField}`;
+
+  let how: string;
+  let where: string;
+  if (source.method === "powercap") {
+    const names = (source.zones ?? []).map((z) => z.name);
+    const shown =
+      names.length > 3
+        ? `${names.slice(0, 3).join(", ")} … (${names.length} zones)`
+        : names.join(", ");
+    how = source.zones?.every((z) => z.maxEnergyRangeUj !== null)
+      ? "energy counter"
+      : "power_uw";
+    where = `powercap ${shown}`;
+  } else {
+    where = source.supply;
+    how =
+      source.method === "power_now" || source.method === "power_avg"
+        ? source.field ?? source.method
+        : source.method === "energy_now"
+          ? "energy counter (µWh per second)"
+          : source.method === "charge_counter"
+            ? "charge counter × voltage"
+            : `${source.currentField} × ${source.voltageField}`;
+  }
+
   const readings = [
     sample?.currentMa != null ? `${sample.currentMa.toFixed(0)} mA` : null,
     sample?.voltageMv != null ? `${sample.voltageMv.toFixed(0)} mV` : null,
   ].filter(Boolean);
   const extra = readings.length ? ` (${readings.join(", ")})` : "";
+  const scope =
+    source.scope === "subsystem"
+      ? " — one power domain, not the whole device"
+      : "";
   const caveat =
     sample?.status === "Charging"
       ? " — charging, so this is the power into the battery, not the device's own draw"
       : "";
-  return `Source: ${source.supply} · ${how}${extra}${caveat}`;
+  return `Source: ${where} · ${how}${extra}${scope}${caveat}`;
 }
 
 /**

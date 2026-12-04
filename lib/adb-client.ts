@@ -116,6 +116,12 @@ export class AdbClient {
   private session: AdbSession | null = null;
   private listeners = new Set<(s: ConnectionState) => void>();
   private state: ConnectionState = { kind: "disconnected" };
+  /**
+   * The previous reading of the power counter, for the methods that
+   * publish a running total and have to be differenced over time.
+   */
+  private powerPrev: { key: string; values: number[]; at: number } | null =
+    null;
 
   isSupported(): boolean {
     return typeof navigator !== "undefined" && "usb" in navigator;
@@ -284,6 +290,8 @@ export class AdbClient {
     const s = this.session;
     if (!s) return;
     this.session = null;
+    // The counters belonged to that device.
+    this.powerPrev = null;
     try {
       await s.adb.close();
     } catch {
@@ -693,23 +701,42 @@ export class AdbClient {
    * Find out how this device publishes its power draw.
    *
    * This is a one-off probe: it dumps every power supply the device
-   * exposes, then picks the best one. The caller is expected to remember
-   * the answer and read that source from then on, instead of paying for
-   * the full dump on every poll.
+   * exposes plus the kernel's powercap zones, then picks the best one.
+   * The caller is expected to remember the answer and read that source
+   * from then on, instead of paying for the full dump on every poll.
    *
    * Returns null when the device exposes nothing usable.
    */
   async probePowerSource(): Promise<PowerSource | null> {
     const s = this.requireSession();
+    // A new probe means a new source, so the counter we were differencing
+    // belongs to the previous one.
+    this.powerPrev = null;
     const out = await spawnText(s.adb, [
-      'for d in /sys/class/power_supply/*; do n=${d##*/}; ' +
-        "for f in current_now current_average voltage_now voltage_average " +
-        "power_now power_avg capacity status; do " +
-        "v=$(cat $d/$f 2>/dev/null); " +
+      "for d in /sys/class/power_supply/*; do n=${d##*/}; " +
+        "for f in current_now current_avg current_average voltage_now " +
+        "voltage_avg voltage_average power_now power_avg energy_now " +
+        "energy_avg charge_counter capacity status type; do " +
+        'v=$(cat $d/$f 2>/dev/null); ' +
         'if [ -n "$v" ]; then echo "$n $f=$v"; fi; done; ' +
-        'cat $d/uevent 2>/dev/null | sed "s/^POWER_SUPPLY_/$n /"; done; exit 0',
+        'cat $d/uevent 2>/dev/null | sed "s/^POWER_SUPPLY_/$n /"; done; ' +
+        // The powercap class directory is spelled "power_cap" in the
+        // kernel, but the ABI document says "powercap" — try both, and
+        // the virtual device tree as the last resort.
+        "R=/sys/class/power_cap; [ -d $R ] || R=/sys/class/powercap; " +
+        "[ -d $R ] || R=/sys/devices/virtual/powercap; " +
+        'for c in $R/*; do [ -d "$c" ] || continue; ' +
+        'for z in "$c"/*; do [ -d "$z" ] || continue; ' +
+        'echo "PC $z ${c##*/} ${z##*/} ' +
+        'name=$(cat $z/name 2>/dev/null) ' +
+        'energy_uj=$(cat $z/energy_uj 2>/dev/null) ' +
+        'max=$(cat $z/max_energy_range_uj 2>/dev/null) ' +
+        'power_uw=$(cat $z/power_uw 2>/dev/null)"; done; done; exit 0',
     ]);
-    return pickPowerSource(parsePowerSupplies(out));
+    return pickPowerSource(
+      parsePowerSupplies(out),
+      parsePowercapZones(out),
+    );
   }
 
   /**
@@ -718,23 +745,36 @@ export class AdbClient {
    *
    * Only the files that source needs are read, so this is one small
    * command per poll.
+   *
+   * The counter-based methods (`energy_now`, `charge_counter`, the
+   * powercap energy counters) publish a running total rather than a
+   * figure, so they are differenced against the previous reading: the
+   * first reading after the probe has nothing to compare with and
+   * returns null.
    */
   async readPower(source: PowerSource): Promise<PowerSample | null> {
+    if (source.method === "powercap") {
+      return this.readPowercap(source);
+    }
     const s = this.requireSession();
     // The supply name comes from the device's own directory listing, but
     // it ends up in a shell command — keep it to safe characters.
     const supply = source.supply.replace(/[^A-Za-z0-9_-]/g, "");
     if (!supply) return null;
 
-    const fields =
-      source.method === "power_now"
-        ? ["power_now", "status", "capacity"]
-        : [
-            source.currentField ?? "current_now",
-            source.voltageField ?? "voltage_now",
-            "status",
-            "capacity",
-          ];
+    const fields: string[] =
+      source.method === "power_now" || source.method === "power_avg"
+        ? [source.field ?? "power_now", "voltage_now", "status", "capacity"]
+        : source.method === "energy_now"
+          ? [source.field ?? "energy_now", "voltage_now", "status", "capacity"]
+          : source.method === "charge_counter"
+            ? ["charge_counter", "voltage_now", "status", "capacity"]
+            : [
+                source.currentField ?? "current_now",
+                source.voltageField ?? "voltage_now",
+                "status",
+                "capacity",
+              ];
     const base = `/sys/class/power_supply/${supply}`;
     const cmd =
       `for f in ${fields.join(" ")}; do ` +
@@ -757,32 +797,179 @@ export class AdbClient {
       capacityRaw !== null && capacityRaw >= 0 && capacityRaw <= 100
         ? capacityRaw
         : null;
+    const voltage = num(rec.voltage_now);
+    const voltageMv = voltage === null ? null : voltage / 1000;
 
-    if (source.method === "power_now") {
-      const power = num(rec.power_now);
+    if (source.method === "power_now" || source.method === "power_avg") {
+      const power = num(rec[source.field ?? "power_now"]);
       if (power === null) return null;
       return {
         // power_now is in microwatts.
         milliwatts: power / 1000,
         currentMa: null,
-        voltageMv: null,
+        voltageMv,
         status,
         capacity,
       };
     }
 
-    const current = num(rec[source.currentField ?? "current_now"]);
-    const voltage = num(rec[source.voltageField ?? "voltage_now"]);
-    if (current === null || voltage === null) return null;
+    if (source.method === "current_x_voltage") {
+      const current = num(rec[source.currentField ?? "current_now"]);
+      const volt = num(rec[source.voltageField ?? "voltage_now"]);
+      if (current === null || volt === null) return null;
+      return {
+        // current_now is in microamps, voltage_now in microvolts, so
+        // I × V is picojoules per second: milliwatts = I × V / 1e9.
+        milliwatts: (Math.abs(current) * volt) / 1e9,
+        currentMa: current / 1000,
+        voltageMv: volt / 1000,
+        status,
+        capacity,
+      };
+    }
+
+    if (source.method === "energy_now") {
+      const energy = num(rec[source.field ?? "energy_now"]);
+      if (energy === null) return null;
+      // µWh per second is 3.6 mW.
+      const rate = this.rateFromCounters(
+        `energy:${supply}:${source.field ?? "energy_now"}`,
+        [energy],
+        [null],
+        (d, dt) => (Math.abs(d[0]) / dt) * 3.6,
+      );
+      if (!rate) return null;
+      return {
+        milliwatts: rate.milliwatts,
+        currentMa: null,
+        voltageMv,
+        status,
+        capacity,
+      };
+    }
+
+    // charge_counter: µAh, so µAh per second is µA.
+    const charge = num(rec.charge_counter);
+    if (charge === null || voltage === null) return null;
+    const rate = this.rateFromCounters(
+      `charge:${supply}`,
+      [charge],
+      [null],
+      (d, dt) => (Math.abs(d[0]) / dt) * (voltage / 1e9),
+    );
+    if (!rate) return null;
     return {
-      // current_now is in microamps, voltage_now in microvolts, so
-      // I × V is picojoules per second: milliwatts = I × V / 1e9.
-      milliwatts: (Math.abs(current) * voltage) / 1e9,
-      currentMa: current / 1000,
-      voltageMv: voltage / 1000,
+      milliwatts: rate.milliwatts,
+      // The charge that went through the battery, turned into a current.
+      currentMa: rate.deltas[0] / 1000 / rate.dtSec,
+      voltageMv,
       status,
       capacity,
     };
+  }
+
+  /**
+   * Read the kernel's powercap zones.
+   *
+   * A zone publishes either an instantaneous `power_uw` or a running
+   * `energy_uj` counter (or both). The instantaneous one is used as it
+   * is; the counter is differenced against the previous reading.
+   */
+  private async readPowercap(source: PowerSource): Promise<PowerSample | null> {
+    const s = this.requireSession();
+    const zones = source.zones ?? [];
+    if (!zones.length) return null;
+    const cmd =
+      `for p in ${zones.map((z) => `"${z.path}"`).join(" ")}; do ` +
+      'echo "$p E=$(cat $p/energy_uj 2>/dev/null) ' +
+      'P=$(cat $p/power_uw 2>/dev/null)"; ' +
+      "done; exit 0";
+    const out = await spawnText(s.adb, [cmd]);
+
+    const energies: number[] = [];
+    const powers: number[] = [];
+    const wraps: (number | null)[] = [];
+    for (const raw of out.split("\n")) {
+      const line = raw.trim();
+      if (!line) continue;
+      const parts = line.split(/\s+/);
+      if (parts.length < 2) continue;
+      const zone = zones.find((z) => z.path === parts[0]);
+      if (!zone) continue;
+      const energy = num(parts[1]?.replace(/^E=/, ""));
+      const power = num(parts[2]?.replace(/^P=/, ""));
+      energies.push(energy ?? 0);
+      powers.push(power ?? 0);
+      wraps.push(zone.maxEnergyRangeUj);
+    }
+    if (!energies.length) return null;
+
+    // Instantaneous power figures first: no differencing needed.
+    if (powers.some((p) => p > 0)) {
+      const total = powers.reduce((a, b) => a + b, 0);
+      if (total > 0) {
+        return {
+          // power_uw is in microwatts.
+          milliwatts: total / 1000,
+          currentMa: null,
+          voltageMv: null,
+          status: null,
+          capacity: null,
+        };
+      }
+    }
+
+    // Otherwise the energy counters have to be differenced.
+    const rate = this.rateFromCounters(
+      `powercap:${zones.map((z) => z.path).join(",")}`,
+      energies,
+      wraps,
+      (d, dt) => (d.reduce((a, b) => a + b, 0) / dt) / 1000,
+    );
+    if (!rate) return null;
+    return {
+      milliwatts: rate.milliwatts,
+      currentMa: null,
+      voltageMv: null,
+      status: null,
+      capacity: null,
+    };
+  }
+
+  /**
+   * Difference a counter (or a set of counters) against the previous
+   * reading and turn it into a power figure.
+   *
+   * Returns null on the first reading — there is nothing to compare
+   * with yet — and when the result is not a sane power value, which is
+   * what a driver that reset its counter looks like.
+   */
+  private rateFromCounters(
+    key: string,
+    counters: number[],
+    wraps: (number | null)[],
+    toMilliwatts: (deltas: number[], dtSec: number) => number,
+  ): { milliwatts: number; deltas: number[]; dtSec: number } | null {
+    const now = Date.now();
+    const prev = this.powerPrev;
+    this.powerPrev = { key, values: counters, at: now };
+    if (!prev || prev.key !== key || prev.values.length !== counters.length) {
+      return null;
+    }
+    const dt = (now - prev.at) / 1000;
+    if (dt <= 0) return null;
+    const deltas = counters.map((c, i) => {
+      let d = c - prev.values[i];
+      const wrap = wraps[i];
+      // The energy counters are 32-bit and wrap around.
+      if (d < 0 && wrap) d += wrap;
+      return d;
+    });
+    const milliwatts = toMilliwatts(deltas, dt);
+    if (!Number.isFinite(milliwatts) || milliwatts < 0 || milliwatts > 100_000) {
+      return null;
+    }
+    return { milliwatts, deltas, dtSec: dt };
   }
 
   async getMemoryInfo(): Promise<MemoryInfo> {
@@ -2238,20 +2425,68 @@ function parseSysBlockStat(text: string): DiskCounters | null {
 /**
  * Where a device exposes its power draw, and how to read it.
  *
- * There is no single place to look: some ROMs publish a ready-made
- * `power_now` in microwatts, most only publish the battery current and
- * voltage and leave you to multiply them out, and the supply is not
- * always called "battery" (fuel gauges call themselves "bms").
+ * There is no single place to look, and no two phones agree on which
+ * one they publish:
+ *
+ * - some ROMs publish a ready-made `power_now` in microwatts;
+ * - most publish only the battery current and voltage and leave you to
+ *   multiply them out;
+ * - some publish an *energy counter* instead — `energy_now`, or the fuel
+ *   gauge's `charge_counter` — which has to be differenced over time
+ *   before it means anything;
+ * - and some publish nothing usable under `/sys/class/power_supply` at
+ *   all, but do expose the kernel's **powercap** counters, which measure
+ *   what a power domain (usually the CPU cluster) really consumed.
+ *
+ * The supply is not always called "battery" — fuel gauges call
+ * themselves "bms", and some ROMs use "batt".
+ *
+ * The units come from `include/linux/power_supply.h`: voltages, currents,
+ * charges, energies and times are in µV, µA, µAh, µWh and seconds unless
+ * stated otherwise.
  */
+export type PowerMethod =
+  /** `power_now` — microwatts, the device's own figure. */
+  | "power_now"
+  /** `power_avg` — microwatts, hardware-averaged. */
+  | "power_avg"
+  /** Instantaneous current × voltage. */
+  | "current_x_voltage"
+  /** An energy counter in µWh, differenced over time. */
+  | "energy_now"
+  /** The fuel gauge's charge counter in µAh, differenced over time. */
+  | "charge_counter"
+  /** The kernel's powercap counters, differenced over time. */
+  | "powercap";
+
 export interface PowerSource {
-  /** The power_supply name, e.g. "battery" or "bms". */
+  /** How the wattage is derived from the device's numbers. */
+  method: PowerMethod;
+  /** The power_supply name, e.g. "battery" or "bms"; empty for powercap. */
   supply: string;
-  /** How the wattage is derived from that supply. */
-  method: "power_now" | "current_x_voltage";
+  /** Which file holds the reading. */
+  field?: string;
   /** Which file holds the current, for the current_x_voltage method. */
   currentField?: string;
-  /** Which file holds the voltage, for the current_x_voltage method. */
+  /** Which file holds the voltage (charge_counter needs it). */
   voltageField?: string;
+  /** powercap only: the zones that make up the figure. */
+  zones?: PowercapZone[];
+  /**
+   * Whether the figure covers the whole device or only part of it.
+   * The battery measures the whole device; a powercap CPU zone does not.
+   */
+  scope: "device" | "subsystem";
+}
+
+/** One powercap power zone. */
+export interface PowercapZone {
+  /** Full sysfs directory, e.g. "/sys/class/power_cap/cpufreq/cpu0". */
+  path: string;
+  /** The zone's own name, e.g. "cpu0". */
+  name: string;
+  /** The energy counter's wrap-around range in microjoules. */
+  maxEnergyRangeUj: number | null;
 }
 
 /** One reading of the device's power draw. */
@@ -2276,6 +2511,17 @@ function num(v: string | undefined): number | null {
 }
 
 /**
+ * The current and voltage files to try, best first.
+ *
+ * `current_avg` / `voltage_avg` are the kernel's names; some vendor
+ * kernels spell them `current_average` / `voltage_average`, so both are
+ * tried — the average is the fallback for fuel gauges that only smooth
+ * their readings.
+ */
+const CURRENT_FIELDS = ["current_now", "current_avg", "current_average"];
+const VOLTAGE_FIELDS = ["voltage_now", "voltage_avg", "voltage_average"];
+
+/**
  * Parse the output of the power-supply enumeration into
  * supply → property map.
  *
@@ -2287,7 +2533,8 @@ function parsePowerSupplies(text: string): Map<string, Record<string, string>> {
   const out = new Map<string, Record<string, string>>();
   for (const raw of text.split("\n")) {
     const line = raw.trim();
-    if (!line) continue;
+    // The powercap lines share the output; they are parsed separately.
+    if (!line || line.startsWith("PC ")) continue;
     const sp = line.indexOf(" ");
     if (sp < 0) continue;
     const supply = line.slice(0, sp);
@@ -2307,64 +2554,275 @@ function parsePowerSupplies(text: string): Map<string, Record<string, string>> {
   return out;
 }
 
+
+/**
+ * A powercap zone as the probe found it, before one is chosen.
+ */
+interface RawPowercapZone {
+  /** Full sysfs directory of the zone. */
+  path: string;
+  /** The control type, e.g. "cpufreq" or "intel-rapl". */
+  control: string;
+  /** The zone's own name, e.g. "cpu0". */
+  name: string;
+  /** The energy counter, in microjoules. */
+  energyUj: number | null;
+  /** The energy counter's wrap-around range, in microjoules. */
+  maxEnergyRangeUj: number | null;
+  /** The instantaneous power figure, in microwatts. */
+  powerUw: number | null;
+}
+
+/**
+ * Parse the powercap zone lines of the probe.
+ *
+ * Each line looks like
+ *
+ *   PC /sys/class/power_cap/cpufreq/cpu0 cpufreq cpu0 name=cpu0 energy_uj=… max=… power_uw=…
+ *
+ * The control type is the directory under /sys/class/power_cap and the
+ * zone is the directory below that.
+ */
+function parsePowercapZones(text: string): RawPowercapZone[] {
+  const out: RawPowercapZone[] = [];
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line.startsWith("PC ")) continue;
+    const parts = line.split(/\s+/);
+    if (parts.length < 4) continue;
+    const rec: Record<string, string> = {};
+    for (const p of parts.slice(4)) {
+      const eq = p.indexOf("=");
+      if (eq < 0) continue;
+      const val = p.slice(eq + 1);
+      if (!val) continue;
+      rec[p.slice(0, eq).toLowerCase()] = val;
+    }
+    out.push({
+      path: parts[1],
+      control: parts[2],
+      name: rec.name ?? parts[3],
+      energyUj: num(rec.energy_uj),
+      maxEnergyRangeUj: num(rec.max),
+      powerUw: num(rec.power_uw),
+    });
+  }
+  return out;
+}
+
+/**
+ * How likely a supply is to be the phone's battery — lower is better.
+ *
+ * A supply that declares another type (USB, mains, wireless) measures
+ * the power flowing through the charger, not the device's own draw, so
+ * it gets rank 9 and is skipped.
+ */
+function supplyRank(name: string, rec: Record<string, string>): number {
+  const type = (rec.type ?? "").toLowerCase();
+  if (type === "battery") return 0;
+  const l = name.toLowerCase();
+  if (l === "battery" || l === "batt") return 1;
+  if (l === "bms") return 2;
+  if (l.includes("battery")) return 3;
+  if (type) return 9;
+  return 4;
+}
+
 /**
  * Choose the best power source out of what the device actually
  * published.
  *
- * The battery supply comes first: its power flow *is* the device's power
- * draw. Only if no battery-like supply exists do the other supplies
- * (usb, ac, wireless) get a look.
+ * The battery comes first: its power flow *is* the device's power draw.
+ * Only a battery measures that — a USB or mains supply measures the
+ * power going *in*, which is a different number entirely.
+ *
+ * The powercap counters are the fallback. They are real measurements,
+ * but they cover one power domain (usually the CPU cluster), not the
+ * whole device, so the UI has to say so.
  */
 function pickPowerSource(
   supplies: Map<string, Record<string, string>>,
+  zones: RawPowercapZone[],
 ): PowerSource | null {
-  const rank = (n: string): number => {
-    const l = n.toLowerCase();
-    if (l === "battery" || l === "batt") return 0;
-    if (l === "bms") return 1;
-    if (l.includes("battery")) return 2;
-    return 3;
-  };
-  const names = [...supplies.keys()].sort(
-    (a, b) => rank(a) - rank(b) || a.localeCompare(b),
-  );
+  const names = [...supplies.keys()].sort((a, b) => {
+    const ra = supplyRank(a, supplies.get(a)!);
+    const rb = supplyRank(b, supplies.get(b)!);
+    return ra - rb || a.localeCompare(b);
+  });
 
   for (const supply of names) {
+    const rank = supplyRank(supply, supplies.get(supply)!);
+    // A charger or a USB port measures the wrong thing.
+    if (rank >= 9) continue;
     const rec = supplies.get(supply)!;
-    const power = num(rec.power_now);
-    const current =
-      num(rec.current_now) !== null
-        ? { field: "current_now", value: num(rec.current_now)! }
-        : num(rec.current_average) !== null
-          ? { field: "current_average", value: num(rec.current_average)! }
-          : null;
-    const voltage =
-      num(rec.voltage_now) !== null
-        ? { field: "voltage_now", value: num(rec.voltage_now)! }
-        : num(rec.voltage_average) !== null
-          ? { field: "voltage_average", value: num(rec.voltage_average)! }
-          : null;
-    const hasPair = current !== null && voltage !== null;
 
-    // `power_now` is the device's own figure, so prefer it — unless it
-    // reads zero while a current/voltage pair is available, which is
-    // what unimplemented power_now files look like.
-    if (power !== null && (power > 0 || !hasPair)) {
-      return { supply, method: "power_now" };
-    }
-    if (hasPair) {
+    // The device's own figure beats anything we work out ourselves.
+    const power = num(rec.power_now);
+    if (power !== null && power > 0) {
       return {
+        method: "power_now",
         supply,
-        method: "current_x_voltage",
-        currentField: current!.field,
-        voltageField: voltage!.field,
+        field: "power_now",
+        scope: "device",
       };
     }
-    if (power !== null) {
-      return { supply, method: "power_now" };
+    const powerAvg = num(rec.power_avg);
+    if (powerAvg !== null && powerAvg > 0) {
+      return {
+        method: "power_avg",
+        supply,
+        field: "power_avg",
+        scope: "device",
+      };
+    }
+
+    // Instantaneous current × voltage.
+    //
+    // A current of exactly zero is what a fuel gauge that is not
+    // reporting looks like, so a non-zero reading wins over it — and
+    // over the counters below, which need a tick to produce a figure.
+    const pair = (nonZeroOnly: boolean) => {
+      for (const cf of CURRENT_FIELDS) {
+        const current = num(rec[cf]);
+        if (current === null) continue;
+        if (nonZeroOnly && current === 0) continue;
+        for (const vf of VOLTAGE_FIELDS) {
+          if (num(rec[vf]) === null) continue;
+          return { cf, vf };
+        }
+      }
+      return null;
+    };
+    const live = pair(true);
+    if (live) {
+      return {
+        method: "current_x_voltage",
+        supply,
+        currentField: live.cf,
+        voltageField: live.vf,
+        scope: "device",
+      };
+    }
+
+    // An energy counter: the energy that went through the battery.
+    const energyField = num(rec.energy_now) !== null ? "energy_now" : null;
+    if (energyField) {
+      return {
+        method: "energy_now",
+        supply,
+        field: energyField,
+        scope: "device",
+      };
+    }
+    if (num(rec.energy_avg) !== null) {
+      return {
+        method: "energy_now",
+        supply,
+        field: "energy_avg",
+        scope: "device",
+      };
+    }
+
+    // The fuel gauge's charge counter, turned into a current.
+    if (num(rec.charge_counter) !== null && num(rec.voltage_now) !== null) {
+      return {
+        method: "charge_counter",
+        supply,
+        field: "charge_counter",
+        voltageField: "voltage_now",
+        scope: "device",
+      };
+    }
+
+    // A zero current is still what the device reports — better than
+    // nothing at all.
+    const zero = pair(false);
+    if (zero) {
+      return {
+        method: "current_x_voltage",
+        supply,
+        currentField: zero.cf,
+        voltageField: zero.vf,
+        scope: "device",
+      };
+    }
+  }
+
+  return pickPowercapSource(zones);
+}
+
+/**
+ * Prefer a power domain that covers the battery, then a CPU package.
+ */
+function controlRank(control: string): number {
+  const l = control.toLowerCase();
+  if (l.includes("battery") || l.includes("psys")) return 0;
+  if (l.includes("rapl")) return 1;
+  return 2;
+}
+
+/**
+ * Pick the powercap zones to use, if the device has them.
+ *
+ * Only the *top* zones of a control type are used: the kernel nests a
+ * zone's sub-zones inside it (a RAPL package holds its core and uncore
+ * sub-zones), and adding both levels would count the same energy twice.
+ */
+function pickPowercapSource(zones: RawPowercapZone[]): PowerSource | null {
+  const byControl = new Map<string, RawPowercapZone[]>();
+  for (const z of zones) {
+    const list = byControl.get(z.control) ?? [];
+    list.push(z);
+    byControl.set(z.control, list);
+  }
+  const controls = [...byControl.keys()].sort((a, b) => {
+    const ra = controlRank(a);
+    const rb = controlRank(b);
+    return ra - rb || a.localeCompare(b);
+  });
+
+  for (const control of controls) {
+    const list = byControl.get(control)!;
+    const scope: PowerSource["scope"] =
+      controlRank(control) === 0 ? "device" : "subsystem";
+    // Prefer the zones that publish an instantaneous power figure.
+    const withPower = list.filter((z) => z.powerUw !== null);
+    if (withPower.length) {
+      return {
+        method: "powercap",
+        supply: "",
+        zones: withPower.map(toPowercapZone),
+        scope,
+      };
+    }
+    const withEnergy = list.filter((z) => z.energyUj !== null);
+    if (withEnergy.length) {
+      return {
+        method: "powercap",
+        supply: "",
+        zones: withEnergy.map(toPowercapZone),
+        scope,
+      };
     }
   }
   return null;
+}
+
+/**
+ * Keep only the characters that are safe in a shell path. The zone
+ * directory comes from the device, and it ends up in a command.
+ */
+function toPowercapZone(z: RawPowercapZone): PowercapZone {
+  const path = z.path
+    .split("/")
+    .map((seg) => seg.replace(/[^A-Za-z0-9_.:-]/g, ""))
+    .filter(Boolean)
+    .join("/");
+  return {
+    path: `/${path}`,
+    name: z.name.replace(/[^A-Za-z0-9_.:-]/g, ""),
+    maxEnergyRangeUj: z.maxEnergyRangeUj,
+  };
 }
 
 /**
