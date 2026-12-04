@@ -216,11 +216,6 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
      */
     const rootMode = useRootMode();
 
-    /** Identifies this window's pid file (one shell per window). */
-    const termId = useRef(
-      Math.random().toString(36).slice(2, 8),
-    ).current;
-
     // ── Imperative handle ────────────────────────────────────────────────
     //
     // `runCommand` is used by the sidebar's "Commands" section and by
@@ -319,22 +314,9 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
         fit.fit();
         termRef.current = term;
 
-        /*
-         * The shell announces its own pid before becoming interactive.
-         * `interruptTerminal` needs it: in root mode Ctrl+C is delivered
-         * as a signal to this process group instead of as a byte to the
-         * pty (see the comment there). The file is per-window so two
-         * terminals cannot interrupt each other.
-         */
-        const pidFile = `/data/local/tmp/webadb-term-${termId}.pid`;
-
         let pty: Awaited<ReturnType<AdbClient["startShellPty"]>>;
         try {
-          pty = await getAdbClient().startShellPty([
-            "sh",
-            "-c",
-            `echo $$ > ${pidFile} 2>/dev/null; exec sh -i`,
-          ]);
+          pty = await getAdbClient().startShellPty(["sh", "-i"]);
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
           term.writeln(`\r\n\x1b[31mfailed to start shell: ${msg}\x1b[0m`);
@@ -379,18 +361,6 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
           }, 120);
         }
         const dataDisp = term.onData((data) => {
-          // Ctrl+C in root mode: hand it to the shell as a signal rather
-          // than a byte. On the wire it would reach the tty's line
-          // discipline, whose foreground group is `su`'s — su dies, and
-          // the terminal goes with it.
-          if (rootMode.active && data.includes("\u0003")) {
-            const rest = data.replace(/\u0003/g, "");
-            if (rest) {
-              writer.write(new TextEncoder().encode(rest)).catch(() => {});
-            }
-            void getAdbClient().interruptTerminal(pidFile).catch(() => {});
-            return;
-          }
           writer.write(new TextEncoder().encode(data)).catch(() => {});
         });
 
