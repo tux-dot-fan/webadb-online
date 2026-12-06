@@ -29,6 +29,7 @@ import {
   type PackageMeta,
   type PackageDetails,
 } from "@/lib/adb-client";
+import { useI18n } from "@/lib/i18n/provider";
 
 interface Props {
   session: AdbSession;
@@ -258,6 +259,7 @@ function formatDate(iso: string | null): string {
 // ── Component ───────────────────────────────────────────────────────────────
 
 export function AppManagerPanel({ session: _session }: Props) {
+  const { t } = useI18n();
   const [apps, setApps] = useState<PackageInfo[] | null>(null);
   const [rowMeta, setRowMeta] = useState<Record<string, PackageMeta | null>>({});
   const [rowSize, setRowSize] = useState<Record<string, number | null>>({});
@@ -452,18 +454,18 @@ export function AppManagerPanel({ session: _session }: Props) {
         switch (kind) {
           case "launch":
             await client.launchPackage(pkg);
-            setStatus(`Launched ${pkg}`);
+            setStatus(t("Launched {0}", { 0: pkg }));
             break;
           case "launchActivity": {
             if (!extra?.className) throw new Error("launchActivity needs a className");
             await client.launchActivity(pkg, extra.className);
-            setStatus(`Started ${extra.className}`);
+            setStatus(t("Started {0}", { 0: extra.className }));
             break;
           }
           case "disable": {
             const ok = await client.setPackageEnabled(pkg, false);
             if (!ok) throw new Error("pm disable failed");
-            setStatus(`Disabled ${pkg}`);
+            setStatus(t("Disabled {0}", { 0: pkg }));
             // Invalidate cached details so the row reflects the change.
             setRowDetails((d) => ({ ...d, [pkg]: null }));
             break;
@@ -471,20 +473,20 @@ export function AppManagerPanel({ session: _session }: Props) {
           case "enable": {
             const ok = await client.setPackageEnabled(pkg, true);
             if (!ok) throw new Error("pm enable failed");
-            setStatus(`Enabled ${pkg}`);
+            setStatus(t("Enabled {0}", { 0: pkg }));
             setRowDetails((d) => ({ ...d, [pkg]: null }));
             break;
           }
           case "clear": {
             const ok = await client.clearAppData(pkg);
             if (!ok) throw new Error("pm clear failed");
-            setStatus(`Cleared data for ${pkg}`);
+            setStatus(t("Cleared data for {0}", { 0: pkg }));
             break;
           }
           case "uninstall": {
             const ok = await client.uninstallPackage(pkg);
             if (!ok) throw new Error("pm uninstall failed");
-            setStatus(`Uninstalled ${pkg}`);
+            setStatus(t("Uninstalled {0}", { 0: pkg }));
             // Drop from the package list.
             setApps((prev) => prev?.filter((p) => p.packageName !== pkg) ?? null);
             if (selected === pkg) setSelected(null);
@@ -508,7 +510,7 @@ export function AppManagerPanel({ session: _session }: Props) {
       try {
         const ok = await getAdbClient().setPermission(pkg, perm, grant);
         if (!ok) throw new Error(`pm ${grant ? "grant" : "revoke"} failed`);
-        setStatus(`${grant ? "Granted" : "Revoked"} ${perm}`);
+        setStatus(grant ? t("Granted {0}", { 0: perm }) : t("Revoked {0}", { 0: perm }));
         // Refetch details so the granted set stays in sync.
         setRowDetails((d) => ({ ...d, [pkg]: null }));
         await getAdbClient().getPackageDetails(pkg).then((fresh) => {
@@ -547,17 +549,14 @@ export function AppManagerPanel({ session: _session }: Props) {
               className={`apps-chip${filter === m ? " is-active" : ""}`}
               onClick={() => setFilter(m)}
             >
-              {m === "all" ? "All"
-                : m === "user" ? "Third-party"
-                : m === "system" ? "System"
-                : "Disabled"}
+              {(m === "all" ? t("All") : (m === "user" ? t("Third-party") : (m === "system" ? t("System") : t("Disabled"))))}
             </button>
           ))}
         </div>
         <input
           type="search"
           className="apps-search"
-          placeholder="Search apps…"
+          placeholder={t("Search apps…")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -565,18 +564,18 @@ export function AppManagerPanel({ session: _session }: Props) {
           className="apps-sort"
           value={sort}
           onChange={(e) => setSort(e.target.value as SortMode)}
-          aria-label="Sort"
+          aria-label={t("Sort")}
         >
-          <option value="label">Sort by name</option>
-          <option value="size">Sort by size</option>
-          <option value="install">Sort by install date</option>
+          <option value="label">{t("Sort by name")}</option>
+          <option value="size">{t("Sort by size")}</option>
+          <option value="install">{t("Sort by install date")}</option>
         </select>
         <button
           type="button"
           className="apps-refresh"
           onClick={() => void refresh()}
           disabled={busy}
-          title="Reload package list"
+          title={t("Reload package list")}
         >
           {busy ? "…" : "↻"}
         </button>
@@ -602,13 +601,11 @@ export function AppManagerPanel({ session: _session }: Props) {
         >
           {!apps && !error && (
             <div className="muted" style={{ padding: "14px 12px" }}>
-              Loading package list…
-            </div>
+              {t("Loading package list…")}</div>
           )}
           {apps && visibleRows.length === 0 && (
             <div className="muted" style={{ padding: "14px 12px" }}>
-              No apps match your filter.
-            </div>
+              {t("No apps match your filter.")}</div>
           )}
           {visibleRows.map((r) => {
             const isSelected = r.pkg.packageName === selected;
@@ -651,7 +648,7 @@ export function AppManagerPanel({ session: _session }: Props) {
           onNudge={split.onNudge}
           onDragEnd={split.onDragEnd}
           onReset={split.onReset}
-          label="Resize the app list column"
+          label={t("Resize the app list column")}
         />
 
         {/* ── Right: detail ───────────────────────────────────────── */}
@@ -679,7 +676,7 @@ export function AppManagerPanel({ session: _session }: Props) {
         ) : (
           <div className="apps-detail apps-detail-empty">
             <div className="apps-empty-icon">📱</div>
-            <p>Select an app to view its details.</p>
+            <p>{t("Select an app to view its details.")}</p>
           </div>
         )}
       </div>
@@ -697,8 +694,7 @@ export function AppManagerPanel({ session: _session }: Props) {
               setCtxMenu(null);
             }}
           >
-            ▶ Launch
-          </ContextItem>
+            {t("▶ Launch")}</ContextItem>
           {(() => {
             const r = visibleRows.find((x) => x.pkg.packageName === ctxMenu.pkg);
             const enabled = r?.details?.enabled ?? true;
@@ -709,7 +705,7 @@ export function AppManagerPanel({ session: _session }: Props) {
                   setCtxMenu(null);
                 }}
               >
-                {enabled ? "⊘ Disable" : "✓ Enable"}
+                {(enabled ? t("⊘ Disable") : t("✓ Enable"))}
               </ContextItem>
             );
           })()}
@@ -719,20 +715,18 @@ export function AppManagerPanel({ session: _session }: Props) {
               setCtxMenu(null);
             }}
           >
-            🧹 Clear data
-          </ContextItem>
+            {t("🧹 Clear data")}</ContextItem>
           <div className="apps-ctx-sep" />
           <ContextItem
             danger
             onClick={() => {
-              if (confirm(`Uninstall ${ctxMenu.pkg}? This cannot be undone.`)) {
+              if (confirm(t("Uninstall {0}? This cannot be undone.", { 0: ctxMenu.pkg }))) {
                 void action("uninstall", ctxMenu.pkg);
               }
               setCtxMenu(null);
             }}
           >
-            🗑 Uninstall
-          </ContextItem>
+            {t("🗑 Uninstall")}</ContextItem>
         </div>
       )}
     </div>
@@ -766,6 +760,7 @@ function AppDetail({
   onLaunch, onLaunchActivity, onToggle, onClear, onUninstall,
   onTogglePermission,
 }: AppDetailProps) {
+  const { t } = useI18n();
   const label = row.meta?.label || row.pkg.packageName;
   const letter = avatarLetter(label, row.pkg.packageName);
   const colour = avatarColor(row.pkg.packageName);
@@ -799,61 +794,58 @@ function AppDetail({
         <div className="apps-detail-titles">
           <h3 className="apps-detail-label">{label}</h3>
           <p className="apps-detail-pkg">{row.pkg.packageName}</p>
-          {isSystem && <span className="apps-badge apps-badge-system">System app</span>}
-          {!isEnabled && <span className="apps-badge apps-badge-disabled">Disabled</span>}
+          {isSystem && <span className="apps-badge apps-badge-system">{t("System app")}</span>}
+          {!isEnabled && <span className="apps-badge apps-badge-disabled">{t("Disabled")}</span>}
           {row.meta?.debuggable && <span className="apps-badge apps-badge-debug">debuggable</span>}
         </div>
       </header>
 
       <div className="apps-detail-actions">
         <button type="button" onClick={onLaunch} disabled={pending !== null || !isEnabled}
-          title={isEnabled ? "Launch this app" : "App is disabled"}>
-          ▶ Launch
-        </button>
+          title={(isEnabled ? t("Launch this app") : t("App is disabled"))}>
+          {t("▶ Launch")}</button>
         <button type="button" onClick={onToggle}
           disabled={pending !== null || isSystem}
-          title={isSystem ? "System apps can't be disabled" : (isEnabled ? "Disable" : "Enable")}>
-          {isEnabled ? "⊘ Disable" : "✓ Enable"}
+          title={isSystem ? "System apps can't be disabled" : ((isEnabled ? t("Disable") : t("Enable")))}>
+          {(isEnabled ? t("⊘ Disable") : t("✓ Enable"))}
         </button>
         <button type="button" onClick={onClear}
           disabled={pending !== null || !isEnabled}
-          title="Wipe app data (pm clear)">
-          🧹 Clear data
-        </button>
+          title={t("Wipe app data (pm clear)")}>
+          {t("🧹 Clear data")}</button>
         <button
           type="button"
           className="apps-danger-btn"
           onClick={() => {
-            if (confirm(`Uninstall ${row.pkg.packageName}? This cannot be undone.`)) onUninstall();
+            if (confirm(t("Uninstall {0}? This cannot be undone.", { 0: row.pkg.packageName }))) onUninstall();
           }}
           disabled={busy("uninstall") || isSystem}
-          title={isSystem ? "System apps can't be uninstalled" : "Uninstall"}
+          title={(isSystem ? t("System apps can't be uninstalled") : t("Uninstall"))}
         >
-          🗑 Uninstall
-        </button>
+          {t("🗑 Uninstall")}</button>
       </div>
 
       <dl className="apps-detail-meta">
-        <dt>Version</dt>
+        <dt>{t("Version")}</dt>
         <dd>
           {row.meta?.versionName ?? "—"}
           {row.meta?.versionCode !== null && row.meta?.versionCode !== undefined
             ? <span className="muted"> ({row.meta.versionCode})</span>
             : null}
         </dd>
-        <dt>Size</dt>
+        <dt>{t("Size")}</dt>
         <dd>{formatBytes(row.size)}</dd>
-        <dt>Target SDK</dt>
+        <dt>{t("Target SDK")}</dt>
         <dd>{row.meta?.targetSdk ?? "—"}</dd>
-        <dt>Min SDK</dt>
+        <dt>{t("Min SDK")}</dt>
         <dd>{row.meta?.minSdk ?? "—"}</dd>
         <dt>ABI</dt>
         <dd>{row.details?.primaryCpuAbi ?? "—"}</dd>
-        <dt>Installed</dt>
+        <dt>{t("Installed")}</dt>
         <dd>{formatDate(row.details?.firstInstallTime ?? null)}</dd>
-        <dt>Updated</dt>
+        <dt>{t("Updated")}</dt>
         <dd>{formatDate(row.details?.lastUpdateTime ?? null)}</dd>
-        <dt>APK path</dt>
+        <dt>{t("APK path")}</dt>
         <dd className="apps-meta-path">{row.pkg.apkPath}</dd>
       </dl>
 
@@ -880,9 +872,9 @@ function AppDetail({
             worse than not showing any — keep these as read-only.
       */}
       <section className="apps-components">
-        <h4>Components ({totalComponents})</h4>
+        <h4>{t("Components ({0})", { 0: totalComponents })}</h4>
         {totalComponents === 0 ? (
-          <p className="muted">No components declared.</p>
+          <p className="muted">{t("No components declared.")}</p>
         ) : (
           <ComponentsList
             components={components}
@@ -893,9 +885,9 @@ function AppDetail({
       </section>
 
       <section className="apps-perms">
-        <h4>Permissions ({requested.length})</h4>
+        <h4>{t("Permissions ({0})", { 0: requested.length })}</h4>
         {requested.length === 0 ? (
-          <p className="muted">No permissions declared.</p>
+          <p className="muted">{t("No permissions declared.")}</p>
         ) : (
           <ul className="apps-perms-list">
             {requested.map((perm) => {

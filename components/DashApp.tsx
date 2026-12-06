@@ -20,6 +20,8 @@ import {
   saveEnabled,
   type AppDefinition,
 } from "@/lib/app-registry";
+import { useI18n } from "@/lib/i18n/provider";
+import { Trans } from "@/lib/i18n/trans";
 
 interface DashAppProps {
   /** Launch another app from a search result. Optional for type compat. */
@@ -75,6 +77,7 @@ function fuzzy(haystack: string, needle: string): boolean {
 export function DashApp({
   onLaunchApp = () => {},
 }: DashAppProps): React.JSX.Element {
+  const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0); // keyboard navigation index
   const inputRef = useRef<HTMLInputElement>(null);
@@ -115,13 +118,18 @@ export function DashApp({
   // window.
   const results: Result[] = useMemo(() => {
     const apps: AppResult[] = REGISTERED_APPS
-      .filter((a) => fuzzy(`${a.title} ${a.description ?? ""}`, query))
+      .filter((a) =>
+        fuzzy(
+          `${a.title} ${a.description ?? ""} ${t(a.title)} ${t(a.description ?? "")}`,
+          query,
+        ),
+      )
       .map((a) => ({
         kind: "app",
         id: a.id,
-        title: a.title,
+        title: t(a.title),
         icon: a.icon,
-        desc: a.description ?? "",
+        desc: t(a.description ?? ""),
         enabled: a.alwaysEnabled === true || enabledIds.has(a.id),
       }));
 
@@ -183,7 +191,7 @@ export function DashApp({
           ref={inputRef}
           type="text"
           className="dash-input"
-          placeholder="Search apps, paths…"
+          placeholder={t("Search apps, paths…")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
@@ -194,7 +202,7 @@ export function DashApp({
 
       <div className="dash-results" role="listbox">
         {results.length === 0 ? (
-          <div className="dash-empty">No matches.</div>
+          <div className="dash-empty">{t("No matches.")}</div>
         ) : (
           results.map((r, i) => {
             const disabled =
@@ -223,11 +231,7 @@ export function DashApp({
                   )}
                 </span>
                 <span className="dash-result-kind">
-                  {disabled
-                    ? "Disabled — click to enable"
-                    : r.kind === "app"
-                    ? "App"
-                    : "Path"}
+                  {(disabled ? t("Disabled — click to enable") : (r.kind === "app" ? t("App") : t("Path")))}
                 </span>
               </button>
             );
@@ -236,8 +240,7 @@ export function DashApp({
       </div>
 
       <footer className="dash-footer">
-        <kbd>↑</kbd><kbd>↓</kbd> navigate <kbd>↵</kbd> open <kbd>esc</kbd> clear
-      </footer>
+        <Trans id="{0}{1} navigate {2} open {3} clear" values={{ 0: <kbd>↑</kbd>, 1: <kbd>↓</kbd>, 2: <kbd>↵</kbd>, 3: <kbd>esc</kbd> }} /></footer>
     </div>
   );
 }

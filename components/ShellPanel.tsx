@@ -44,6 +44,8 @@ import {
 } from "@/lib/shell-commands";
 import { applyTheme, resolveTheme } from "@/lib/theme";
 import { LinuxFileType } from "@yume-chan/adb";
+import { useI18n } from "@/lib/i18n/provider";
+import { Trans } from "@/lib/i18n/trans";
 
 // ── Public ref contract ────────────────────────────────────────────────────
 
@@ -142,6 +144,7 @@ export const ShellPanel = forwardRef<ShellPanelHandle, Props>(
 // without polluting the render with extra wrappers.
 const PanelInner = forwardRef<ShellPanelHandle, Props>(
   function PanelInner({ session, initialCommand }, ref) {
+  const { t } = useI18n();
     const containerRef = useRef<HTMLDivElement>(null);
     const handleRef = useRef<TermHandle | null>(null);
     const writerRef = useRef<WritableStreamDefaultWriter<Uint8Array> | null>(null);
@@ -581,7 +584,7 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
           onNudge={split.onNudge}
               onDragEnd={split.onDragEnd}
               onReset={split.onReset}
-              label="Resize the terminal sidebar"
+              label={t("Resize the terminal sidebar")}
             />
           )}
         </div>
@@ -609,15 +612,16 @@ interface SidebarProps {
 }
 
 function TerminalSidebar({ session, onRunCommand, sidebarRef }: SidebarProps) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<Kind | "commands">("commands");
   const adb = getAdbClient();
 
   return (
     <aside className="shell-sidebar" ref={sidebarRef}>
       <nav className="shell-sidebar-tabs" role="tablist">
-        <TabBtn active={tab === "commands"} onClick={() => setTab("commands")}>⚡ Commands</TabBtn>
-        <TabBtn active={tab === "script"}  onClick={() => setTab("script")}>📜 Scripts</TabBtn>
-        <TabBtn active={tab === "binary"}  onClick={() => setTab("binary")}>⚙ Binaries</TabBtn>
+        <TabBtn active={tab === "commands"} onClick={() => setTab("commands")}>{t("⚡ Commands")}</TabBtn>
+        <TabBtn active={tab === "script"}  onClick={() => setTab("script")}>{t("📜 Scripts")}</TabBtn>
+        <TabBtn active={tab === "binary"}  onClick={() => setTab("binary")}>{t("⚙ Binaries")}</TabBtn>
       </nav>
       <div className="shell-sidebar-body">
         {tab === "commands" && <CommandsTab onRunCommand={onRunCommand} />}
@@ -647,6 +651,7 @@ function TabBtn(
 // ── Commands tab ───────────────────────────────────────────────────────────
 
 function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) {
+  const { t } = useI18n();
   const [list, setList] = useState<SavedCommand[]>(() => loadSavedCommands());
   /**
    * The palette editor. While it is open we keep a working copy of the
@@ -668,7 +673,7 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
   }
 
   function reset() {
-    if (!confirm("Reset the commands list to defaults?")) return;
+    if (!confirm(t("Reset the commands list to defaults?"))) return;
     persist(DEFAULT_COMMANDS);
   }
 
@@ -738,7 +743,7 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
     if (!palette || !selectedId) return;
     const entry = palette.find((c) => c.id === selectedId);
     if (!entry) return;
-    if (!confirm(`Remove "${entry.label}" from the command list?`)) return;
+    if (!confirm(t("Remove \"{0}\" from the command list?", { 0: entry.label }))) return;
     const next = palette.filter((c) => c.id !== selectedId);
     setPalette(next);
     setSelectedId(next[0]?.id ?? null);
@@ -758,10 +763,7 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
   return (
     <div className="shell-cmds">
       <p className="shell-sidebar-hint">
-        Click a command to inject it into the current PTY. Right-click an
-        entry to run, edit, copy or remove it, or use{" "}
-        <strong>Edit</strong> to open the palette editor.
-      </p>
+        <Trans id="Click a command to inject it into the current PTY. Right-click an entry to run, edit, copy or remove it, or use {0} to open the palette editor." values={{ 0: <strong>{t("Edit")}</strong> }} /></p>
       <ul className="shell-cmd-list">
         {list.map((c) => (
           <li key={c.id} className="shell-cmd-item">
@@ -780,7 +782,7 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
             </button>
             <button
               className="shell-cmd-del"
-              title="Remove"
+              title={t("Remove")}
               aria-label={`Remove ${c.label}`}
               onClick={() => remove(c.id)}
             >
@@ -793,20 +795,17 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
         <button
           className="ghost"
           onClick={openEditorWithNew}
-          title="Add a command to the palette"
+          title={t("Add a command to the palette")}
         >
-          + Add command
-        </button>
+          {t("+ Add command")}</button>
         <button
           className="ghost"
           onClick={() => openEditor()}
-          title="Edit the command palette"
+          title={t("Edit the command palette")}
         >
-          ✎ Edit
-        </button>
-        <button className="ghost" onClick={reset} title="Restore defaults">
-          Reset
-        </button>
+          {t("✎ Edit")}</button>
+        <button className="ghost" onClick={reset} title={t("Restore defaults")}>
+          {t("Reset")}</button>
       </div>
       {menu && (
         <ContextMenu
@@ -848,7 +847,7 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
 
       {palette && (
         <ShellEditorDialog
-          title="Command palette"
+          title={t("Command palette")}
           icon="⌨"
           items={palette.map((c) => ({
             id: c.id,
@@ -882,10 +881,7 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
           note={
             selected ? (
               <>
-                {selected.command.split("\n").length} line
-                {selected.command.split("\n").length === 1 ? "" : "s"} ·{" "}
-                {selected.command.length} chars
-              </>
+                {t("{0} line{1?} · {2} chars", { 0: selected.command.split("\n").length, 1: selected.command.split("\n").length === 1 ? "" : "s", 2: selected.command.length })}</>
             ) : null
           }
         />
@@ -902,6 +898,7 @@ interface FilesTabProps {
 }
 
 function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
+  const { t } = useI18n();
   const dir = kind === "script" ? SCRIPTS_DIR : BIN_DIR;
   const [entries, setEntries] = useState<SidebarEntry[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -939,7 +936,7 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
       setEntries(list);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      setError(`Failed to list ${dir}: ${msg}`);
+      setError(t("Failed to list {0}: {1}", { 0: dir, 1: msg }));
       setEntries([]);
     } finally {
       setBusy(false);
@@ -954,7 +951,7 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
     if (!files || files.length === 0) return;
     setBusy(true);
     setError(null);
-    setStatus(`Pushing ${files.length} file${files.length === 1 ? "" : "s"}…`);
+    setStatus(t("Pushing {0} file{1?}…", { 0: files.length, 1: files.length === 1 ? "" : "s" }));
     try {
       await adb.shellMkdirP(dir);
       let count = 0;
@@ -967,20 +964,20 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
         const written = await adb.pushFile(remote, f, {
           onProgress: (sent, total) =>
             setStatus(
-              `Pushing ${safe} — ${Math.round((sent / total) * 100)}%`,
+              t("Pushing {0} — {1}%", { 0: safe, 1: Math.round((sent / total) * 100) }),
             ),
         });
         if (kind === "binary" || /\.sh$|\.bash$/i.test(safe)) {
           await adb.shellChmod(remote, "0755");
         }
         count += 1;
-        setStatus(`Uploaded ${count}/${files.length}: ${safe} (${written} B)`);
+        setStatus(t("Uploaded {0}/{1}: {2} ({3} B)", { 0: count, 1: files.length, 2: safe, 3: written }));
       }
-      setStatus(`✓ ${count} file${count === 1 ? "" : "s"} uploaded`);
+      setStatus(t("✓ {0} file{1?} uploaded", { 0: count, 1: count === 1 ? "" : "s" }));
       await reload();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      setError(`Upload failed: ${msg}`);
+      setError(t("Upload failed: {0}", { 0: msg }));
     } finally {
       setBusy(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -994,7 +991,7 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
    */
   async function editEntry(e: SidebarEntry) {
     if (kind === "binary") {
-      setError("Binaries cannot be edited as text.");
+      setError(t("Binaries cannot be edited as text."));
       return;
     }
     setEditBusy(true);
@@ -1024,13 +1021,13 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
       // Rewriting a file resets its mode on some devices — restore the
       // executable bit for scripts.
       await adb.shellChmod(editFile.entry.path, "0755");
-      setStatus(`Saved ${editFile.entry.name}`);
+      setStatus(t("Saved {0}", { 0: editFile.entry.name }));
       setTimeout(() => setStatus(null), 2500);
       setEditFile(null);
       await reload();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      setEditError(`Save failed: ${msg}`);
+      setEditError(t("Save failed: {0}", { 0: msg }));
     } finally {
       setEditBusy(false);
     }
@@ -1059,7 +1056,7 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
       // silently clobber a user's other file.
       const exists = await adb.shellExists(newPath);
       if (exists) {
-        setError(`Refusing to overwrite existing file: ${safe}`);
+        setError(t("Refusing to overwrite existing file: {0}", { 0: safe }));
         return;
       }
       const out = await session.adb.subprocess.shellProtocol?.isSupported
@@ -1073,13 +1070,13 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
           })()
         : null;
       if (out !== null && out !== 0) {
-        setError(`mv failed (exit ${out})`);
+        setError(t("mv failed (exit {0})", { 0: out }));
         return;
       }
       await reload();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      setError(`Rename failed: ${msg}`);
+      setError(t("Rename failed: {0}", { 0: msg }));
     } finally {
       setBusy(false);
     }
@@ -1088,11 +1085,11 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
   async function copyPath(e: SidebarEntry) {
     try {
       await navigator.clipboard.writeText(e.path);
-      setStatus(`Copied: ${e.path}`);
+      setStatus(t("Copied: {0}", { 0: e.path }));
       setTimeout(() => setStatus(null), 1500);
     } catch {
       // Fallback for browsers without async clipboard permission.
-      window.prompt("Copy path:", e.path);
+      window.prompt(t("Copy path:"), e.path);
     }
   }
 
@@ -1116,14 +1113,14 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      setError(`Download failed: ${msg}`);
+      setError(t("Download failed: {0}", { 0: msg }));
     } finally {
       setBusy(false);
     }
   }
 
   async function deleteEntry(e: SidebarEntry) {
-    if (!confirm(`Delete ${e.name} from the device?`)) return;
+    if (!confirm(t("Delete {0} from the device?", { 0: e.name }))) return;
     try {
       setBusy(true);
       // Quote the path — an unquoted path with a space would be split into
@@ -1133,7 +1130,7 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
       await reload();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      setError(`Delete failed: ${msg}`);
+      setError(t("Delete failed: {0}", { 0: msg }));
     } finally {
       setBusy(false);
     }
@@ -1154,14 +1151,14 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
           })()
         : "";
       alert(
-        `Path: ${e.path}\n` +
-        `Size: ${fmtSize(e.size)}\n` +
-        `Modified: ${fmtMtime(e.mtimeMs)}\n\n` +
-        `--- stat ---\n${out.trim() || "(no output)"}`,
+        `${t("Path:")} ${e.path}\n` +
+        `${t("Size:")} ${fmtSize(e.size)}\n` +
+        `${t("Modified:")} ${fmtMtime(e.mtimeMs)}\n\n` +
+        `--- stat ---\n${out.trim() || t("(no output)")}`,
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      setError(`stat failed: ${msg}`);
+      setError(t("stat failed: {0}", { 0: msg }));
     } finally {
       setBusy(false);
     }
@@ -1171,7 +1168,7 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
     <div className="shell-files">
       <div className="shell-files-head">
         <code className="shell-files-dir" title={dir}>{dir}</code>
-        <button className="ghost small" onClick={reload} disabled={busy} title="Refresh">
+        <button className="ghost small" onClick={reload} disabled={busy} title={t("Refresh")}>
           ⟳
         </button>
       </div>
@@ -1181,7 +1178,7 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
           disabled={busy}
           onClick={() => fileInputRef.current?.click()}
         >
-          + Upload {kind === "script" ? "script" : "binary"}
+          {t("+ Upload {0}", { 0: kind === "script" ? "script" : "binary" })}
         </button>
         <input
           ref={fileInputRef}
@@ -1195,11 +1192,10 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
       {status && <div className="shell-files-status">{status}</div>}
       {error && <div className="shell-files-error">{error}</div>}
       {entries === null ? (
-        <div className="shell-files-empty">Loading…</div>
+        <div className="shell-files-empty">{t("Loading…")}</div>
       ) : entries.length === 0 ? (
         <div className="shell-files-empty">
-          No files yet. Upload one above to get started.
-        </div>
+          {t("No files yet. Upload one above to get started.")}</div>
       ) : (
         <ul className="shell-files-list">
           {entries.map((e) => (
@@ -1266,6 +1262,7 @@ interface FileRowProps {
 function FileRow({
   entry, kind, busy, onRun, onEdit, onRename, onCopy, onDownload, onDelete, onInfo,
 }: FileRowProps) {
+  const { t } = useI18n();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -1311,7 +1308,7 @@ function FileRow({
         className="shell-file-run"
         disabled={busy}
         onClick={onRun}
-        title="Run"
+        title={t("Run")}
         aria-label={`Run ${entry.name}`}
       >
         ▶
@@ -1322,15 +1319,15 @@ function FileRow({
           style={{ left: menu.x, top: menu.y }}
           role="menu"
         >
-          <MenuItem onClick={() => closeAnd(onRun)}>▶ Run</MenuItem>
+          <MenuItem onClick={() => closeAnd(onRun)}>{t("▶ Run")}</MenuItem>
           {kind === "script" && (
-            <MenuItem onClick={() => closeAnd(onEdit)}>✎ Edit script…</MenuItem>
+            <MenuItem onClick={() => closeAnd(onEdit)}>{t("✎ Edit script…")}</MenuItem>
           )}
-          <MenuItem onClick={() => closeAnd(onRename)}>✎ Rename…</MenuItem>
-          <MenuItem onClick={() => closeAnd(onCopy)}>⎘ Copy path</MenuItem>
-          <MenuItem onClick={() => closeAnd(onDownload)}>⤓ Download</MenuItem>
-          <MenuItem onClick={() => closeAnd(onInfo)}>ℹ Info</MenuItem>
-          <MenuItem onClick={() => closeAnd(onDelete)} danger>🗑 Delete</MenuItem>
+          <MenuItem onClick={() => closeAnd(onRename)}>{t("✎ Rename…")}</MenuItem>
+          <MenuItem onClick={() => closeAnd(onCopy)}>{t("⎘ Copy path")}</MenuItem>
+          <MenuItem onClick={() => closeAnd(onDownload)}>{t("⤓ Download")}</MenuItem>
+          <MenuItem onClick={() => closeAnd(onInfo)}>{t("ℹ Info")}</MenuItem>
+          <MenuItem onClick={() => closeAnd(onDelete)} danger>{t("🗑 Delete")}</MenuItem>
         </div>
       )}
     </div>

@@ -27,6 +27,8 @@ import { useConnectActions } from "@/lib/use-connect-actions";
 import { useRootCapability } from "@/lib/use-root-capability";
 import { useRootMode } from "@/lib/use-root-mode";
 import { getAdbClient } from "@/lib/adb-client";
+import { useI18n } from "@/lib/i18n/provider";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 
 interface TopBarProps {
   /** When non-null, shown as the middle title (focused app). */
@@ -73,6 +75,7 @@ export function TopBar({
   buildVersion,
   buildGitHash,
 }: TopBarProps) {
+  const { t } = useI18n();
   const state = useAdbState();
   const session = useAdbSession();
   const supported = useAdbSupported();
@@ -259,14 +262,12 @@ export function TopBar({
             aria-expanded={menuOpen}
           >
             <span className="topbar-appmenu-icon">🧊</span>
-            <span className="topbar-appmenu-name">WebADB</span>
+            <span className="topbar-appmenu-name">{t("WebADB")}</span>
             {rootMode.active && (
               <span
                 className="topbar-root-chip"
                 title={
-                  rootMode.via === "su"
-                    ? "Running everything through su"
-                    : "adbd is running as root"
+                  (rootMode.via === "su" ? t("Running everything through su") : t("adbd is running as root"))
                 }
               >
                 root
@@ -279,8 +280,8 @@ export function TopBar({
             <div className="topbar-menu" role="menu">
               <MenuItem
                 icon="🚀"
-                label="Apps"
-                hint="Show all apps"
+                label={t("Apps")}
+                hint={t("Show all apps")}
                 onClick={() => {
                   setMenuOpen(false);
                   onOpenApps();
@@ -288,8 +289,8 @@ export function TopBar({
               />
               <MenuItem
                 icon="🔎"
-                label="Search"
-                hint="Find apps, files, commands"
+                label={t("Search")}
+                hint={t("Find apps, files, commands")}
                 onClick={() => {
                   setMenuOpen(false);
                   onOpenSearch();
@@ -298,7 +299,7 @@ export function TopBar({
               <MenuSep />
               <MenuItem
                 icon={connected ? "🔌" : "🔗"}
-                label={connected ? "Disconnect" : "Connect device"}
+                label={(connected ? t("Disconnect") : t("Connect device"))}
                 disabled={busy || (!connected && !supported)}
                 onClick={() => {
                   setMenuOpen(false);
@@ -308,7 +309,7 @@ export function TopBar({
               />
               <MenuItem
                 icon="🔁"
-                label="Switch device"
+                label={t("Switch device")}
                 disabled={busy || !connected}
                 onClick={() => {
                   setMenuOpen(false);
@@ -332,8 +333,8 @@ export function TopBar({
                   />
                   <MenuItem
                     icon="🛡"
-                    label="Turn off root mode"
-                    hint="back to shell"
+                    label={t("Turn off root mode")}
+                    hint={t("back to shell")}
                     disabled={busy || !connected}
                     onClick={() => {
                       setMenuOpen(false);
@@ -344,8 +345,8 @@ export function TopBar({
               ) : canOfferRoot ? (
                 <MenuItem
                   icon="🛡"
-                  label="Run everything as root"
-                  hint={capability?.kind === "possible" ? "adb root" : "su"}
+                  label={t("Run everything as root")}
+                  hint={(capability?.kind === "possible" ? t("adb root") : "su")}
                   disabled={busy || !connected}
                   onClick={() => {
                     setMenuOpen(false);
@@ -359,7 +360,7 @@ export function TopBar({
                    needs the explanation. */
                 <MenuItem
                   icon="🛡"
-                  label="Root not available"
+                  label={t("Root not available")}
                   hint={
                     capability?.kind === "impossible"
                       ? capability.hasSu
@@ -374,7 +375,7 @@ export function TopBar({
               <MenuSep />
               <MenuItem
                 icon="⚙"
-                label="Settings…"
+                label={t("Settings…")}
                 onClick={() => {
                   setMenuOpen(false);
                   onOpenSettings();
@@ -382,7 +383,7 @@ export function TopBar({
               />
               <MenuItem
                 icon="ℹ"
-                label="About WebADB"
+                label={t("About WebADB")}
                 onClick={() => {
                   setMenuOpen(false);
                   setAboutOpen(true);
@@ -408,14 +409,15 @@ export function TopBar({
 
         {/* ── Right: window controls when maximized (flush right) ─────── */}
         <div className="topbar-right">
+          <LanguageSwitcher />
           {windowControls?.isMaximized && (
-            <div className="topbar-window-controls" aria-label="Window controls">
+            <div className="topbar-window-controls" aria-label={t("Window controls")}>
               <button
                 type="button"
                 className="topbar-ctrl topbar-ctrl-minimize"
                 onClick={windowControls.onMinimize}
-                title="Minimize"
-                aria-label="Minimize window"
+                title={t("Minimize")}
+                aria-label={t("Minimize window")}
               >
                 <svg width="10" height="1" viewBox="0 0 10 1"><rect width="10" height="1" fill="currentColor" /></svg>
               </button>
@@ -423,8 +425,8 @@ export function TopBar({
                 type="button"
                 className="topbar-ctrl topbar-ctrl-maximize"
                 onClick={windowControls.onMaximize}
-                title="Restore"
-                aria-label="Restore window"
+                title={t("Restore")}
+                aria-label={t("Restore window")}
               >
                 <svg width="10" height="10" viewBox="0 0 10 10">
                   <rect x="2" y="0" width="8" height="8" fill="none" stroke="currentColor" strokeWidth="1" />
@@ -435,8 +437,8 @@ export function TopBar({
                 type="button"
                 className="topbar-ctrl topbar-ctrl-close"
                 onClick={windowControls.onClose}
-                title="Close"
-                aria-label="Close window"
+                title={t("Close")}
+                aria-label={t("Close window")}
               >
                 <svg width="10" height="10" viewBox="0 0 10 10">
                   <line x1="0" y1="0" x2="10" y2="10" stroke="currentColor" strokeWidth="1.2" />
@@ -507,6 +509,7 @@ type RootFlow =
   | { stage: "failed"; message: string };
 
 function RootDialog({ flow, onClose }: { flow: RootFlow; onClose: () => void }) {
+  const { t } = useI18n();
   const busy =
     flow.stage === "requesting" || flow.stage === "restarting";
   const ok = flow.stage === "root" || flow.stage === "already-root";
@@ -564,7 +567,7 @@ function RootDialog({ flow, onClose }: { flow: RootFlow; onClose: () => void }) 
         if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
-      <div className="topbar-about" role="dialog" aria-label="Restart ADB as root">
+      <div className="topbar-about" role="dialog" aria-label={t("Restart ADB as root")}>
         <div className="topbar-about-icon">{ok ? "🛡" : busy ? "⏳" : "⚠️"}</div>
         <h2 className="topbar-about-name">{title}</h2>
         <p className="topbar-about-blurb">{body}</p>
@@ -592,6 +595,7 @@ function AboutDialog({
   version: string;
   gitHash: string;
 }) {
+  const { t } = useI18n();
   return (
     <div
       className="topbar-about-backdrop"
@@ -599,9 +603,9 @@ function AboutDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="topbar-about" role="dialog" aria-label="About WebADB">
+      <div className="topbar-about" role="dialog" aria-label={t("About WebADB")}>
         <div className="topbar-about-icon">🧊</div>
-        <h2 className="topbar-about-name">WebADB</h2>
+        <h2 className="topbar-about-name">{t("WebADB")}</h2>
         <div className="topbar-about-ver">
           Version {version}
           {gitHash !== "dev" && (
@@ -614,8 +618,7 @@ function AboutDialog({
           )}
         </div>
         <p className="topbar-about-blurb">
-          Run ADB on your Android device entirely from your browser.
-        </p>
+          {t("Run ADB on your Android device entirely from your browser.")}</p>
         <button
           type="button"
           className="topbar-about-ok"

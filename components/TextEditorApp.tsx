@@ -24,6 +24,8 @@ import {
 import type { AdbSession } from "@/lib/adb-client";
 import { SplitHandle, useSplitWidth } from "@/components/SplitHandle";
 import { LinuxFileType } from "@yume-chan/adb";
+import { useI18n } from "@/lib/i18n/provider";
+import { Trans } from "@/lib/i18n/trans";
 
 interface Props {
   session: AdbSession;
@@ -109,6 +111,7 @@ async function streamToBlob(stream: ReadableStream<Uint8Array>): Promise<Blob> {
 // ── Main component ──────────────────────────────────────────────────────────
 
 export function TextEditorApp({ session, initialPath }: Props): React.JSX.Element {
+  const { t } = useI18n();
   const [source, setSource] = useState<Source>("local");
 
   // The file-list column can be dragged wider or narrower.
@@ -216,7 +219,7 @@ export function TextEditorApp({ session, initialPath }: Props): React.JSX.Elemen
           savedContent: content,
           updatedAt: Date.now(),
         });
-        setStatus(`Opened ${name} (device)`);
+        setStatus(t("Opened {0} (device)", { 0: name }));
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       }
@@ -233,7 +236,7 @@ export function TextEditorApp({ session, initialPath }: Props): React.JSX.Elemen
       savedContent: file.content,
       updatedAt: file.updatedAt,
     });
-    setStatus(`Opened ${file.name} (local)`);
+    setStatus(t("Opened {0} (local)", { 0: file.name }));
   }, []);
 
   const openDevice = useCallback(async (entry: DeviceEntry) => {
@@ -253,14 +256,14 @@ export function TextEditorApp({ session, initialPath }: Props): React.JSX.Elemen
         savedContent: content,
         updatedAt: Date.now(),
       });
-      setStatus(`Opened ${entry.name} (device)`);
+      setStatus(t("Opened {0} (device)", { 0: entry.name }));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   }, [session, deviceRoot]);
 
   const closeFile = useCallback(() => {
-    if (dirty && !confirm("Discard unsaved changes?")) return;
+    if (dirty && !confirm(t("Discard unsaved changes?"))) return;
     setOpen(null);
     setStatus(null);
   }, [dirty]);
@@ -292,7 +295,7 @@ export function TextEditorApp({ session, initialPath }: Props): React.JSX.Elemen
     if (open.source === "local") {
       upsertLocal(open.name, open.content);
       setOpen((prev) => prev ? { ...prev, savedContent: prev.content, updatedAt: Date.now() } : prev);
-      setStatus(`Saved ${open.name}`);
+      setStatus(t("Saved {0}", { 0: open.name }));
       return;
     }
     // device source
@@ -308,7 +311,7 @@ export function TextEditorApp({ session, initialPath }: Props): React.JSX.Elemen
         file: stream as unknown as Parameters<typeof session.adb.sync.write>[0]["file"],
       });
       setOpen((prev) => prev ? { ...prev, savedContent: prev.content, updatedAt: Date.now() } : prev);
-      setStatus(`Saved to ${open.devicePath}`);
+      setStatus(t("Saved to {0}", { 0: open.devicePath }));
       // Refresh listing so timestamps/sizes update.
       void refreshDevice(deviceRoot);
     } catch (e) {
@@ -321,13 +324,13 @@ export function TextEditorApp({ session, initialPath }: Props): React.JSX.Elemen
     const suggested = open.name.includes(".")
       ? open.name.replace(/(\.[^.]+)?$/, "-copy$1")
       : `${open.name}-copy`;
-    const name = prompt("Save as (filename):", suggested);
+    const name = prompt(t("Save as (filename):"), suggested);
     if (!name) return;
     if (open.source !== "local" && localFiles.some((f) => f.name === name)) {
-      if (!confirm(`${name} already exists in local files. Overwrite?`)) return;
+      if (!confirm(t("{0} already exists in local files. Overwrite?", { 0: name }))) return;
     }
     upsertLocal(name, open.content);
-    setStatus(`Saved as ${name} (local)`);
+    setStatus(t("Saved as {0} (local)", { 0: name }));
     // Switch focus to the new local file.
     setOpen({
       source: "local",
@@ -340,8 +343,8 @@ export function TextEditorApp({ session, initialPath }: Props): React.JSX.Elemen
   }, [open, upsertLocal, localFiles]);
 
   const newLocal = useCallback(() => {
-    if (dirty && !confirm("Discard unsaved changes?")) return;
-    const name = prompt("New file name:", "untitled.txt");
+    if (dirty && !confirm(t("Discard unsaved changes?"))) return;
+    const name = prompt(t("New file name:"), "untitled.txt");
     if (!name) return;
     const empty = "";
     upsertLocal(name, empty);
@@ -353,15 +356,15 @@ export function TextEditorApp({ session, initialPath }: Props): React.JSX.Elemen
       updatedAt: Date.now(),
     });
     setSource("local");
-    setStatus(`Created ${name}`);
+    setStatus(t("Created {0}", { 0: name }));
   }, [dirty, upsertLocal]);
 
   const deleteOpenLocal = useCallback(() => {
     if (!open || open.source !== "local") return;
-    if (!confirm(`Delete ${open.name} from local files?`)) return;
+    if (!confirm(t("Delete {0} from local files?", { 0: open.name }))) return;
     deleteLocal(open.name);
     setOpen(null);
-    setStatus(`Deleted ${open.name}`);
+    setStatus(t("Deleted {0}", { 0: open.name }));
   }, [open, deleteLocal]);
 
   // ── Line numbers ───────────────────────────────────────────────────────
@@ -393,46 +396,40 @@ export function TextEditorApp({ session, initialPath }: Props): React.JSX.Elemen
             className={`editor-tab${source === "device" ? " is-active" : ""}`}
             onClick={() => setSource("device")}
           >
-            📱 Device
-          </button>
+            {t("📱 Device")}</button>
         </div>
 
         <div className="editor-actions">
-          <button type="button" onClick={newLocal} title="Create new local file">
-            ＋ New
-          </button>
+          <button type="button" onClick={newLocal} title={t("Create new local file")}>
+            {t("＋ New")}</button>
           <button
             type="button"
             onClick={() => void save()}
             disabled={!open || !dirty}
-            title={dirty ? "Save changes" : "Nothing to save"}
+            title={(dirty ? t("Save changes") : t("Nothing to save"))}
           >
-            💾 Save
-          </button>
+            {t("💾 Save")}</button>
           <button
             type="button"
             onClick={saveAs}
             disabled={!open}
-            title="Save as a new local file"
+            title={t("Save as a new local file")}
           >
-            📋 Save As
-          </button>
+            {t("📋 Save As")}</button>
           <button
             type="button"
             onClick={deleteOpenLocal}
             disabled={!open || open.source !== "local"}
-            title="Delete this local file"
+            title={t("Delete this local file")}
           >
-            🗑 Delete
-          </button>
+            {t("🗑 Delete")}</button>
           <button
             type="button"
             onClick={closeFile}
             disabled={!open}
-            title="Close the current file"
+            title={t("Close the current file")}
           >
-            ✕ Close
-          </button>
+            {t("✕ Close")}</button>
         </div>
       </header>
 
@@ -475,7 +472,7 @@ export function TextEditorApp({ session, initialPath }: Props): React.JSX.Elemen
           onNudge={split.onNudge}
           onDragEnd={split.onDragEnd}
           onReset={split.onReset}
-          label="Resize the file list column"
+          label={t("Resize the file list column")}
         />
 
         <main className="editor-main">
@@ -485,7 +482,7 @@ export function TextEditorApp({ session, initialPath }: Props): React.JSX.Elemen
                 <span className="editor-main-name">
                   {open.source === "local" ? "💾 " : "📱 "}
                   {open.name}
-                  {dirty && <span className="editor-dirty-dot" title="Unsaved changes"> ●</span>}
+                  {dirty && <span className="editor-dirty-dot" title={t("Unsaved changes")}> ●</span>}
                 </span>
                 <span className="editor-main-meta">
                   {open.source === "device" && open.devicePath}
@@ -516,9 +513,7 @@ export function TextEditorApp({ session, initialPath }: Props): React.JSX.Elemen
             <div className="editor-empty">
               <div className="editor-empty-icon">📝</div>
               <p>
-                {source === "local"
-                  ? "Pick a local file on the left, or click ＋ New to create one."
-                  : "Pick a device file on the left to open it."}
+                {(source === "local" ? t("Pick a local file on the left, or click ＋ New to create one.") : t("Pick a device file on the left to open it."))}
               </p>
             </div>
           )}
@@ -538,11 +533,11 @@ function LocalList({
   onOpen: (f: LocalFile) => void;
   onDelete: (name: string) => void;
 }) {
+  const { t } = useI18n();
   if (files.length === 0) {
     return (
       <div className="editor-list-empty">
-        No local files yet. Click <strong>＋ New</strong> to create one.
-      </div>
+        <Trans id="No local files yet. Click {0} to create one." values={{ 0: <strong>{t("＋ New")}</strong> }} /></div>
     );
   }
   return (
@@ -559,16 +554,16 @@ function LocalList({
             title={`Last saved ${new Date(f.updatedAt).toLocaleString()}`}
           >
             <span className="editor-list-name">📝 {f.name}</span>
-            <span className="editor-list-meta">{f.content.length} chars</span>
+            <span className="editor-list-meta">{t("{0} chars", { 0: f.content.length })}</span>
           </button>
           <button
             type="button"
             className="editor-list-row-del"
             onClick={() => {
-              if (confirm(`Delete ${f.name}?`)) onDelete(f.name);
+              if (confirm(t("Delete {0}?", { 0: f.name }))) onDelete(f.name);
             }}
-            aria-label={`Delete ${f.name}`}
-            title="Delete"
+            aria-label={t("Delete {0}", { 0: f.name })}
+            title={t("Delete")}
           >
             ×
           </button>
@@ -594,6 +589,7 @@ function DeviceList({
   onOpen: (e: DeviceEntry) => void;
   onRefresh: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <>
       <div className="editor-device-toolbar">
@@ -605,17 +601,16 @@ function DeviceList({
             if (e.key === "Enter") onCommitPath(pathInput);
           }}
           spellCheck={false}
-          title="Device directory"
+          title={t("Device directory")}
         />
         <button
           type="button"
           onClick={() => onCommitPath(pathInput)}
           disabled={pathInput === root}
-          title="Open this directory"
+          title={t("Open this directory")}
         >
-          Go
-        </button>
-        <button type="button" onClick={onRefresh} disabled={busy} title="Refresh listing">
+          {t("Go")}</button>
+        <button type="button" onClick={onRefresh} disabled={busy} title={t("Refresh listing")}>
           {busy ? "…" : "↻"}
         </button>
       </div>
@@ -623,10 +618,10 @@ function DeviceList({
       {error && <div className="banner error" style={{ margin: "0 0 8px" }}>{error}</div>}
 
       {files === null && !error && (
-        <div className="editor-list-empty">Listing…</div>
+        <div className="editor-list-empty">{t("Listing…")}</div>
       )}
       {files && files.length === 0 && (
-        <div className="editor-list-empty">No files in {root}.</div>
+        <div className="editor-list-empty">{t("No files in {0}.", { 0: root })}</div>
       )}
       {files && files.length > 0 && (
         <ul className="editor-list">
@@ -642,7 +637,7 @@ function DeviceList({
                 title={`${f.size} bytes · modified ${new Date(f.mtime * 1000).toLocaleString()}`}
               >
                 <span className="editor-list-name">📄 {f.name}</span>
-                <span className="editor-list-meta">{f.size} B</span>
+                <span className="editor-list-meta">{t("{0} B", { 0: f.size })}</span>
               </button>
             </li>
           ))}

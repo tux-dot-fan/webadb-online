@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef } from "react";
 import type { AdbSession } from "@/lib/adb-client";
+import { useI18n } from "@/lib/i18n/provider";
+import { Trans } from "@/lib/i18n/trans";
 
 interface Props {
   session: AdbSession;
@@ -15,6 +17,7 @@ interface Props {
  * Android version.
  */
 export function ScreenshotPanel({ session }: Props) {
+  const { t } = useI18n();
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +37,7 @@ export function ScreenshotPanel({ session }: Props) {
     try {
       const shell = session.adb.subprocess.shellProtocol;
       if (!shell) {
-        throw new Error("Device doesn't support Shell V2 protocol");
+        throw new Error(t("Device doesn't support Shell V2 protocol"));
       }
       // spawnWaitText would decode as text — we need raw bytes.
       const proc = await shell.spawn(["screencap", "-p"]);
@@ -60,20 +63,17 @@ export function ScreenshotPanel({ session }: Props) {
 
   return (
     <section className="panel">
-      <h2>Screenshot</h2>
+      <h2>{t("Screenshot")}</h2>
       <p className="panel-desc">
-        Captures the current display via <code>screencap -p</code>. PNG is
-        rendered entirely from device-side compression — no framebuffer server
-        needed.
-      </p>
+        <Trans id="Captures the current display via {0}. PNG is rendered entirely from device-side compression — no framebuffer server needed." values={{ 0: <code>screencap -p</code> }} /></p>
 
       <div className="row" style={{ marginBottom: 12 }}>
         <button className="primary" onClick={() => void capture()} disabled={busy}>
-          {busy ? "Capturing…" : "Capture"}
+          {(busy ? t("Capturing…") : t("Capture"))}
         </button>
         {url && (
           <a href={url} download={`screenshot-${Date.now()}.png`}>
-            <button>Download PNG</button>
+            <button>{t("Download PNG")}</button>
           </a>
         )}
       </div>
@@ -87,7 +87,7 @@ export function ScreenshotPanel({ session }: Props) {
       {url && (
         <img
           src={url}
-          alt="device screenshot"
+          alt={t("device screenshot")}
           style={{
             maxWidth: "100%",
             border: "1px solid var(--border)",

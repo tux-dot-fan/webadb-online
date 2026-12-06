@@ -19,6 +19,8 @@ import { useEffect, useState } from "react";
 import { REGISTERED_APPS } from "@/lib/app-registry";
 import { useAdbState, useAdbSession, useAdbSupported } from "@/lib/use-adb";
 import { useConnectActions } from "@/lib/use-connect-actions";
+import { useI18n } from "@/lib/i18n/provider";
+import { Trans } from "@/lib/i18n/trans";
 
 interface LandingHeroProps {
   /** Open an app window from the registry (used by the Wi-Fi setup modal). */
@@ -26,6 +28,7 @@ interface LandingHeroProps {
 }
 
 export function LandingHero({ onLaunchApp }: LandingHeroProps = {}) {
+  const { t } = useI18n();
   const [wifiModalOpen, setWifiModalOpen] = useState(false);
   const features = REGISTERED_APPS.filter((a) => a.isOverlay !== true);
 
@@ -33,82 +36,59 @@ export function LandingHero({ onLaunchApp }: LandingHeroProps = {}) {
     <section className="landing">
       <header className="landing-hero">
         <div className="landing-icon">🧊</div>
-        <h1 className="landing-title">WebADB</h1>
+        <h1 className="landing-title">{t("WebADB")}</h1>
         <p className="landing-tagline">
-          Run ADB on your Android device entirely from your browser.
-          No install, no drivers, no platform-specific tooling.
-        </p>
+          {t("Run ADB on your Android device entirely from your browser. No install, no drivers, no platform-specific tooling.")}</p>
         <p className="landing-sub">
-          A full file manager, one-click APK install, a multi-window ADB
-          terminal with saved shell shortcuts, a live device screencast
-          with mouse control, an instant device screenshot button, live
-          logcat with ANSI colors, per-core system monitor, and an
-          installed-app manager — all from a single tab in Chrome, Edge,
-          or Opera. No install, no drivers, runs entirely over WebUSB.
-        </p>
+          {t("A full file manager, one-click APK install, a multi-window ADB terminal with saved shell shortcuts, a live device screencast with mouse control, an instant device screenshot button, live logcat with ANSI colors, per-core system monitor, and an installed-app manager — all from a single tab in Chrome, Edge, or Opera. No install, no drivers, runs entirely over WebUSB.")}</p>
         <div className="landing-cta">
           <a className="landing-cta-link" href="/blog/">
-            📝 Read the blog
-            <span className="landing-cta-link-arrow" aria-hidden="true">
+            <Trans id="📝 Read the blog{0}" values={{ 0: <span className="landing-cta-link-arrow" aria-hidden="true">
               →
-            </span>
+            </span> }} />
           </a>
           <a
             className="landing-cta-link"
             href="/blog/2026/08/11/How-to-use-webadb-online/"
           >
-            🚀 How to use webadb.online
-            <span className="landing-cta-link-arrow" aria-hidden="true">
+            <Trans id="🚀 How to use webadb.online{0}" values={{ 0: <span className="landing-cta-link-arrow" aria-hidden="true">
               →
-            </span>
+            </span> }} />
           </a>
         </div>
       </header>
 
       <ConnectCallout onShowWifiModal={() => setWifiModalOpen(true)} />
 
-      <h2 className="landing-section-title">What you can do</h2>
-      <ul className="landing-features" aria-label="Features">
+      <h2 className="landing-section-title">{t("What you can do")}</h2>
+      <ul className="landing-features" aria-label={t("Features")}>
         {features.map((app) => (
           <li key={app.id} className="landing-feature">
             <div className="landing-feature-icon" aria-hidden="true">
               {app.icon}
             </div>
             <div className="landing-feature-body">
-              <h3 className="landing-feature-name">{app.title}</h3>
-              <p className="landing-feature-desc">{app.description}</p>
+              <h3 className="landing-feature-name">{t(app.title)}</h3>
+              <p className="landing-feature-desc">{t(app.description ?? "")}</p>
             </div>
           </li>
         ))}
       </ul>
 
-      <h2 className="landing-section-title">How to connect</h2>
+      <h2 className="landing-section-title">{t("How to connect")}</h2>
       <ol className="landing-steps">
         <li>
-          <strong>Enable USB debugging</strong> on your Android phone
-          (<em>Settings → Developer options → USB debugging</em>).
-        </li>
+          <Trans id="{0} on your Android phone ({1})." values={{ 0: <strong>{t("Enable USB debugging")}</strong>, 1: <em>{t("Settings → Developer options → USB debugging")}</em> }} /></li>
         <li>
-          <strong>Plug into USB</strong> and pick the &ldquo;File
-          transfer / MTP&rdquo; mode on the phone prompt.
-        </li>
+          <Trans id="{0} and pick the “File transfer / MTP” mode on the phone prompt." values={{ 0: <strong>{t("Plug into USB")}</strong> }} /></li>
         <li>
-          Hit the big <strong>Connect device</strong> button above, pick
-          your phone in the browser dialog, then tap <strong>Allow</strong>{" "}
-          on the phone&rsquo;s RSA fingerprint prompt.
-        </li>
+          <Trans id="Hit the big {0} button above, pick your phone in the browser dialog, then tap {1} on the phone’s RSA fingerprint prompt." values={{ 0: <strong>{t("Connect device")}</strong>, 1: <strong>{t("Allow")}</strong> }} /></li>
         <li>
-          Pick an app from the <strong>Dock</strong> below
-          (<span aria-hidden="true">🧊</span>) — most work with the device
-          already plugged in.
-        </li>
+          <Trans id="Pick an app from the {0} below ({1}) — most work with the device already plugged in." values={{ 0: <strong>{t("Dock")}</strong>, 1: <span aria-hidden="true">🧊</span> }} /></li>
       </ol>
 
       <p className="landing-foot">
-        WebADB is open source and runs entirely client-side. Your USB
-        traffic never leaves the browser; nothing is uploaded to any
-        server.
-      </p>
+        {t("WebADB is open source and runs entirely client-side. Your USB traffic never leaves the browser; nothing is uploaded to any server.")}</p>
 
       <WifiConnectModal
         open={wifiModalOpen}
@@ -135,6 +115,7 @@ interface ConnectCalloutProps {
 }
 
 function ConnectCallout({ onShowWifiModal }: ConnectCalloutProps) {
+  const { t } = useI18n();
   const state = useAdbState();
   const session = useAdbSession();
   const supported = useAdbSupported();
@@ -145,7 +126,7 @@ function ConnectCallout({ onShowWifiModal }: ConnectCalloutProps) {
     return (
       <div className="connect-callout connected">
         <div className="connect-callout-info">
-          <div className="connect-callout-status">✅ Connected</div>
+          <div className="connect-callout-status">{t("✅ Connected")}</div>
           <div className="connect-callout-device">
             <span className="mono">
               {state.serial || "unknown device"}
@@ -161,15 +142,13 @@ function ConnectCallout({ onShowWifiModal }: ConnectCalloutProps) {
             disabled={busy}
             onClick={() => void switchDevice()}
           >
-            🔁 Switch device
-          </button>
+            {t("🔁 Switch device")}</button>
           <button
             className="ghost-danger"
             disabled={busy}
             onClick={() => void disconnect()}
           >
-            🔌 Disconnect
-          </button>
+            {t("🔌 Disconnect")}</button>
         </div>
       </div>
     );
@@ -190,14 +169,11 @@ function ConnectCallout({ onShowWifiModal }: ConnectCalloutProps) {
           className="connect-callout-wifi-btn"
           onClick={onShowWifiModal}
         >
-          📶 Connect over Wi-Fi
-        </button>
+          {t("📶 Connect over Wi-Fi")}</button>
       )}
       {!supported && (
         <div className="banner warn connect-callout-warn">
-          WebUSB is not available in this browser. Use Chrome, Edge, or
-          Opera on desktop.
-        </div>
+          {t("WebUSB is not available in this browser. Use Chrome, Edge, or Opera on desktop.")}</div>
       )}
       {error && (
         <div className="banner error connect-callout-error">
@@ -206,7 +182,7 @@ function ConnectCallout({ onShowWifiModal }: ConnectCalloutProps) {
             type="button"
             className="banner-dismiss"
             onClick={clearError}
-            aria-label="Dismiss error"
+            aria-label={t("Dismiss error")}
           >
             ✕
           </button>
@@ -214,10 +190,7 @@ function ConnectCallout({ onShowWifiModal }: ConnectCalloutProps) {
       )}
       {state.kind === "disconnected" && !error && (
         <p className="connect-callout-hint">
-          Plug your phone into USB first, then tap above. Already on the
-          same Wi-Fi? Tap <strong>Connect over Wi-Fi</strong> to see
-          how to enable wireless debugging.
-        </p>
+          <Trans id="Plug your phone into USB first, then tap above. Already on the same Wi-Fi? Tap {0} to see how to enable wireless debugging." values={{ 0: <strong>{t("Connect over Wi-Fi")}</strong> }} /></p>
       )}
     </div>
   );
@@ -228,9 +201,10 @@ function BusyLabel({
 }: {
   state: ReturnType<typeof useAdbState>;
 }) {
-  if (state.kind === "requesting") return <>Awaiting device…</>;
-  if (state.kind === "connecting") return <>Connecting…</>;
-  return <>Working…</>;
+  const { t } = useI18n();
+  if (state.kind === "requesting") return <>{t("Awaiting device…")}</>;
+  if (state.kind === "connecting") return <>{t("Connecting…")}</>;
+  return <>{t("Working…")}</>;
 }
 
 // ── WifiConnectModal ────────────────────────────────────────────────────
@@ -261,6 +235,7 @@ interface WifiConnectModalProps {
 }
 
 function WifiConnectModal({ open, onClose }: WifiConnectModalProps) {
+  const { t } = useI18n();
   const [host, setHost] = useState("");
   const [port, setPort] = useState(5555);
   const [busy, setBusy] = useState(false);
@@ -393,23 +368,19 @@ function WifiConnectModal({ open, onClose }: WifiConnectModalProps) {
         <div className="modal-titlebar">
           <span className="modal-title-icon" aria-hidden="true">📶</span>
           <span id="wifi-modal-title" className="modal-title">
-            Connect over Wi-Fi
-          </span>
+            {t("Connect over Wi-Fi")}</span>
           <button
             type="button"
             className="window-ctrl window-ctrl-close modal-close"
             onClick={onClose}
             disabled={busy}
-            aria-label="Close"
+            aria-label={t("Close")}
           />
         </div>
 
         <div className="modal-body">
           <p className="wifi-modal-lede">
-            Enter the device's IP address and port. The phone must
-            already be listening for ADB over TCP — see the
-            prerequisites below.
-          </p>
+            {t("Enter the device's IP address and port. The phone must already be listening for ADB over TCP — see the prerequisites below.")}</p>
 
           {!supported && (
             <DirectSocketsSetupGuide
@@ -427,7 +398,7 @@ function WifiConnectModal({ open, onClose }: WifiConnectModalProps) {
             }}
           >
             <label className="wifi-modal-field">
-              <span>IP address</span>
+              <span>{t("IP address")}</span>
               <input
                 type="text"
                 inputMode="decimal"
@@ -441,7 +412,7 @@ function WifiConnectModal({ open, onClose }: WifiConnectModalProps) {
               />
             </label>
             <label className="wifi-modal-field wifi-modal-field-port">
-              <span>Port</span>
+              <span>{t("Port")}</span>
               <input
                 type="number"
                 min={1}
@@ -459,7 +430,7 @@ function WifiConnectModal({ open, onClose }: WifiConnectModalProps) {
               className="primary wifi-modal-connect-btn"
               disabled={!supported || !host.trim() || busy}
             >
-              {busy ? "Connecting…" : "Connect"}
+              {(busy ? t("Connecting…") : t("Connect"))}
             </button>
           </form>
 
@@ -470,7 +441,7 @@ function WifiConnectModal({ open, onClose }: WifiConnectModalProps) {
                 type="button"
                 className="banner-dismiss"
                 onClick={() => setError(null)}
-                aria-label="Dismiss error"
+                aria-label={t("Dismiss error")}
               >
                 ✕
               </button>
@@ -478,28 +449,16 @@ function WifiConnectModal({ open, onClose }: WifiConnectModalProps) {
           )}
 
           <details className="wifi-modal-prereqs">
-            <summary>Prerequisites on the phone</summary>
+            <summary>{t("Prerequisites on the phone")}</summary>
             <ol>
               <li>
-                Enable <strong>USB debugging</strong> in Developer
-                options.
-              </li>
+                <Trans id="Enable {0} in Developer options." values={{ 0: <strong>{t("USB debugging")}</strong> }} /></li>
               <li>
-                Plug into USB <strong>once</strong>, accept the RSA
-                fingerprint on the phone, and tick{" "}
-                <em>Always allow from this computer</em>.
-              </li>
+                <Trans id="Plug into USB {0}, accept the RSA fingerprint on the phone, and tick {1}." values={{ 0: <strong>{t("once")}</strong>, 1: <em>{t("Always allow from this computer")}</em> }} /></li>
               <li>
-                Enable <strong>Wireless debugging</strong> in Developer
-                options (Xiaomi / HyperOS: under{" "}
-                <em>Debugging</em>). The phone will display its IP
-                address and a port — usually <code>5555</code>.
-              </li>
+                <Trans id="Enable {0} in Developer options (Xiaomi / HyperOS: under {1}). The phone will display its IP address and a port — usually {2}." values={{ 0: <strong>{t("Wireless debugging")}</strong>, 1: <em>{t("Debugging")}</em>, 2: <code>5555</code> }} /></li>
               <li>
-                Unplug the USB cable. The phone keeps listening on
-                the wireless-debug port until you toggle it off or
-                reboot.
-              </li>
+                {t("Unplug the USB cable. The phone keeps listening on the wireless-debug port until you toggle it off or reboot.")}</li>
             </ol>
           </details>
         </div>
@@ -540,6 +499,7 @@ function DirectSocketsSetupGuide({
   copiedFlag,
   onCopyFlag,
 }: DirectSocketsSetupGuideProps) {
+  const { t } = useI18n();
   const major = browserInfo?.chromeVersion
     ? Number.parseInt(browserInfo.chromeVersion, 10)
     : null;
@@ -550,36 +510,31 @@ function DirectSocketsSetupGuide({
   return (
     <div className="banner warn direct-sockets-guide" role="alert">
       <div className="direct-sockets-guide-header">
-        <strong>Direct Sockets is not available.</strong>
-        {" "}
-        webadb needs the browser's raw TCP socket API to talk to
-        your phone over Wi-Fi.
-      </div>
+        <Trans id="{0} webadb needs the browser's raw TCP socket API to talk to your phone over Wi-Fi." values={{ 0: <strong>{t("Direct Sockets is not available.")}</strong> }} /></div>
 
       <table className="direct-sockets-browserinfo">
         <tbody>
           <tr>
-            <th>Browser</th>
+            <th>{t("Browser")}</th>
             <td>
               {browserInfo === null ? (
-                <span className="muted">Detecting…</span>
+                <span className="muted">{t("Detecting…")}</span>
               ) : isChromium ? (
-                <>Chromium-based browser</>
+                <>{t("Chromium-based browser")}</>
               ) : (
                 <>
-                  Not a Chromium-based browser
-                  {browserInfo.platform
+                  {t("Not a Chromium-based browser{0}", { 0: browserInfo.platform
                     ? ` (${browserInfo.platform})`
-                    : ""}
+                    : "" })}
                 </>
               )}
             </td>
           </tr>
           <tr>
-            <th>Chrome version</th>
+            <th>{t("Chrome version")}</th>
             <td>
               {browserInfo === null ? (
-                <span className="muted">Detecting…</span>
+                <span className="muted">{t("Detecting…")}</span>
               ) : browserInfo.chromeVersion ? (
                 <>
                   <span className="mono">
@@ -606,7 +561,7 @@ function DirectSocketsSetupGuide({
             </td>
           </tr>
           <tr>
-            <th>Feature flag</th>
+            <th>{t("Feature flag")}</th>
             <td>
               <span className="badge bad">off</span>{" "}
               <code className="mono small">
@@ -619,44 +574,25 @@ function DirectSocketsSetupGuide({
 
       {nonChrome && (
         <p className="direct-sockets-explainer">
-          Direct Sockets is only available in Chromium-based browsers
-          (Chrome, Edge, Opera, Brave, Arc…). If you're using Firefox
-          or Safari, you'll need to switch to Chrome 142 or later to
-          use ADB over Wi-Fi.
-        </p>
+          {t("Direct Sockets is only available in Chromium-based browsers (Chrome, Edge, Opera, Brave, Arc…). If you're using Firefox or Safari, you'll need to switch to Chrome 142 or later to use ADB over Wi-Fi.")}</p>
       )}
 
       {!nonChrome && tooOld && (
         <p className="direct-sockets-explainer">
-          Your Chrome is older than 142. Upgrade to a recent Chrome
-          and you'll get Direct Sockets as an experimental feature.
-        </p>
+          {t("Your Chrome is older than 142. Upgrade to a recent Chrome and you'll get Direct Sockets as an experimental feature.")}</p>
       )}
 
       {!nonChrome && !tooOld && (
         <>
           <p className="direct-sockets-explainer">
-            Your browser version is recent enough. The Direct Sockets
-            API ships behind a feature flag in stable Chrome — enable
-            it and restart:
-          </p>
+            {t("Your browser version is recent enough. The Direct Sockets API ships behind a feature flag in stable Chrome — enable it and restart:")}</p>
           <ol className="direct-sockets-steps">
             <li>
-              <strong>Open Chrome's flags page.</strong> We can't link
-              to <code>chrome://…</code> directly (the browser blocks
-              clicks from regular pages), but click the button below
-              to copy the URL, then paste it into Chrome's address
-              bar.
-            </li>
+              <Trans id="{0} We can't link to {1} directly (the browser blocks clicks from regular pages), but click the button below to copy the URL, then paste it into Chrome's address bar." values={{ 0: <strong>{t("Open Chrome's flags page.")}</strong>, 1: <code>chrome://…</code> }} /></li>
             <li>
-              Find <em>Experimental Web Platform features</em>,
-              switch it to <strong>Enabled</strong>, then click the
-              blue <strong>Relaunch</strong> button at the bottom.
-            </li>
+              <Trans id="Find {0}, switch it to {1}, then click the blue {2} button at the bottom." values={{ 0: <em>{t("Experimental Web Platform features")}</em>, 1: <strong>{t("Enabled")}</strong>, 2: <strong>{t("Relaunch")}</strong> }} /></li>
             <li>
-              Come back to this page and try <strong>Connect</strong>{" "}
-              again.
-            </li>
+              <Trans id="Come back to this page and try {0} again." values={{ 0: <strong>{t("Connect")}</strong> }} /></li>
           </ol>
 
           <div className="direct-sockets-actions">
@@ -665,7 +601,7 @@ function DirectSocketsSetupGuide({
               className="primary"
               onClick={onCopyFlag}
             >
-              {copiedFlag ? "✓ Copied! Paste in address bar" : "Copy flags URL"}
+              {(copiedFlag ? t("✓ Copied! Paste in address bar") : t("Copy flags URL"))}
             </button>
             <code className="direct-sockets-flagurl mono small">
               chrome://flags/#enable-experimental-web-platform-features

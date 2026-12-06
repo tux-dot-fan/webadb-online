@@ -6,6 +6,7 @@ import { SplitHandle, useSplitWidth } from "@/components/SplitHandle";
 import { pushFileToDevice, shellMkdirP, shellRemovePath, shellTouch } from "@/lib/adb-client";
 import { useRootMode } from "@/lib/use-root-mode";
 import { LinuxFileType } from "@yume-chan/adb";
+import { useI18n } from "@/lib/i18n/provider";
 
 interface Props {
   session: AdbSession;
@@ -532,6 +533,7 @@ function ContextMenuUI({
 // ── Main component ───────────────────────────────────────────────────────────
 
 export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
+  const { t } = useI18n();
   const [cwd, setCwd] = useState("/sdcard");
   const [entries, setEntries] = useState<Entry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -615,11 +617,11 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
   /** Strip anything a single path segment cannot contain. */
   function validateName(raw: string): string | null {
     const name = raw.trim();
-    if (!name) return "Give it a name.";
-    if (name.includes("/")) return "A name cannot contain “/”.";
-    if (name === "." || name === "..") return "That name is reserved.";
+    if (!name) return t("Give it a name.");
+    if (name.includes("/")) return t("A name cannot contain “/”.");
+    if (name === "." || name === "..") return t("That name is reserved.");
     if (entries?.some((e) => e.name === name)) {
-      return `“${name}” is already in this folder.`;
+      return t("“{0}” is already in this folder.", { 0: name });
     }
     return null;
   }
@@ -644,7 +646,7 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
     await list(cwd);
     setSelected(new Set([name]));
     setLastSelected(name);
-    setNotice(kind === "folder" ? `Created folder “${name}”` : `Created “${name}”`);
+    setNotice(kind === "folder" ? t("Created folder “{0}”", { 0: name }) : t("Created “{0}”", { 0: name }));
   }
 
   // ── Multi-select ─────────────────────────────────────────────────────────
@@ -897,28 +899,28 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
 
       if (kind === "text") {
         if (entry.size > 512 * 1024) {
-          setError(`Text file too large (${formatSize(entry.size)}). Download it to view.`); return;
+          setError(t("Text file too large ({0}). Download it to view.", { 0: formatSize(entry.size) })); return;
         }
         const blob = await streamToBlob(stream);
         setPreview({ url: "", name: entry.name, kind: "text", content: await blob.text(),
           siblings: sibs, index: idx });
       } else if (kind === "image") {
         if (entry.size > 100 * 1024 * 1024) {
-          setError(`Image too large (${formatSize(entry.size)}). Download it to view.`); return;
+          setError(t("Image too large ({0}). Download it to view.", { 0: formatSize(entry.size) })); return;
         }
         const blob = await streamToBlob(stream);
         setPreview({ url: URL.createObjectURL(blob), name: entry.name, kind: "image",
           siblings: sibs, index: idx });
       } else if (kind === "video") {
         if (entry.size > 500 * 1024 * 1024) {
-          setError(`Video too large (${formatSize(entry.size)}). Download it to view.`); return;
+          setError(t("Video too large ({0}). Download it to view.", { 0: formatSize(entry.size) })); return;
         }
         const blob = await streamToBlob(stream);
         setPreview({ url: URL.createObjectURL(blob), name: entry.name, kind: "video",
           siblings: sibs, index: idx });
       } else if (kind === "audio") {
         if (entry.size > 100 * 1024 * 1024) {
-          setError(`Audio too large (${formatSize(entry.size)}). Download to listen.`); return;
+          setError(t("Audio too large ({0}). Download to listen.", { 0: formatSize(entry.size) })); return;
         }
         const blob = await streamToBlob(stream);
         setPreview({ url: URL.createObjectURL(blob), name: entry.name, kind: "audio",
@@ -948,7 +950,7 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
       const stream = session.adb.sync.read(remote) as unknown as ReadableStream<Uint8Array>;
       if (kind === "image" || kind === "video" || kind === "audio") {
         if (sib.size > 500 * 1024 * 1024) {
-          setError(`File too large to preview (${formatSize(sib.size)}).`); return;
+          setError(t("File too large to preview ({0}).", { 0: formatSize(sib.size) })); return;
         }
         const blob = await streamToBlob(stream);
         if (preview.url) URL.revokeObjectURL(preview.url);
@@ -1104,11 +1106,11 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
       await list(cwd);
       setNotice(
         targets.length === 1
-          ? `Deleted ${targets[0].name}`
-          : `Deleted ${targets.length} items`,
+          ? t("Deleted {0}", { 0: targets[0].name })
+          : t("Deleted {0} items", { 0: targets.length }),
       );
     } catch (e) {
-      setError(`Delete failed: ${e instanceof Error ? e.message : String(e)}`);
+      setError(t("Delete failed: {0}", { 0: e instanceof Error ? e.message : String(e) }));
     } finally {
       setDeleting(false);
     }
@@ -1218,8 +1220,8 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
     if (cancelledMidFile) {
       setNotice(
         donePaths.length > 0
-          ? `Upload cancelled — ${donePaths.length} file(s) already uploaded`
-          : "Upload cancelled — nothing was written",
+          ? t("Upload cancelled — {0} file(s) already uploaded", { 0: donePaths.length })
+          : t("Upload cancelled — nothing was written"),
       );
       return;
     }
@@ -1227,17 +1229,17 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
       setError(
         failures.length === 1
           ? failures[0]
-          : `${failures.length} files failed — ${failures.join("; ")}`,
+          : t("{0} files failed — {1}", { 0: failures.length, 1: failures.join("; ") }),
       );
       if (donePaths.length > 0) {
-        setNotice(`Uploaded ${donePaths.length} of ${files.length} files`);
+        setNotice(t("Uploaded {0} of {1} files", { 0: donePaths.length, 1: files.length }));
       }
       return;
     }
     setNotice(
       donePaths.length === 1
-        ? `Uploaded → ${donePaths[0]}`
-        : `Uploaded ${donePaths.length} files → ${cwd}`,
+        ? t("Uploaded → {0}", { 0: donePaths[0] })
+        : t("Uploaded {0} files → {1}", { 0: donePaths.length, 1: cwd }),
     );
   }
 
@@ -1270,12 +1272,12 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
       {/* ── Left sidebar: pinned paths ───────────────────────────────── */}
       <aside className="fm-sidebar" ref={sidebarRef} style={{ width: split.width }}>
         <div className="fm-sidebar-head">
-          <span className="fm-sidebar-title">📌 Pinned</span>
+          <span className="fm-sidebar-title">{t("📌 Pinned")}</span>
           <button
             className="fm-pin-btn"
             onClick={pinCurrent}
-            title={isPinned ? "Unpin current path" : "Pin current path"}
-            aria-label={isPinned ? "Unpin current path" : "Pin current path"}
+            title={(isPinned ? t("Unpin current path") : t("Pin current path"))}
+            aria-label={(isPinned ? t("Unpin current path") : t("Pin current path"))}
           >
             {isPinned ? "★" : "☆"}
           </button>
@@ -1284,8 +1286,7 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
         <div className="fm-pin-list" role="list">
           {pinned.length === 0 && (
             <p className="fm-pin-empty">
-              Click ☆ to pin a folder.
-            </p>
+              {t("Click ☆ to pin a folder.")}</p>
           )}
           {pinned.map((p) => (
             <div key={p} className="fm-pin-item" role="listitem">
@@ -1302,7 +1303,7 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
               <button
                 className="fm-pin-remove"
                 onClick={() => unpin(p)}
-                title="Remove pin"
+                title={t("Remove pin")}
                 aria-label={`Remove pin ${p}`}
               >
                 ×
@@ -1319,7 +1320,7 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
         onNudge={split.onNudge}
         onDragEnd={split.onDragEnd}
         onReset={split.onReset}
-        label="Resize the pinned paths column"
+        label={t("Resize the pinned paths column")}
       />
 
       {/* ── Main area ─────────────────────────────────────────────── */}
@@ -1352,15 +1353,15 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
                 className="fm-icon-btn"
                 onClick={() => void list(parentPath(cwd))}
                 disabled={busy || cwd === "/"}
-                title="Parent folder"
-                aria-label="Go to parent folder"
+                title={t("Parent folder")}
+                aria-label={t("Go to parent folder")}
               ><FmIcon name="up" size={17} /></button>
               <button
                 className="fm-icon-btn"
                 onClick={() => void list(cwd)}
                 disabled={busy}
-                title="Refresh"
-                aria-label="Refresh"
+                title={t("Refresh")}
+                aria-label={t("Refresh")}
               ><FmIcon name="refresh" size={16} /></button>
             </div>
 
@@ -1368,9 +1369,9 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
             <div
               className="fm-breadcrumb"
               role="navigation"
-              aria-label="Path"
+              aria-label={t("Path")}
               onDoubleClick={() => setPathEditing(true)}
-              title="Double-click to edit path"
+              title={t("Double-click to edit path")}
             >
               {pathEditing ? (
                 <input
@@ -1390,7 +1391,7 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
                   spellCheck={false}
                   autoCapitalize="off"
                   autoCorrect="off"
-                  aria-label="Edit path"
+                  aria-label={t("Edit path")}
                 />
               ) : (
                 segments.map((seg, i) => (
@@ -1424,19 +1425,19 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
                   const r = e.currentTarget.getBoundingClientRect();
                   setNewMenu({ x: r.left, y: r.bottom + 6 });
                 }}
-                title="New folder or text document"
-                aria-label="New folder or text document"
+                title={t("New folder or text document")}
+                aria-label={t("New folder or text document")}
                 aria-haspopup="menu"
                 aria-expanded={newMenu !== null}
               >
                 <FmIcon name="plus" size={16} />
               </button>
               {/* List ⇄ Grid view switch */}
-              <div className="fm-view-toggle" role="group" aria-label="View mode">
+              <div className="fm-view-toggle" role="group" aria-label={t("View mode")}>
                 <button
                   className={`fm-view-btn${viewMode === "list" ? " active" : ""}`}
                   onClick={() => switchView("list")}
-                  title="List view"
+                  title={t("List view")}
                   aria-pressed={viewMode === "list"}
                 >
                   <FmIcon name="list" size={15} />
@@ -1444,7 +1445,7 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
                 <button
                   className={`fm-view-btn${viewMode === "grid" ? " active" : ""}`}
                   onClick={() => switchView("grid")}
-                  title="Icon view"
+                  title={t("Icon view")}
                   aria-pressed={viewMode === "grid"}
                 >
                   <FmIcon name="grid" size={15} />
@@ -1458,9 +1459,7 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
                     else setSelectMode(true);
                   }}
                   title={
-                    selectMode
-                      ? "Hide the checkboxes"
-                      : "Show checkboxes to tick files one by one"
+                    (selectMode ? t("Hide the checkboxes") : t("Show checkboxes to tick files one by one"))
                   }
                   aria-pressed={selectMode}
                 >
@@ -1470,13 +1469,13 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
               <button
                 className="fm-icon-btn"
                 onClick={() => setSettingsOpen(true)}
-                title="File Manager settings"
-                aria-label="File Manager settings"
+                title={t("File Manager settings")}
+                aria-label={t("File Manager settings")}
               >
                 <FmIcon name="gear" size={17} />
               </button>
-              <label className="fm-upload-btn" title={uploading ? "Uploading…" : "Upload files here"}>
-                {uploading ? <span className="fm-uploading-dot">⬤</span> : (<><FmIcon name="upload" size={13} /><span>Upload</span></>)}
+              <label className="fm-upload-btn" title={(uploading ? t("Uploading…") : t("Upload files here"))}>
+                {uploading ? <span className="fm-uploading-dot">⬤</span> : (<><FmIcon name="upload" size={13} /><span>{t("Upload")}</span></>)}
                 <input
                   type="file"
                   multiple
@@ -1501,19 +1500,18 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
                   rectangle. */}
               {selected.size > 0 && !marquee && (
                 <div className="fm-sel-bar" style={{ marginTop: 6 }}>
-                  <span className="fm-sel-count">{selected.size} selected</span>
+                  <span className="fm-sel-count">{t("{0} selected", { 0: selected.size })}</span>
                   {!selectMode && (
                     // Marquee and checkboxes are two separate ways of
                     // selecting — say so, otherwise the ticked boxes and
                     // a dragged-out range look like the same mode.
                     <span className="muted fm-sel-hint">
-                      drag to select a range
-                    </span>
+                      {t("drag to select a range")}</span>
                   )}
-                  <button className="fm-sel-btn" onClick={() => void navigator.clipboard.writeText([...selected].map((n) => `"${n}"`).join(" "))}>📋 Copy Names</button>
-                  <button className="fm-sel-btn" onClick={() => void navigator.clipboard.writeText(selected.has("..") ? "" : [...selected].map((n) => fullPath(cwd, n)).join("\n"))}>🔗 Copy Paths</button>
-                  <button className="fm-sel-btn danger" onClick={deleteSelected}>🗑 Delete</button>
-                  <button className="fm-sel-btn danger" onClick={clearSelection}>✕ Clear</button>
+                  <button className="fm-sel-btn" onClick={() => void navigator.clipboard.writeText([...selected].map((n) => `"${n}"`).join(" "))}>{t("📋 Copy Names")}</button>
+                  <button className="fm-sel-btn" onClick={() => void navigator.clipboard.writeText(selected.has("..") ? "" : [...selected].map((n) => fullPath(cwd, n)).join("\n"))}>{t("🔗 Copy Paths")}</button>
+                  <button className="fm-sel-btn danger" onClick={deleteSelected}>{t("🗑 Delete")}</button>
+                  <button className="fm-sel-btn danger" onClick={clearSelection}>{t("✕ Clear")}</button>
                 </div>
               )}
 
@@ -1591,9 +1589,9 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
               <div className="row header">
                 {/* 4px gutter when selectMode off; 28px checkbox when on */}
                 <div style={{ width: selectMode ? 28 : 4, flexShrink: 0, transition: "width 0.15s" }} />
-                <div>Name</div>
-                <div>Size</div>
-                <div>Mode</div>
+                <div>{t("Name")}</div>
+                <div>{t("Size")}</div>
+                <div>{t("Mode")}</div>
               </div>
               {visibleEntries.length === 0 && (
                 <div className="row">
@@ -1639,9 +1637,7 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
                     handleContextMenu(ev, e);
                   }}
                   title={
-                    e.type === LinuxFileType.Directory
-                      ? "Click to open"
-                      : "Click to preview"
+                    (e.type === LinuxFileType.Directory ? t("Click to open") : t("Click to preview"))
                   }
                 >
                   {/* 4px gutter when selectMode off; full checkbox when on */}
@@ -1705,8 +1701,7 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
 
           {entries === null && !error && !busy && (
             <div className="muted" style={{ padding: "12px 0" }}>
-              Navigate to a folder to browse its contents.
-            </div>
+              {t("Navigate to a folder to browse its contents.")}</div>
           )}
         </section>
       </main>
@@ -1907,6 +1902,7 @@ interface NewMenuProps {
 }
 
 function NewItemMenu({ x, y, onPick, onClose }: NewMenuProps) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -1936,12 +1932,10 @@ function NewItemMenu({ x, y, onPick, onClose }: NewMenuProps) {
     <div ref={ref} className="ctx-menu" style={style} role="menu">
       <button className="ctx-item" role="menuitem" onClick={() => onPick("folder")}>
         <FmIcon name="folder" size={14} />
-        New Folder
-      </button>
+        {t("New Folder")}</button>
       <button className="ctx-item" role="menuitem" onClick={() => onPick("file")}>
         <FmIcon name="file" size={14} />
-        New Text Document
-      </button>
+        {t("New Text Document")}</button>
     </div>
   );
 }
@@ -1955,6 +1949,7 @@ interface NewItemDialogProps {
 }
 
 function NewItemDialog({ kind, cwd, validate, onCreate, onClose }: NewItemDialogProps) {
+  const { t } = useI18n();
   const isFolder = kind === "folder";
   const [name, setName] = useState(isFolder ? "untitled folder" : "untitled.txt");
   const [busy, setBusy] = useState(false);
@@ -2007,16 +2002,16 @@ function NewItemDialog({ kind, cwd, validate, onCreate, onClose }: NewItemDialog
         className="fm-confirm fm-new"
         role="dialog"
         aria-modal="true"
-        aria-label={isFolder ? "New folder" : "New text document"}
+        aria-label={(isFolder ? t("New folder") : t("New text document"))}
       >
         <div className="fm-confirm-icon" aria-hidden="true">
           {isFolder ? "📁" : "📄"}
         </div>
         <div className="fm-confirm-title">
-          {isFolder ? "New Folder" : "New Text Document"}
+          {(isFolder ? t("New Folder") : t("New Text Document"))}
         </div>
         <div className="fm-confirm-path" title={cwd}>
-          in {cwd}
+          {t("in {0}", { 0: cwd })}
         </div>
 
         <input
@@ -2042,10 +2037,9 @@ function NewItemDialog({ kind, cwd, validate, onCreate, onClose }: NewItemDialog
 
         <div className="fm-confirm-actions">
           <button className="ghost" onClick={onClose} disabled={busy}>
-            Cancel
-          </button>
+            {t("Cancel")}</button>
           <button className="primary" onClick={() => void submit()} disabled={busy || !name.trim()}>
-            {busy ? "Creating…" : "Create"}
+            {(busy ? t("Creating…") : t("Create"))}
           </button>
         </div>
       </div>
@@ -2065,6 +2059,7 @@ interface SettingsDialogProps {
 }
 
 function SettingsDialog({ settings, onChange, onClose }: SettingsDialogProps) {
+  const { t } = useI18n();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -2107,44 +2102,44 @@ function SettingsDialog({ settings, onChange, onClose }: SettingsDialogProps) {
       className="fm-confirm-backdrop"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="fm-settings" role="dialog" aria-modal="true" aria-label="File Manager settings">
+      <div className="fm-settings" role="dialog" aria-modal="true" aria-label={t("File Manager settings")}>
         <div className="fm-settings-head">
           <span className="fm-settings-icon" aria-hidden="true"><FmIcon name="gear" size={16} /></span>
-          <span className="fm-settings-title">File Manager Settings</span>
-          <button className="fm-settings-close" onClick={onClose} aria-label="Close settings">✕</button>
+          <span className="fm-settings-title">{t("File Manager Settings")}</span>
+          <button className="fm-settings-close" onClick={onClose} aria-label={t("Close settings")}>✕</button>
         </div>
 
         <div className="fm-settings-body">
           <div className="fm-set-group">
-            <div className="fm-set-group-title">Files</div>
+            <div className="fm-set-group-title">{t("Files")}</div>
             <Toggle
-              label="Show hidden files"
-              hint="Files and folders whose name starts with a dot, like .nomedia or .git"
+              label={t("Show hidden files")}
+              hint={t("Files and folders whose name starts with a dot, like .nomedia or .git")}
               checked={settings.showHidden}
               onToggle={(v) => onChange({ showHidden: v })}
             />
           </div>
 
           <div className="fm-set-group">
-            <div className="fm-set-group-title">Icon view</div>
+            <div className="fm-set-group-title">{t("Icon view")}</div>
             <Toggle
-              label="Show image thumbnails"
-              hint="Load a preview of each image. Turn off to browse faster — nothing is downloaded from the device"
+              label={t("Show image thumbnails")}
+              hint={t("Load a preview of each image. Turn off to browse faster — nothing is downloaded from the device")}
               checked={settings.showThumbnails}
               onToggle={(v) => onChange({ showThumbnails: v })}
             />
             <Toggle
-              label="Show file size"
-              hint="Display the size under each icon"
+              label={t("Show file size")}
+              hint={t("Display the size under each icon")}
               checked={settings.showSizes}
               onToggle={(v) => onChange({ showSizes: v })}
             />
             <div className="fm-set-row fm-set-row-static">
               <span className="fm-set-text">
-                <span className="fm-set-label">Thumbnail size</span>
-                <span className="fm-set-hint">How large thumbnails are decoded and drawn</span>
+                <span className="fm-set-label">{t("Thumbnail size")}</span>
+                <span className="fm-set-hint">{t("How large thumbnails are decoded and drawn")}</span>
               </span>
-              <div className="fm-set-seg" role="group" aria-label="Thumbnail size">
+              <div className="fm-set-seg" role="group" aria-label={t("Thumbnail size")}>
                 {(["sm", "md", "lg"] as ThumbSize[]).map((s) => (
                   <button
                     key={s}
@@ -2152,9 +2147,9 @@ function SettingsDialog({ settings, onChange, onClose }: SettingsDialogProps) {
                     className={`fm-set-seg-btn${settings.thumbSize === s ? " active" : ""}`}
                     onClick={() => onChange({ thumbSize: s })}
                     aria-pressed={settings.thumbSize === s}
-                    title={s === "sm" ? "Small" : s === "md" ? "Medium" : "Large"}
+                    title={(s === "sm" ? t("Small") : (s === "md" ? t("Medium") : t("Large")))}
                   >
-                    {s === "sm" ? "S" : s === "md" ? "M" : "L"}
+                    {(s === "sm" ? t("S") : (s === "md" ? t("M") : t("L")))}
                   </button>
                 ))}
               </div>
@@ -2163,7 +2158,7 @@ function SettingsDialog({ settings, onChange, onClose }: SettingsDialogProps) {
         </div>
 
         <div className="fm-settings-foot">
-          <button className="primary" onClick={onClose}>Done</button>
+          <button className="primary" onClick={onClose}>{t("Done")}</button>
         </div>
       </div>
     </div>
@@ -2186,6 +2181,7 @@ interface DeleteConfirmDialogProps {
 function DeleteConfirmDialog({
   targets, busy, onCancel, onConfirm,
 }: DeleteConfirmDialogProps) {
+  const { t } = useI18n();
   const single = targets.length === 1;
   const hasDir = targets.some((t) => t.isDir);
   const name = single ? targets[0].name : `${targets.length} items`;
@@ -2204,17 +2200,13 @@ function DeleteConfirmDialog({
       className="fm-confirm-backdrop"
       onClick={(e) => { if (e.target === e.currentTarget && !busy) onCancel(); }}
     >
-      <div className="fm-confirm" role="alertdialog" aria-modal="true" aria-label="Confirm delete">
+      <div className="fm-confirm" role="alertdialog" aria-modal="true" aria-label={t("Confirm delete")}>
         <div className="fm-confirm-icon" aria-hidden="true">🗑</div>
         <div className="fm-confirm-title">
           {single ? `Delete “${name}”?` : `Delete ${name}?`}
         </div>
         <div className="fm-confirm-body">
-          {single && targets[0].isDir
-            ? "This folder and everything inside it will be permanently removed from the device."
-            : hasDir
-              ? "This permanently removes the selected items from the device, including the contents of any folders."
-              : "This permanently removes the item from the device. It cannot be undone."}
+          {(single && targets[0].isDir ? t("This folder and everything inside it will be permanently removed from the device.") : (hasDir ? t("This permanently removes the selected items from the device, including the contents of any folders.") : t("This permanently removes the item from the device. It cannot be undone.")))}
         </div>
         {!single && (
           <ul className="fm-confirm-list">
@@ -2229,9 +2221,9 @@ function DeleteConfirmDialog({
           </ul>
         )}
         <div className="fm-confirm-actions">
-          <button className="ghost" onClick={onCancel} disabled={busy}>Cancel</button>
+          <button className="ghost" onClick={onCancel} disabled={busy}>{t("Cancel")}</button>
           <button className="danger" onClick={onConfirm} disabled={busy}>
-            {busy ? "Deleting…" : "Delete"}
+            {(busy ? t("Deleting…") : t("Delete"))}
           </button>
         </div>
       </div>
@@ -2259,6 +2251,7 @@ interface PreviewModalProps {
 function PreviewModal({
   preview, cwd, session, onClose, onPrev, onNext, onJump, onDownload,
 }: PreviewModalProps) {
+  const { t } = useI18n();
   const isImage = preview.kind === "image";
   const hasSiblings = preview.siblings.length > 1;
 
@@ -2295,21 +2288,21 @@ function PreviewModal({
                   className="preview-nav-btn"
                   onClick={onPrev}
                   disabled={preview.index <= 0}
-                  title="Previous image (←)"
-                  aria-label="Previous image"
+                  title={t("Previous image (←)")}
+                  aria-label={t("Previous image")}
                 >‹</button>
                 <button
                   type="button"
                   className="preview-nav-btn"
                   onClick={onNext}
                   disabled={preview.index >= preview.siblings.length - 1}
-                  title="Next image (→)"
-                  aria-label="Next image"
+                  title={t("Next image (→)")}
+                  aria-label={t("Next image")}
                 >›</button>
               </>
             )}
-            <button onClick={onDownload} className="primary">⬇ Download</button>
-            <button onClick={onClose} aria-label="Close preview">✕</button>
+            <button onClick={onDownload} className="primary">{t("⬇ Download")}</button>
+            <button onClick={onClose} aria-label={t("Close preview")}>✕</button>
           </div>
         </div>
 
@@ -2332,23 +2325,21 @@ function PreviewModal({
               controls autoPlay src={preview.url}
               className="preview-video"
             >
-              Your browser does not support this video format.
-            </video>
+              {t("Your browser does not support this video format.")}</video>
           )}
           {preview.kind === "audio" && preview.url && (
             <div className="preview-audio">
               <div className="preview-audio-icon">🎵</div>
               <p className="preview-audio-name">{preview.name}</p>
               <audio controls autoPlay src={preview.url} style={{ width: "100%", maxWidth: 480 }}>
-                Your browser does not support audio playback.
-              </audio>
+                {t("Your browser does not support audio playback.")}</audio>
             </div>
           )}
           {preview.kind === "binary" && (
             <div className="preview-binary">
               <div className="preview-binary-icon">📄</div>
-              <p>No preview available for this file type.</p>
-              <button onClick={onDownload} className="primary">⬇ Download</button>
+              <p>{t("No preview available for this file type.")}</p>
+              <button onClick={onDownload} className="primary">{t("⬇ Download")}</button>
             </div>
           )}
         </div>
@@ -2489,6 +2480,7 @@ function UploadProgress({
   startedAt: number;
   onCancel: () => void;
 }) {
+  const { t } = useI18n();
   const pct = total > 0 ? Math.min(100, (sent / total) * 100) : 0;
   const elapsed = Math.max(0.001, (Date.now() - startedAt) / 1000);
   const rate = sent / elapsed;
@@ -2501,17 +2493,16 @@ function UploadProgress({
         </span>
         {count > 1 && (
           <span className="fm-upload-progress-count">
-            {index} of {count}
+            {t("{0} of {1}", { 0: index, 1: count })}
           </span>
         )}
         <button
           type="button"
           className="fm-upload-progress-cancel"
           onClick={onCancel}
-          title="Cancel the upload"
+          title={t("Cancel the upload")}
         >
-          Cancel
-        </button>
+          {t("Cancel")}</button>
       </div>
       <div className="fm-upload-progress-bar">
         <div

@@ -43,6 +43,8 @@ import {
   computeDiskRates,
 } from "@/lib/adb-client";
 import { ChartLegend, StackedAreaChart, coreColor } from "@/components/ResourceChart";
+import { useI18n } from "@/lib/i18n/provider";
+import { Trans } from "@/lib/i18n/trans";
 
 interface Props {
   session: AdbSession;
@@ -442,6 +444,7 @@ function isPermissionDenied(msg: string): boolean {
 // ── Component ───────────────────────────────────────────────────────────────
 
 export function SystemMonitorPanel({ session }: Props) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<Tab>("general");
   const [intervalMs, setIntervalMs] = useState<number>(2000);
   const [paused, setPaused] = useState(false);
@@ -894,8 +897,7 @@ export function SystemMonitorPanel({ session }: Props) {
             className={`monitor-tab${tab === "general" ? " is-active" : ""}`}
             onClick={() => setTab("general")}
           >
-            General
-          </button>
+            {t("General")}</button>
           <button
             type="button"
             role="tab"
@@ -903,8 +905,7 @@ export function SystemMonitorPanel({ session }: Props) {
             className={`monitor-tab${tab === "processes" ? " is-active" : ""}`}
             onClick={() => setTab("processes")}
           >
-            Processes ({procs.length})
-          </button>
+            {t("Processes ({0})", { 0: procs.length })}</button>
         </div>
         <div className="monitor-toolbar">
           {/* Which charts are on lives in the ⚙ sheet now — thirteen
@@ -913,7 +914,7 @@ export function SystemMonitorPanel({ session }: Props) {
               toolbar answering "is something hidden?". */}
           <span
             className="monitor-toolbar-count"
-            title="Charts shown / available"
+            title={t("Charts shown / available")}
             hidden={tab !== "general"}
           >
             {METRIC_KEYS.filter((k) => visible[k]).length}/{METRIC_KEYS.length}
@@ -922,7 +923,7 @@ export function SystemMonitorPanel({ session }: Props) {
           <select
             value={intervalMs}
             onChange={(e) => setIntervalMs(Number(e.target.value))}
-            aria-label="Refresh interval"
+            aria-label={t("Refresh interval")}
           >
             {INTERVAL_OPTIONS.map((o) => (
               <option key={o.ms} value={o.ms}>
@@ -934,33 +935,32 @@ export function SystemMonitorPanel({ session }: Props) {
             type="button"
             onClick={() => setPaused((p) => !p)}
             aria-pressed={paused}
-            title={paused ? "Resume polling" : "Pause polling"}
+            title={(paused ? t("Resume polling") : t("Pause polling"))}
           >
             {paused ? "▶" : "❚❚"}
           </button>
           <button
             type="button"
             onClick={() => void tick()}
-            title="Refresh now"
+            title={t("Refresh now")}
           >
             ↻
           </button>
           <button
             type="button"
             onClick={() => setCollectOpen(true)}
-            title="Choose what is collected and what is shown"
-            aria-label="Data collection settings"
+            title={t("Choose what is collected and what is shown")}
+            aria-label={t("Data collection settings")}
           >
             ⚙
           </button>
           <button
             type="button"
             onClick={() => setExportOpen(true)}
-            title="Export the recorded data as a file"
+            title={t("Export the recorded data as a file")}
             hidden={tab !== "general"}
           >
-            Export
-          </button>
+            {t("Export")}</button>
           <span className="monitor-stamp" title={lastUpdate ? new Date(lastUpdate).toLocaleTimeString() : "—"}>
             {lastUpdate ? `${Math.max(0, Math.round((Date.now() - lastUpdate) / 1000))}s ago` : "—"}
           </span>
@@ -1187,6 +1187,7 @@ function GeneralTab({
   onToggleMetric,
   onToggleMemDetails,
 }: GeneralTabProps) {
+  const { t } = useI18n();
   const [cpuMode, setCpuMode] = useState<"all" | "total">("all");
   /** Index of the core the chart is zoomed into, or null for all of them. */
   const [focusCore, setFocusCore] = useState<number | null>(null);
@@ -1435,30 +1436,28 @@ function GeneralTab({
         title={`CPU (${coreCount || "—"})`}
         summary={
           coreCount > 1 ? (
-            <div className="monitor-seg" role="group" aria-label="CPU chart mode">
+            <div className="monitor-seg" role="group" aria-label={t("CPU chart mode")}>
               <button
                 type="button"
                 className={`monitor-seg-btn${cpuMode === "all" ? " is-active" : ""}`}
                 onClick={() => setCpuMode("all")}
                 aria-pressed={cpuMode === "all"}
               >
-                All CPUs
-              </button>
+                {t("All CPUs")}</button>
               <button
                 type="button"
                 className={`monitor-seg-btn${cpuMode === "total" ? " is-active" : ""}`}
                 onClick={() => setCpuMode("total")}
                 aria-pressed={cpuMode === "total"}
               >
-                Total
-              </button>
+                {t("Total")}</button>
             </div>
           ) : undefined
         }
       >
-        {!cpu && <p className="muted">Sampling…</p>}
+        {!cpu && <p className="muted">{t("Sampling…")}</p>}
         {cpu && coreCount === 0 && (
-          <p className="muted">No per-core stats available.</p>
+          <p className="muted">{t("No per-core stats available.")}</p>
         )}
 
         {coreCount > 0 && (
@@ -1479,7 +1478,7 @@ function GeneralTab({
               xLabels={WINDOW_LABELS}
               windowSec={WINDOW_SEC}
               sampleSec={sampleSec}
-              emptyLabel="Waiting for the second sample…"
+              emptyLabel={t("Waiting for the second sample…")}
             />
             {cpuMode === "all" && (
               <ChartLegend
@@ -1495,8 +1494,7 @@ function GeneralTab({
                 className="monitor-focus-clear"
                 onClick={() => setFocusCore(null)}
               >
-                Show all CPUs
-              </button>
+                {t("Show all CPUs")}</button>
             )}
           </>
         )}
@@ -1506,7 +1504,7 @@ function GeneralTab({
       {/* ── Memory ─────────────────────────────────────────────────────── */}
       {visible.memory && (
       <MonitorSection
-        title="Memory and Swap"
+        title={t("Memory and Swap")}
         summary={
           mem ? (
             <span className="monitor-mem-header">
@@ -1518,7 +1516,7 @@ function GeneralTab({
         }
       >
         {!mem ? (
-          <p className="muted">Sampling…</p>
+          <p className="muted">{t("Sampling…")}</p>
         ) : (
           <>
             <StackedAreaChart
@@ -1530,7 +1528,7 @@ function GeneralTab({
               xLabels={WINDOW_LABELS}
               windowSec={WINDOW_SEC}
               sampleSec={sampleSec}
-              emptyLabel="Waiting for the second sample…"
+              emptyLabel={t("Waiting for the second sample…")}
             />
             <ChartLegend
               items={[
@@ -1545,29 +1543,27 @@ function GeneralTab({
               onClick={() => onToggleMemDetails(!memDetails)}
               aria-expanded={memDetails}
             >
-              <span className="monitor-details-caret" aria-hidden="true">
+              <Trans id="{0}Details" values={{ 0: <span className="monitor-details-caret" aria-hidden="true">
                 {memDetails ? "▾" : "▸"}
-              </span>
-              Details
-            </button>
+              </span> }} /></button>
             {memDetails && (
             <dl className="monitor-mem-meta">
-              <dt>Available</dt>
+              <dt>{t("Available")}</dt>
               <dd>
                 {fmtBytes(mem.available)}
                 {mem.availableSource === "fallback" && (
-                  <span className="muted" title="Older kernel — fallback estimate"> (est.)</span>
+                  <span className="muted" title={t("Older kernel — fallback estimate")}> {t("(est.)")}</span>
                 )}
               </dd>
-              <dt>Free</dt>
+              <dt>{t("Free")}</dt>
               <dd>{fmtBytes(mem.free)}</dd>
-              <dt>Buffers</dt>
+              <dt>{t("Buffers")}</dt>
               <dd>{fmtBytes(mem.buffers)}</dd>
-              <dt>Cached</dt>
+              <dt>{t("Cached")}</dt>
               <dd>{fmtBytes(mem.cached)}</dd>
-              <dt>Dirty</dt>
+              <dt>{t("Dirty")}</dt>
               <dd>{fmtBytes(mem.dirty)}</dd>
-              <dt>Swap</dt>
+              <dt>{t("Swap")}</dt>
               <dd>
                 {fmtBytes(memSwapUsed)} / {fmtBytes(mem.swapTotal)}
               </dd>
@@ -1581,7 +1577,7 @@ function GeneralTab({
       {/* ── CPU frequency ─────────────────────────────────────────────── */}
       {visible.cpufreq && (
         <MonitorSection
-          title="CPU frequency"
+          title={t("CPU frequency")}
           summary={
             cpuFreqAvg !== null && !cpuFreqError ? (
               <span className="muted">{Math.round(cpuFreqAvg)} MHz avg</span>
@@ -1590,14 +1586,10 @@ function GeneralTab({
         >
           {cpuFreqError ? (
             <p className="muted monitor-source-unavailable">
-              Not available on this device — the cpufreq nodes are not
-              readable.
-            </p>
+              {t("Not available on this device — the cpufreq nodes are not readable.")}</p>
           ) : cpuFreqNow && cpuFreqNow.length === 0 ? (
             <p className="muted">
-              This kernel exposes no per-core clock — some devices report it
-              only per cluster, or not at all.
-            </p>
+              {t("This kernel exposes no per-core clock — some devices report it only per cluster, or not at all.")}</p>
           ) : (
             <>
               <StackedAreaChart
@@ -1610,7 +1602,7 @@ function GeneralTab({
                 xLabels={WINDOW_LABELS}
                 windowSec={WINDOW_SEC}
                 sampleSec={sampleSec}
-                emptyLabel="Waiting for the first reading…"
+                emptyLabel={t("Waiting for the first reading…")}
               />
               <ChartLegend
                 items={cores.map((_, i) => ({
@@ -1627,7 +1619,7 @@ function GeneralTab({
       {/* ── Network ───────────────────────────────────────────────────── */}
       {visible.network && (
       <MonitorSection
-        title="Network"
+        title={t("Network")}
         summary={
           netNow && !netError ? (
             <span className="muted">
@@ -1638,8 +1630,7 @@ function GeneralTab({
       >
         {netError ? (
           <p className="muted monitor-source-unavailable">
-            Not available on this device — the network counters are not readable.
-          </p>
+            {t("Not available on this device — the network counters are not readable.")}</p>
         ) : (
           <>
             <StackedAreaChart
@@ -1651,7 +1642,7 @@ function GeneralTab({
               xLabels={WINDOW_LABELS}
               windowSec={WINDOW_SEC}
               sampleSec={sampleSec}
-              emptyLabel="Waiting for the second sample…"
+              emptyLabel={t("Waiting for the second sample…")}
             />
             <ChartLegend
               items={[
@@ -1667,7 +1658,7 @@ function GeneralTab({
       {/* ── Disk ──────────────────────────────────────────────────────── */}
       {visible.disk && (
       <MonitorSection
-        title="Disk"
+        title={t("Disk")}
         summary={
           diskNow && !diskError ? (
             <span className="muted">
@@ -1678,8 +1669,7 @@ function GeneralTab({
       >
         {diskError ? (
           <p className="muted monitor-source-unavailable">
-            Not available on this device — the disk counters are not readable.
-          </p>
+            {t("Not available on this device — the disk counters are not readable.")}</p>
         ) : (
           <>
             <StackedAreaChart
@@ -1691,7 +1681,7 @@ function GeneralTab({
               xLabels={WINDOW_LABELS}
               windowSec={WINDOW_SEC}
               sampleSec={sampleSec}
-              emptyLabel="Waiting for the second sample…"
+              emptyLabel={t("Waiting for the second sample…")}
             />
             <ChartLegend
               items={[
@@ -1707,7 +1697,7 @@ function GeneralTab({
       {/* ── Power ──────────────────────────────────────────────────────── */}
       {visible.power && (
       <MonitorSection
-        title="Power"
+        title={t("Power")}
         summary={
           powerNow && !powerError ? (
             <span className="muted">
@@ -1720,8 +1710,7 @@ function GeneralTab({
       >
         {powerError ? (
           <p className="muted monitor-source-unavailable">
-            Not available on this device — no readable power sensor.
-          </p>
+            {t("Not available on this device — no readable power sensor.")}</p>
         ) : (
           <>
             <StackedAreaChart
@@ -1733,7 +1722,7 @@ function GeneralTab({
               xLabels={WINDOW_LABELS}
               windowSec={WINDOW_SEC}
               sampleSec={sampleSec}
-              emptyLabel="Waiting for the first reading…"
+              emptyLabel={t("Waiting for the first reading…")}
             />
             <ChartLegend
               items={[
@@ -1755,7 +1744,7 @@ function GeneralTab({
       {/* ── GPU utilisation ───────────────────────────────────────────── */}
       {visible.gpuutil && (
         <MonitorSection
-          title="GPU utilisation"
+          title={t("GPU utilisation")}
           summary={
             gpuNow?.util != null && !gpuError ? (
               <span className="muted">{Math.round(gpuNow.util)}%</span>
@@ -1779,7 +1768,7 @@ function GeneralTab({
                 xLabels={WINDOW_LABELS}
                 windowSec={WINDOW_SEC}
                 sampleSec={sampleSec}
-                emptyLabel="Waiting for the first reading…"
+                emptyLabel={t("Waiting for the first reading…")}
               />
               <ChartLegend
                 items={[
@@ -1801,7 +1790,7 @@ function GeneralTab({
       {/* ── GPU frequency ─────────────────────────────────────────────── */}
       {visible.gpufreq && (
         <MonitorSection
-          title="GPU frequency"
+          title={t("GPU frequency")}
           summary={
             gpuNow?.mhz != null && !gpuError ? (
               <span className="muted">{Math.round(gpuNow.mhz)} MHz</span>
@@ -1825,7 +1814,7 @@ function GeneralTab({
                 xLabels={WINDOW_LABELS}
                 windowSec={WINDOW_SEC}
                 sampleSec={sampleSec}
-                emptyLabel="Waiting for the first reading…"
+                emptyLabel={t("Waiting for the first reading…")}
               />
               <ChartLegend
                 items={[
@@ -1858,13 +1847,10 @@ function GeneralTab({
         >
           {tempError ? (
             <p className="muted monitor-source-unavailable">
-              Not available on this device — the thermal zones are not
-              readable.
-            </p>
+              {t("Not available on this device — the thermal zones are not readable.")}</p>
           ) : tempNow && tempNow.length === 0 ? (
             <p className="muted">
-              This device exposes no thermal zones to the shell user.
-            </p>
+              {t("This device exposes no thermal zones to the shell user.")}</p>
           ) : (
             <>
               <StackedAreaChart
@@ -1877,7 +1863,7 @@ function GeneralTab({
                 xLabels={WINDOW_LABELS}
                 windowSec={WINDOW_SEC}
                 sampleSec={sampleSec}
-                emptyLabel="Waiting for the first reading…"
+                emptyLabel={t("Waiting for the first reading…")}
               />
               <ChartLegend
                 items={presentTempCats.map((c) => {
@@ -1938,17 +1924,18 @@ interface ProcessesTabProps {
 }
 
 function ProcessesTab({ procs, sort, onSortChange, search, onSearchChange }: ProcessesTabProps) {
+  const { t } = useI18n();
   return (
     <div className="monitor-procs">
       <div className="monitor-procs-toolbar">
         <input
           type="search"
-          placeholder="Filter by name, user, or PID…"
+          placeholder={t("Filter by name, user, or PID…")}
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
         />
         <span className="muted">
-          {procs.length} process{procs.length === 1 ? "" : "es"}
+          {t("{0} process{1?}", { 0: procs.length, 1: procs.length === 1 ? "" : "es" })}
         </span>
       </div>
       <div className="monitor-procs-table-wrap">
@@ -1956,10 +1943,10 @@ function ProcessesTab({ procs, sort, onSortChange, search, onSearchChange }: Pro
           <thead>
             <tr>
               <SortHeader field="pid" current={sort} onClick={onSortChange} align="right">PID</SortHeader>
-              <SortHeader field="name" current={sort} onClick={onSortChange}>Name</SortHeader>
-              <SortHeader field="name" current={sort} onClick={onSortChange}>User</SortHeader>
-              <SortHeader field="cpu" current={sort} onClick={onSortChange} align="right">CPU %</SortHeader>
-              <SortHeader field="mem" current={sort} onClick={onSortChange} align="right">MEM %</SortHeader>
+              <SortHeader field="name" current={sort} onClick={onSortChange}>{t("Name")}</SortHeader>
+              <SortHeader field="name" current={sort} onClick={onSortChange}>{t("User")}</SortHeader>
+              <SortHeader field="cpu" current={sort} onClick={onSortChange} align="right">{t("CPU %")}</SortHeader>
+              <SortHeader field="mem" current={sort} onClick={onSortChange} align="right">{t("MEM %")}</SortHeader>
               <SortHeader field="rss" current={sort} onClick={onSortChange} align="right">RSS</SortHeader>
             </tr>
           </thead>
@@ -2237,6 +2224,7 @@ function CollectDialog({
   onShow: (key: MetricKey, on: boolean) => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -2278,28 +2266,23 @@ function CollectDialog({
         <div className="modal-titlebar">
           <span className="modal-title-icon" aria-hidden="true">⚙</span>
           <span id="sm-collect-title" className="modal-title">
-            System Monitor settings
-          </span>
+            {t("System Monitor settings")}</span>
           <button
             type="button"
             className="window-ctrl window-ctrl-close modal-close"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("Close")}
           />
         </div>
 
         <div className="modal-body sm-settings-body">
           <p className="sm-settings-lede">
-            <strong>Collect</strong> is what the device is asked for; turning a
-            metric off stops the read. <strong>Show</strong> is what is drawn —
-            showing always records, so a chart can stay hidden while its data
-            still goes into the export.
-          </p>
+            <Trans id="{0} is what the device is asked for; turning a metric off stops the read. {1} is what is drawn — showing always records, so a chart can stay hidden while its data still goes into the export." values={{ 0: <strong>{t("Collect")}</strong>, 1: <strong>{t("Show")}</strong> }} /></p>
 
           <div className="sm-set-columns" aria-hidden="true">
             <span />
-            <span>Collect</span>
-            <span>Show</span>
+            <span>{t("Collect")}</span>
+            <span>{t("Show")}</span>
           </div>
 
           {METRIC_GROUPS.map((g) => {
@@ -2310,7 +2293,7 @@ function CollectDialog({
             return (
               <section key={g.label} className="sm-set-group">
                 <div className="sm-set-head">
-                  <h4>{g.label}</h4>
+                  <h4>{t(g.label)}</h4>
                   <input
                     type="checkbox"
                     className="sm-check"
@@ -2339,7 +2322,7 @@ function CollectDialog({
                     title={
                       someC
                         ? `Show all of ${g.label.toLowerCase()}`
-                        : `Nothing in ${g.label.toLowerCase()} is collected`
+                        : t("Nothing in {0} is collected", { 0: t(g.label).toLowerCase() })
                     }
                   />
                 </div>
@@ -2349,15 +2332,15 @@ function CollectDialog({
                   return (
                     <div key={key} className="sm-set-row">
                       <span className="sm-set-text">
-                        <span className="sm-set-label">{m.label}</span>
-                        <span className="sm-set-hint">{m.hint}</span>
+                        <span className="sm-set-label">{t(m.label)}</span>
+                        <span className="sm-set-hint">{t(m.hint)}</span>
                       </span>
                       <input
                         type="checkbox"
                         className="sm-check"
                         checked={collect[key]}
                         onChange={(e) => onCollect(key, e.target.checked)}
-                        aria-label={`Collect ${m.label}`}
+                        aria-label={`${t("Collect")} ${t(m.label)}`}
                       />
                       <input
                         type="checkbox"
@@ -2378,11 +2361,9 @@ function CollectDialog({
 
         <div className="modal-foot">
           <span className="sm-settings-foot">
-            {collected} of {METRIC_KEYS.length} collected · {shown} shown
-          </span>
+            {t("{0} of {1} collected · {2} shown", { 0: collected, 1: METRIC_KEYS.length, 2: shown })}</span>
           <button type="button" className="primary" onClick={onClose}>
-            Done
-          </button>
+            {t("Done")}</button>
         </div>
       </div>
     </div>
@@ -2405,6 +2386,7 @@ function ExportDialog({
   collected: Record<MetricKey, boolean>;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   /**
    * Only dimensions that were actually collected are offered: a column
    * of blanks is not an export, it is a hint that the data is missing.
@@ -2468,21 +2450,19 @@ function ExportDialog({
         <div className="modal-titlebar">
           <span className="modal-title-icon" aria-hidden="true">⤓</span>
           <span id="sm-export-title" className="modal-title">
-            Export recorded data
-          </span>
+            {t("Export recorded data")}</span>
           <button
             type="button"
             className="window-ctrl window-ctrl-close modal-close"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("Close")}
           />
         </div>
 
         <div className="modal-body">
           <p className="sm-export-lede">
             {log.length === 0 ? (
-              <>Nothing has been recorded yet — the first sample arrives on
-              the next refresh.</>
+              <>{t("Nothing has been recorded yet — the first sample arrives on the next refresh.")}</>
             ) : (
               <>
                 Recording since{" "}
@@ -2494,7 +2474,7 @@ function ExportDialog({
           </p>
 
           <div className="sm-export-group">
-            <div className="sm-export-group-title">Dimensions</div>
+            <div className="sm-export-group-title">{t("Dimensions")}</div>
             {available.map((d) => (
               <label key={d.key} className="sm-export-dim">
                 <input
@@ -2514,20 +2494,20 @@ function ExportDialog({
           </div>
 
           <div className="sm-export-group">
-            <div className="sm-export-group-title">Range</div>
+            <div className="sm-export-group-title">{t("Range")}</div>
             <div className="sm-export-row">
               <select
                 value={range}
                 onChange={(e) => setRange(e.target.value)}
-                aria-label="How far back to export"
+                aria-label={t("How far back to export")}
               >
                 <option value="all">
                   Everything recorded ({fmtDuration(spanSec)})
                 </option>
-                <option value="60">Last minute</option>
-                <option value="300">Last 5 minutes</option>
-                <option value="900">Last 15 minutes</option>
-                <option value="3600">Last hour</option>
+                <option value="60">{t("Last minute")}</option>
+                <option value="300">{t("Last 5 minutes")}</option>
+                <option value="900">{t("Last 15 minutes")}</option>
+                <option value="3600">{t("Last hour")}</option>
               </select>
               <span className="muted sm-export-count">
                 {picked.length} sample{picked.length === 1 ? "" : "s"}
@@ -2537,8 +2517,8 @@ function ExportDialog({
           </div>
 
           <div className="sm-export-group">
-            <div className="sm-export-group-title">Format</div>
-            <div className="monitor-seg" role="group" aria-label="Export format">
+            <div className="sm-export-group-title">{t("Format")}</div>
+            <div className="monitor-seg" role="group" aria-label={t("Export format")}>
               <button
                 type="button"
                 className={`monitor-seg-btn${format === "csv" ? " is-active" : ""}`}
@@ -2557,17 +2537,14 @@ function ExportDialog({
               </button>
             </div>
             <p className="sm-export-note">
-              {format === "csv"
-                ? "One row per sample, one column per reading — opens in a spreadsheet."
-                : "The same rows as nested objects; a missing reading is null, not zero."}
+              {(format === "csv" ? t("One row per sample, one column per reading — opens in a spreadsheet.") : t("The same rows as nested objects; a missing reading is null, not zero."))}
             </p>
           </div>
         </div>
 
         <div className="modal-foot">
           <button type="button" className="ghost" onClick={onClose}>
-            Cancel
-          </button>
+            {t("Cancel")}</button>
           <button
             type="button"
             className="primary"
@@ -2581,8 +2558,7 @@ function ExportDialog({
                   : undefined
             }
           >
-            Export
-          </button>
+            {t("Export")}</button>
         </div>
       </div>
     </div>

@@ -18,6 +18,7 @@
 //     tall and the axis would have to run to 800%.
 
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "@/lib/i18n/provider";
 
 /**
  * GNOME Resources' per-core palette, sampled pixel-for-pixel from the
@@ -173,6 +174,7 @@ export function StackedAreaChart({
   sampleSec,
   stacked = true,
 }: StackedAreaChartProps) {
+  const { t } = useI18n();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
 
@@ -246,7 +248,7 @@ export function StackedAreaChart({
           width={width}
           height={height}
           role="img"
-          aria-label={`${stacked ? "Stacked area" : "Line"} chart, ${used.length} series`}
+          aria-label={`${(stacked ? t("Stacked area") : t("Line"))} chart, ${used.length} series`}
         >
           {/* Gridlines + y labels (GNOME puts the scale on the right). */}
           {tickValues.map((t) => (

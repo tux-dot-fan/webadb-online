@@ -150,6 +150,19 @@ export default function RootLayout({
             __html: `(function(){try{var k="webadb.online:theme";var v=localStorage.getItem(k);var t=(v==="light"||v==="dark")?v:(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);}catch(e){}})();`,
           }}
         />
+        {/* Resolve the user's language synchronously, BEFORE React
+            hydrates, so the page never paints in the wrong language.
+            The logic mirrors `initLocale()` in lib/i18n/store.ts —
+            keep them in sync. The statically exported HTML is always
+            English (that is what crawlers index); this script only
+            applies the *detected* language to <html lang> so the browser
+            renders the right font and hyphenation, and so a shared
+            ?lang= link paints in the right language immediately. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var k="webadb.online:locale";var ids=["en","zh-CN","ja"];function ok(v){for(var i=0;i<ids.length;i++){if(ids[i].toLowerCase()===v)return ids[i];}return null;}function loose(v){for(var i=0;i<ids.length;i++){if(ids[i].toLowerCase().split("-")[0]===v.split("-")[0])return ids[i];}return null;}var l=null;var q=/[?&]lang=([^&#]*)/.exec(location.search);if(q){l=ok(decodeURIComponent(q[1]).toLowerCase())||loose(decodeURIComponent(q[1]).toLowerCase());}if(!l){var v=localStorage.getItem(k);if(v){l=ok(v.toLowerCase())||loose(v.toLowerCase());}}if(!l){var nav=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];for(var i=0;i<nav.length;i++){if(!nav[i])continue;var p=nav[i].toLowerCase();l=ok(p)||loose(p);if(l)break;}}if(!l)l="en";document.documentElement.setAttribute("lang",l);document.documentElement.setAttribute("data-locale",l);}catch(e){}})();`,
+          }}
+        />
         <link rel="canonical" href={SITE_URL} />
         {/* Google Analytics 4 — measurement ID is the only thing that
             changes between environments. gtag.js ships CORP cross-origin

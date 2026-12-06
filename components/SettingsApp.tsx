@@ -39,7 +39,9 @@ import {
   type AppDefinition,
 } from "@/lib/app-registry";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { BUILD_GIT_HASH, BUILD_TIMESTAMP, BUILD_VERSION } from "@/app/build-info";
+import { useI18n } from "@/lib/i18n/provider";
 
 interface AppOverride {
   showInDock?: boolean;
@@ -142,6 +144,7 @@ const SECTIONS: SectionDef[] = [
 ];
 
 export function SettingsApp(): React.JSX.Element {
+  const { t } = useI18n();
   const { enabled, toggleEnabled, toggleOverride, effective } = useAppPrefs();
 
   // Every section starts folded — the pane shows the index and nothing
@@ -165,8 +168,8 @@ export function SettingsApp(): React.JSX.Element {
     <div className="settings-app">
       <div className="settings-layout">
         {/* ── Left rail: the section index ─────────────────────────── */}
-        <nav className="settings-nav" aria-label="Settings sections">
-          <div className="settings-nav-head">Sections</div>
+        <nav className="settings-nav" aria-label={t("Settings sections")}>
+          <div className="settings-nav-head">{t("Sections")}</div>
           <ul className="settings-nav-list">
             {SECTIONS.map((s) => {
               const open = expanded.has(s.id);
@@ -185,19 +188,17 @@ export function SettingsApp(): React.JSX.Element {
                     <span className="settings-nav-icon" aria-hidden="true">
                       {s.icon}
                     </span>
-                    <span className="settings-nav-label">{s.title}</span>
+                    <span className="settings-nav-label">{t(s.title)}</span>
                   </button>
                 </li>
               );
             })}
           </ul>
           <div className="settings-nav-actions">
-            <button type="button" onClick={expandAll} title="Open every section">
-              Expand all
-            </button>
-            <button type="button" onClick={collapseAll} title="Close every section">
-              Collapse all
-            </button>
+            <button type="button" onClick={expandAll} title={t("Open every section")}>
+              {t("Expand all")}</button>
+            <button type="button" onClick={collapseAll} title={t("Close every section")}>
+              {t("Collapse all")}</button>
           </div>
         </nav>
 
@@ -220,9 +221,9 @@ export function SettingsApp(): React.JSX.Element {
                   <span className="settings-section-chevron" aria-hidden="true">
                     {open ? "▾" : "▸"}
                   </span>
-                  <span className="settings-section-title">{s.title}</span>
+                  <span className="settings-section-title">{t(s.title)}</span>
                 </button>
-                <p className="settings-section-hint">{s.hint}</p>
+                <p className="settings-section-hint">{t(s.hint)}</p>
 
                 {open && (
                   <div className="settings-section-body">
@@ -233,12 +234,28 @@ export function SettingsApp(): React.JSX.Element {
                             🎨
                           </span>
                           <div className="settings-row-text">
-                            <strong>Theme</strong>
+                            <strong>{t("Theme")}</strong>
                             <span className="settings-row-desc">
-                              Switch between light and dark interface colours.
-                            </span>
+                              {t("Switch between light and dark interface colours.")}</span>
                           </div>
                           <ThemeToggle />
+                        </div>
+                      </div>
+                    )}
+
+                    {s.id === "appearance" && (
+                      <div className="settings-row settings-row--appearance">
+                        <div className="settings-row-main">
+                          <span className="settings-row-icon" aria-hidden>
+                            🌐
+                          </span>
+                          <div className="settings-row-text">
+                            <strong>{t("Language")}</strong>
+                            <span className="settings-row-desc">
+                              {t("Choose the language of the interface.")}
+                            </span>
+                          </div>
+                          <LanguageSwitcher />
                         </div>
                       </div>
                     )}
@@ -259,10 +276,10 @@ export function SettingsApp(): React.JSX.Element {
                                   {app.icon}
                                 </span>
                                 <div className="settings-row-text">
-                                  <strong>{app.title}</strong>
+                                  <strong>{t(app.title)}</strong>
                                   {app.description && (
                                     <span className="settings-row-desc">
-                                      {app.description}
+                                      {t(app.description)}
                                     </span>
                                   )}
                                 </div>
@@ -273,17 +290,16 @@ export function SettingsApp(): React.JSX.Element {
                                   // to re-enable things.
                                   <span
                                     className="settings-always-on"
-                                    title="This app is always available."
+                                    title={t("This app is always available.")}
                                   >
-                                    always on
-                                  </span>
+                                    {t("always on")}</span>
                                 ) : (
                                   <button
                                     type="button"
                                     className="toggle"
                                     role="switch"
                                     aria-checked={isEnabled}
-                                    aria-label={`Enable ${app.title}`}
+                                    aria-label={`${t("Enable")} ${t(app.title)}`}
                                     onClick={() => toggleEnabled(app.id)}
                                   >
                                     <span className="toggle-knob" />
@@ -301,8 +317,7 @@ export function SettingsApp(): React.JSX.Element {
                                         toggleOverride(app.id, "showInDock")
                                       }
                                     />
-                                    Show in Dock
-                                  </label>
+                                    {t("Show in Dock")}</label>
                                   <label className="checkbox">
                                     <input
                                       type="checkbox"
@@ -311,12 +326,10 @@ export function SettingsApp(): React.JSX.Element {
                                         toggleOverride(app.id, "launchOnStartup")
                                       }
                                     />
-                                    Launch on startup
-                                  </label>
+                                    {t("Launch on startup")}</label>
                                   {!app.allowMultipleWindows && (
                                     <span className="settings-row-note">
-                                      single window only
-                                    </span>
+                                      {t("single window only")}</span>
                                   )}
                                 </div>
                               )}
@@ -329,17 +342,17 @@ export function SettingsApp(): React.JSX.Element {
                     {s.id === "about" && (
                       <dl className="settings-about">
                         <div className="settings-about-row">
-                          <dt>Version</dt>
+                          <dt>{t("Version")}</dt>
                           <dd>{BUILD_VERSION}</dd>
                         </div>
                         <div className="settings-about-row">
-                          <dt>Build</dt>
+                          <dt>{t("Build")}</dt>
                           <dd>
                             <code>{BUILD_GIT_HASH.slice(0, 7)}</code>
                           </dd>
                         </div>
                         <div className="settings-about-row">
-                          <dt>Built</dt>
+                          <dt>{t("Built")}</dt>
                           {/* Fixed UTC format: toLocaleString() would render
                               differently on the server and in the browser
                               and trip React's hydration check. */}

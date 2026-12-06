@@ -25,10 +25,12 @@
 
 import { useEffect, useState } from "react";
 import { applyTheme, resolveTheme, type Theme } from "@/lib/theme";
+import { useI18n } from "@/lib/i18n/provider";
 
 export type { Theme };
 
 export function ThemeToggle() {
+  const { t } = useI18n();
   // Render the same switch on first paint to avoid hydration mismatch;
   // the actual state catches up on the next tick. This is intentional —
   // the inline boot script in layout.tsx has already applied the right
@@ -54,8 +56,8 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
-      title={isDark ? "Switch to light theme" : "Switch to dark theme"}
+      aria-label={(isDark ? t("Switch to light theme") : t("Switch to dark theme"))}
+      title={(isDark ? t("Switch to light theme") : t("Switch to dark theme"))}
       // Use the shared `.toggle` iOS-style switch styling so the theme
       // picker matches every other toggle in the Settings panel. The
       // `aria-checked` state matches the resolved theme.

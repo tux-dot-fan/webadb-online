@@ -19,6 +19,7 @@
 import { useEffect, useState } from "react";
 import { CodeEditor } from "@/components/CodeEditor";
 import { detectLang } from "@/lib/code-highlight";
+import { useI18n } from "@/lib/i18n/provider";
 
 export interface EditorItem {
   id: string;
@@ -75,6 +76,7 @@ export function ShellEditorDialog({
   error,
   note,
 }: ShellEditorDialogProps) {
+  const { t } = useI18n();
   const [pickerQuery, setPickerQuery] = useState("");
 
   // Escape closes, Cmd/Ctrl+Enter saves.
@@ -122,7 +124,7 @@ export function ShellEditorDialog({
             type="button"
             className="window-ctrl window-ctrl-close modal-close"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("Close")}
           />
         </div>
 
@@ -132,7 +134,7 @@ export function ShellEditorDialog({
               {items.length > 4 && (
                 <input
                   className="sed-picker-search"
-                  placeholder="Filter…"
+                  placeholder={t("Filter…")}
                   value={pickerQuery}
                   onChange={(e) => setPickerQuery(e.target.value)}
                 />
@@ -151,7 +153,7 @@ export function ShellEditorDialog({
                   </li>
                 ))}
                 {filtered && filtered.length === 0 && (
-                  <li className="sed-picker-empty">No matches</li>
+                  <li className="sed-picker-empty">{t("No matches")}</li>
                 )}
               </ul>
               {onNew && (
@@ -165,10 +167,10 @@ export function ShellEditorDialog({
           <section className="sed-editor">
             {onLabelChange && (
               <label className="sed-label-row">
-                <span>Name</span>
+                <span>{t("Name")}</span>
                 <input
                   value={labelValue ?? ""}
-                  placeholder="e.g. List users"
+                  placeholder={t("e.g. List users")}
                   onChange={(e) => onLabelChange(e.target.value)}
                 />
               </label>
@@ -182,8 +184,7 @@ export function ShellEditorDialog({
               ariaLabel="Command script"
               footer={
                 <span className="sed-lang">
-                  {lang === "python" ? "Python" : "Shell"} · ⌘/Ctrl+Enter to save
-                </span>
+                  {t("{0} · ⌘/Ctrl+Enter to save", { 0: (lang === "python" ? t("Python") : t("Shell")) })}</span>
               }
             />
 
@@ -195,15 +196,12 @@ export function ShellEditorDialog({
         <div className="modal-foot">
           {onDelete && (
             <button className="ghost sed-delete" onClick={onDelete} disabled={busy}>
-              Delete
-            </button>
+              {t("Delete")}</button>
           )}
           <button className="ghost" onClick={onClose} disabled={busy}>
-            Cancel
-          </button>
+            {t("Cancel")}</button>
           <button className="primary" onClick={onSave} disabled={busy}>
-            Save
-          </button>
+            {t("Save")}</button>
         </div>
       </div>
     </div>

@@ -20,6 +20,7 @@ import {
   onPrefsChanged,
   type AppDefinition,
 } from "@/lib/app-registry";
+import { useI18n } from "@/lib/i18n/provider";
 
 interface AppOverrides { showInDock?: boolean; launchOnStartup?: boolean }
 
@@ -57,6 +58,7 @@ interface WorkspaceProps {
 }
 
 export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: WorkspaceProps) {
+  const { t } = useI18n();
   const session = useAdbSession();
 
   // ── Enabled apps + per-app overrides (Settings → localStorage) ─────────
@@ -746,7 +748,7 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
             way. As soon as a device is connected or any window/overlay is
             open, the dock fades in. */}
         {!isLandingMode && (
-        <nav className="dock" role="navigation" aria-label="Applications">
+        <nav className="dock" role="navigation" aria-label={t("Applications")}>
         {dockAppsList.map((app, i) => {
           // For overlay apps (Apps / Search / Settings), "active" means
           // the overlay is currently visible. For regular apps it means
@@ -847,6 +849,7 @@ function DesktopWindow({
   onTitlebarMouseDown, onResizeMouseDown, session,
   shellInitialCmd, onShellOpen, onLaunchApp, onShellHandle,
 }: DesktopWindowProps) {
+  const { t } = useI18n();
   // Apps that don't need an ADB session (Launcher / Dash / Settings) render
   // even before a device is connected. Everything else gates on session.
   if (def.requiresSession !== false && !session) return null;
@@ -912,21 +915,21 @@ function DesktopWindow({
         onDoubleClick={onMaximize}
       >
         <span className="window-title-icon">{def.icon}</span>
-        <span className="window-title-text">{def.title}</span>
+        <span className="window-title-text">{t(def.title)}</span>
         <div className="window-controls">
           <button
             className="window-ctrl window-ctrl-minimize"
             onClick={(e) => { e.stopPropagation(); onMinimize(); }}
-            title="Minimize"
-            aria-label="Minimize window"
+            title={t("Minimize")}
+            aria-label={t("Minimize window")}
           >
             <svg width="10" height="1" viewBox="0 0 10 1"><rect width="10" height="1" fill="currentColor"/></svg>
           </button>
           <button
             className="window-ctrl window-ctrl-maximize"
             onClick={(e) => { e.stopPropagation(); onMaximize(); }}
-            title={isMaximized ? "Restore" : "Maximize"}
-            aria-label={isMaximized ? "Restore window" : "Maximize window"}
+            title={(isMaximized ? t("Restore") : t("Maximize"))}
+            aria-label={(isMaximized ? t("Restore window") : t("Maximize window"))}
           >
             {isMaximized
               ? <svg width="10" height="10" viewBox="0 0 10 10"><rect x="2" y="0" width="8" height="8" fill="none" stroke="currentColor" strokeWidth="1"/><rect x="0" y="2" width="8" height="8" fill="var(--bg-elev)" stroke="currentColor" strokeWidth="1"/></svg>
@@ -936,8 +939,8 @@ function DesktopWindow({
           <button
             className="window-ctrl window-ctrl-close"
             onClick={(e) => { e.stopPropagation(); onClose(); }}
-            title="Close"
-            aria-label="Close window"
+            title={t("Close")}
+            aria-label={t("Close window")}
           >
             <svg width="10" height="10" viewBox="0 0 10 10">
               <line x1="0" y1="0" x2="10" y2="10" stroke="currentColor" strokeWidth="1.2"/>
@@ -955,8 +958,8 @@ function DesktopWindow({
         <div
           className="window-resize-handle"
           onMouseDown={onResizeMouseDown}
-          title="Drag to resize"
-          aria-label="Resize window"
+          title={t("Drag to resize")}
+          aria-label={t("Resize window")}
         />
       )}
     </div>
@@ -974,6 +977,7 @@ interface DockItemProps {
 }
 
 function DockItem({ app, active, focused, onClick, onRightClick }: DockItemProps) {
+  const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState({ x: 0, y: 0 });
   const menuRef = useRef<HTMLDivElement>(null);
@@ -1008,8 +1012,8 @@ function DockItem({ app, active, focused, onClick, onRightClick }: DockItemProps
         ref={btnRef}
         onClick={onClick}
         onContextMenu={handleContextMenu}
-        title={`${app.title}\nRight-click for New Window`}
-        aria-label={`Open ${app.title}`}
+        title={`${t(app.title)}\n${t("Right-click for New Window")}`}
+        aria-label={`${t("Open")} ${t(app.title)}`}
       >
         <span className="dock-icon">{app.icon}</span>
         {active && <span className="dock-dot" />}
@@ -1029,8 +1033,7 @@ function DockItem({ app, active, focused, onClick, onRightClick }: DockItemProps
             }}
             role="menuitem"
           >
-            🪟 New Window
-          </button>
+            {t("🪟 New Window")}</button>
         </div>
       )}
     </div>
@@ -1100,6 +1103,7 @@ interface SettingsOverlayProps {
 }
 
 function SettingsOverlay({ onClose }: SettingsOverlayProps) {
+  const { t } = useI18n();
   // Esc closes the overlay.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1113,15 +1117,15 @@ function SettingsOverlay({ onClose }: SettingsOverlayProps) {
     <div className="overlay overlay-modal overlay-modal-settings" onClick={(e) => {
       if (e.target === e.currentTarget) onClose();
     }}>
-      <div className="overlay-settings" role="dialog" aria-label="Settings">
+      <div className="overlay-settings" role="dialog" aria-label={t("Settings")}>
         <header className="overlay-settings-head">
-          <h2 className="overlay-settings-title">Settings</h2>
+          <h2 className="overlay-settings-title">{t("Settings")}</h2>
           <button
             type="button"
             className="overlay-settings-close"
             onClick={onClose}
-            aria-label="Close settings"
-            title="Close"
+            aria-label={t("Close settings")}
+            title={t("Close")}
           >
             ✕
           </button>

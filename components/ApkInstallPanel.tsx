@@ -3,12 +3,15 @@
 import { useState, type ChangeEvent } from "react";
 import type { AdbSession } from "@/lib/adb-client";
 import { extractPackageNameFromApkAsync } from "@/lib/apk-package-name";
+import { useI18n } from "@/lib/i18n/provider";
+import { Trans } from "@/lib/i18n/trans";
 
 interface Props {
   session: AdbSession;
 }
 
 export function ApkInstallPanel({ session }: Props) {
+  const { t } = useI18n();
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [last, setLast] = useState<string | null>(null);
@@ -21,10 +24,10 @@ export function ApkInstallPanel({ session }: Props) {
     setError(null);
     setLast(null);
     setBusy(true);
-    setProgress(`Reading ${f.name} (${formatBytes(f.size)})…`);
+    setProgress(t("Reading {0} ({1})…", { 0: f.name, 1: formatBytes(f.size) }));
     try {
       const buf = new Uint8Array(await f.arrayBuffer());
-      setProgress(`Pushing ${f.name}…`);
+      setProgress(t("Pushing {0}…", { 0: f.name }));
       // Sanitize the filename for the device path and make sure it
       // still ends in .apk — `pm install` is happier with a proper
       // extension, and some devices reject anything else outright.
@@ -44,10 +47,10 @@ export function ApkInstallPanel({ session }: Props) {
           },
         }) as unknown as Parameters<typeof session.adb.sync.write>[0]["file"],
       });
-      setProgress(`Installing via pm install…`);
+      setProgress(t("Installing via pm install…"));
       const shell = session.adb.subprocess.shellProtocol;
       if (!shell || !shell.isSupported) {
-        throw new Error("Device doesn't support Shell V2 protocol");
+        throw new Error(t("Device doesn't support Shell V2 protocol"));
       }
 
       // ─────────────────────────────────────────────────────────────────────
@@ -115,7 +118,7 @@ export function ApkInstallPanel({ session }: Props) {
         // filename appears nowhere in the installed path. We read the
         // name straight out of the APK's binary AndroidManifest.xml
         // (in the browser, no device tools required).
-        setProgress("Verifying installation…");
+        setProgress(t("Verifying installation…"));
         const pkgName = await extractPackageNameFromApkAsync(buf);
         let verified = false;
         if (pkgName) {
@@ -204,7 +207,7 @@ export function ApkInstallPanel({ session }: Props) {
       // `adb shell pm install -r <path>` on the command line.
       let usedArgs = installArgs;
       if (waitResult.exitCode !== 0 && !/Success/i.test(stdout)) {
-        setProgress("Install failed with extended flags — retrying minimally…");
+        setProgress(t("Install failed with extended flags — retrying minimally…"));
         const fallbackArgs = ["pm", "install", "-r", remotePath];
         const retryResult = await shell
           .spawn(fallbackArgs)
@@ -271,16 +274,9 @@ export function ApkInstallPanel({ session }: Props) {
 
   return (
     <section className="panel">
-      <h2>Install APK</h2>
+      <h2>{t("Install APK")}</h2>
       <p className="panel-desc">
-        Pick a <code>.apk</code> from your computer. It streams over USB to{" "}
-        <code>/data/local/tmp</code>, then <code>pm install</code> runs on the device.
-        Flags used: <code>-r</code> (replace existing, keep data), <code>-t</code>
-        (allow test-only APKs), <code>-d</code> (allow downgrade), <code>-g</code>
-        (grant runtime permissions). The APK is streamed into{" "}
-        <code>pm install -S</code> over stdin; if that fails the installer
-        retries with the path form and then a bare <code>pm install -r</code>.
-      </p>
+        <Trans id="Pick a {0} from your computer. It streams over USB to {1}, then {2} runs on the device. Flags used: {3} (replace existing, keep data), {4}(allow test-only APKs), {5} (allow downgrade), {6}(grant runtime permissions). The APK is streamed into {7} over stdin; if that fails the installer retries with the path form and then a bare {8}." values={{ 0: <code>.apk</code>, 1: <code>/data/local/tmp</code>, 2: <code>pm install</code>, 3: <code>-r</code>, 4: <code>-t</code>, 5: <code>-d</code>, 6: <code>-g</code>, 7: <code>pm install -S</code>, 8: <code>pm install -r</code> }} /></p>
 
       <div className="row" style={{ marginBottom: 12 }}>
         <label className="primary" style={{
@@ -294,7 +290,7 @@ export function ApkInstallPanel({ session }: Props) {
           fontWeight: 600,
           border: "1px solid var(--accent)",
         }}>
-          {busy ? "Working…" : "Choose APK"}
+          {(busy ? t("Working…") : t("Choose APK"))}
           <input
             type="file"
             accept=".apk,application/vnd.android.package-archive,application/octet-stream"
@@ -304,8 +300,7 @@ export function ApkInstallPanel({ session }: Props) {
           />
         </label>
         <span className="muted" style={{ fontSize: 13 }}>
-          File never leaves your browser.
-        </span>
+          {t("File never leaves your browser.")}</span>
       </div>
 
       {progress && (

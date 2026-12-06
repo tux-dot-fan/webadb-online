@@ -45,6 +45,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdbSession } from "@/lib/adb-client";
+import { useI18n } from "@/lib/i18n/provider";
 
 interface Props {
   session: AdbSession;
@@ -62,6 +63,7 @@ interface HistoryEntry {
 }
 
 export function ClipboardPanel({ session }: Props) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState("");
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [readStatus, setReadStatus] = useState<Status>("idle");
@@ -82,7 +84,7 @@ export function ClipboardPanel({ session }: Props) {
     try {
       const shell = session.adb.subprocess.shellProtocol;
       if (!shell || !shell.isSupported) {
-        throw new Error("Device doesn't support Shell V2 protocol");
+        throw new Error(t("Device doesn't support Shell V2 protocol"));
       }
       // `cmd clipboard get-primary-clip` prints the clip to stdout.
       // Some ROMs print extra decoration like
@@ -117,26 +119,31 @@ export function ClipboardPanel({ session }: Props) {
       const text = parseClipboardOutput(out);
       if (text === null) {
         setReadDetail(
-          "Device returned no clipboard text.\n\n" +
-            "This is common on devices where the ROM restricts " +
-            "non-system apps from reading the clipboard. Try " +
-            "copying some text on the device first, then click " +
-            "Read again.",
+          t(
+            "Device returned no clipboard text.\n\n" +
+              "This is common on devices where the ROM restricts " +
+              "non-system apps from reading the clipboard. Try " +
+              "copying some text on the device first, then click " +
+              "Read again.",
+          ),
         );
       } else {
-        setReadDetail(`Read ${text.length} chars from device.`);
+        setReadDetail(t("Read {0} chars from device.", { 0: text.length }));
       }
       setReadStatus("idle");
       return text;
     } catch (e) {
       setReadStatus("error");
       setReadDetail(
-        `Read from device is not supported on this device.\n\n` +
-            `Your device's ROM doesn't expose the clipboard ` +
-            `service to the shell. This is common on stripped-down ` +
-            `or vendor-customized builds. The Send-to-device path ` +
-            `is also likely to fail on the same device.\n\n` +
-            `Technical details: ${e instanceof Error ? e.message : String(e)}`,
+        t(
+          "Read from device is not supported on this device.\n\n" +
+            "Your device's ROM doesn't expose the clipboard " +
+            "service to the shell. This is common on stripped-down " +
+            "or vendor-customized builds. The Send-to-device path " +
+            "is also likely to fail on the same device.\n\n" +
+            "Technical details: {0}",
+          { 0: e instanceof Error ? e.message : String(e) },
+        ),
       );
       return null;
     }
@@ -150,7 +157,7 @@ export function ClipboardPanel({ session }: Props) {
       try {
         const shell = session.adb.subprocess.shellProtocol;
         if (!shell || !shell.isSupported) {
-          throw new Error("Device doesn't support Shell V2 protocol");
+          throw new Error(t("Device doesn't support Shell V2 protocol"));
         }
         // Newlines collapse to spaces because the shell's argv layer
         // won't carry raw \n bytes — a limitation of the cmd clipboard
@@ -221,8 +228,10 @@ export function ClipboardPanel({ session }: Props) {
           const stderr = waitResult.stderr ?? "";
           if (waitResult.exitCode === 0) {
             setWriteDetail(
-              `Wrote ${sanitized.length} chars to device clipboard ` +
-                `(via ${attempt.label}).`,
+              t(
+                "Wrote {0} chars to device clipboard (via {1}).",
+                { 0: sanitized.length, 1: attempt.label },
+              ),
             );
             setWriteStatus("idle");
             setHistory((prev) =>
@@ -240,23 +249,26 @@ export function ClipboardPanel({ session }: Props) {
         }
 
         throw new Error(
-          `Your device doesn't support writing the clipboard from ` +
-            `the shell.\n\n` +
-            `This is normal on stripped-down or vendor-customized ` +
-            `ROMs. Android's clipboard service is gated behind ` +
-            `SELinux and a complex ClipData Parcel that 'service ` +
-            `call' can't construct from the command line.\n\n` +
-            `Workaround: install a clipboard helper app such as ` +
-            `Clipper (a copy-paste utility that exposes a broadcast ` +
-            `interface) — webadb could then write to it via 'am ` +
-            `broadcast' instead. That's a follow-up; for now this ` +
-            `device simply can't receive pushes from the browser.\n\n` +
-            `Technical details: ${lastError}`,
+          t(
+            "Your device doesn't support writing the clipboard from " +
+              "the shell.\n\n" +
+              "This is normal on stripped-down or vendor-customized " +
+              "ROMs. Android's clipboard service is gated behind " +
+              "SELinux and a complex ClipData Parcel that 'service " +
+              "call' can't construct from the command line.\n\n" +
+              "Workaround: install a clipboard helper app such as " +
+              "Clipper (a copy-paste utility that exposes a broadcast " +
+              "interface) — webadb could then write to it via 'am " +
+              "broadcast' instead. That's a follow-up; for now this " +
+              "device simply can't receive pushes from the browser.\n\n" +
+              "Technical details: {0}",
+            { 0: lastError },
+          ),
         );
       } catch (e) {
         setWriteStatus("error");
         setWriteDetail(
-          `Write failed: ${e instanceof Error ? e.message : String(e)}`,
+          t("Write failed: {0}", { 0: e instanceof Error ? e.message : String(e) }),
         );
         return false;
       }
@@ -285,7 +297,7 @@ export function ClipboardPanel({ session }: Props) {
           }),
         );
         setReadDetail(
-          `Read ${text.length} chars from device (initial snapshot).`,
+          t("Read {0} chars from device (initial snapshot).", { 0: text.length }),
         );
       }
     })();
@@ -347,7 +359,7 @@ export function ClipboardPanel({ session }: Props) {
     // called from a button click, so it satisfies the policy).
     if (!navigator.clipboard?.readText) {
       setReadStatus("error");
-      setReadDetail("Browser doesn't expose navigator.clipboard.readText");
+      setReadDetail(t("Browser doesn't expose navigator.clipboard.readText"));
       return;
     }
     navigator.clipboard.readText()
@@ -364,7 +376,7 @@ export function ClipboardPanel({ session }: Props) {
       .catch((e) => {
         setReadStatus("error");
         setReadDetail(
-          `Web paste failed: ${e instanceof Error ? e.message : String(e)}`,
+          t("Web paste failed: {0}", { 0: e instanceof Error ? e.message : String(e) }),
         );
       });
   }
@@ -376,32 +388,29 @@ export function ClipboardPanel({ session }: Props) {
   return (
     <div className="clipboard-panel">
       <div className="clipboard-panel__header">
-        <h2>Clipboard</h2>
+        <h2>{t("Clipboard")}</h2>
         <p className="clipboard-panel__sub">
-          Paste from the browser, send to the device. Or watch the device
-          clipboard for changes and capture them into history.
-        </p>
+          {t("Paste from the browser, send to the device. Or watch the device clipboard for changes and capture them into history.")}</p>
       </div>
 
       <section className="clipboard-panel__row">
         <div className="clipboard-panel__buttons">
           <button type="button" onClick={onPasteFromWeb}>
-            Paste from browser
-          </button>
+            {t("Paste from browser")}</button>
           <button
             type="button"
             onClick={onSend}
             disabled={writeStatus === "syncing" || !draft.trim()}
             className="clipboard-panel__primary"
           >
-            {writeStatus === "syncing" ? "Sending…" : "Send to device"}
+            {(writeStatus === "syncing" ? t("Sending…") : t("Send to device"))}
           </button>
           <button
             type="button"
             onClick={onPullDevice}
             disabled={readStatus === "syncing"}
           >
-            {readStatus === "syncing" ? "Reading…" : "Pull from device"}
+            {(readStatus === "syncing" ? t("Reading…") : t("Pull from device"))}
           </button>
         </div>
         <label className="clipboard-panel__check">
@@ -410,8 +419,7 @@ export function ClipboardPanel({ session }: Props) {
             checked={polling}
             onChange={(e) => setPolling(e.target.checked)}
           />
-          Watch device clipboard (every 2s, append new entries to history)
-        </label>
+          {t("Watch device clipboard (every 2s, append new entries to history)")}</label>
         {(readDetail || writeDetail) && (
           <div className="clipboard-panel__status">
             {readStatus === "error" && (
@@ -432,19 +440,18 @@ export function ClipboardPanel({ session }: Props) {
 
       <section className="clipboard-panel__editor">
         <label htmlFor="clipboard-draft" className="clipboard-panel__label">
-          Send to device
-        </label>
+          {t("Send to device")}</label>
         <textarea
           id="clipboard-draft"
           className="clipboard-panel__textarea"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Paste here, then press Send to device."
+          placeholder={t("Paste here, then press Send to device.")}
           rows={6}
           spellCheck={false}
         />
         <div className="clipboard-panel__counts">
-          <span>{draft.length} chars</span>
+          <span>{t("{0} chars", { 0: draft.length })}</span>
           <span>{countLines(draft)} lines</span>
         </div>
       </section>
@@ -452,20 +459,18 @@ export function ClipboardPanel({ session }: Props) {
       <section className="clipboard-panel__history">
         <div className="clipboard-panel__history-header">
           <span className="clipboard-panel__label">
-            History ({history.length})
-          </span>
+            {t("History ({0})", { 0: history.length })}</span>
           <button
             type="button"
             onClick={onClearHistory}
             disabled={history.length === 0}
             className="clipboard-panel__clear"
           >
-            Clear
-          </button>
+            {t("Clear")}</button>
         </div>
         <div className="clipboard-panel__history-list">
           {history.length === 0 ? (
-            <p className="clipboard-panel__empty">No history yet.</p>
+            <p className="clipboard-panel__empty">{t("No history yet.")}</p>
           ) : (
             history.map((entry, idx) => (
               <HistoryItem key={`${entry.ts}-${idx}`} entry={entry} />
@@ -480,6 +485,7 @@ export function ClipboardPanel({ session }: Props) {
 // ── Sub-components ─────────────────────────────────────────────────────────
 
 function HistoryItem({ entry }: { entry: HistoryEntry }) {
+  const { t } = useI18n();
   const time = new Date(entry.ts);
   const ago = relativeTime(entry.ts);
   return (
@@ -492,14 +498,13 @@ function HistoryItem({ entry }: { entry: HistoryEntry }) {
     >
       <div className="clipboard-panel__history-meta">
         <span className="clipboard-panel__history-source">
-          {entry.source === "device" ? "← device" : "→ device"}
+          {(entry.source === "device" ? t("← device") : t("→ device"))}
         </span>
         <span className="clipboard-panel__history-time" title={time.toLocaleString()}>
           {ago}
         </span>
         <span className="clipboard-panel__history-len">
-          {entry.text.length} chars
-        </span>
+          {t("{0} chars", { 0: entry.text.length })}</span>
       </div>
       <pre className="clipboard-panel__history-text">{entry.text}</pre>
     </div>

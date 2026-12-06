@@ -39,6 +39,8 @@ import {
 } from "@/lib/screencast/pipeline";
 import type { ProgressKind } from "@/lib/screencast/types";
 import { listInstalledPackages, launchPackage } from "@/lib/screencast/apps";
+import { useI18n } from "@/lib/i18n/provider";
+import { Trans } from "@/lib/i18n/trans";
 
 /** Keycodes used by the panel. Full table in Android's KeyEvent.java. */
 const KEYCODE_HOME = 3;
@@ -61,6 +63,7 @@ const PROGRESS_LABELS: Record<ProgressKind, string> = {
 };
 
 export function ScreencastPanel({ session }: AppProps) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const pipelineRef = useRef<PipelineHandle | null>(null);
@@ -404,8 +407,7 @@ export function ScreencastPanel({ session }: AppProps) {
             className="screencast-btn screencast-btn-stop"
             onClick={stop}
           >
-            ⏹ Stop
-          </button>
+            {t("⏹ Stop")}</button>
         ) : (
           <>
             <button
@@ -413,19 +415,17 @@ export function ScreencastPanel({ session }: AppProps) {
               className="screencast-btn screencast-btn-start"
               onClick={startStreaming}
               disabled={status === "starting" || pickerLoading !== false}
-              title="Capture whatever is currently on the device screen."
+              title={t("Capture whatever is currently on the device screen.")}
             >
-              ▶ Quick Capture
-            </button>
+              {t("▶ Quick Capture")}</button>
             <button
               type="button"
               className="screencast-btn screencast-btn-pick"
               onClick={openPicker}
               disabled={status === "starting" || pickMode === "picker"}
-              title="Pick an installed app to launch first, then capture."
+              title={t("Pick an installed app to launch first, then capture.")}
             >
-              🔎 Pick an app
-            </button>
+              {t("🔎 Pick an app")}</button>
           </>
         )}
         {stats && (
@@ -454,8 +454,7 @@ export function ScreencastPanel({ session }: AppProps) {
         {status === "starting" && progress && (
           <div className="screencast-overlay screencast-progress">
             <div className="screencast-progress-title">
-              Starting…
-            </div>
+              {t("Starting…")}</div>
             <ol className="screencast-progress-list">
               {(Object.keys(PROGRESS_LABELS) as ProgressKind[]).map((k) => {
                 const order = (Object.keys(PROGRESS_LABELS) as ProgressKind[]).indexOf(k);
@@ -472,7 +471,7 @@ export function ScreencastPanel({ session }: AppProps) {
                       {state === "done" ? "✓" : state === "active" ? "•" : " "}
                     </span>
                     <span className="screencast-progress-label">
-                      {PROGRESS_LABELS[k]}
+                      {t(PROGRESS_LABELS[k])}
                     </span>
                     {state === "active" && progress.detail && (
                       <span className="screencast-progress-detail">
@@ -496,7 +495,7 @@ export function ScreencastPanel({ session }: AppProps) {
               <input
                 type="text"
                 className="screencast-picker-input"
-                placeholder="Search installed apps…"
+                placeholder={t("Search installed apps…")}
                 value={pickerQuery}
                 onChange={(e) => setPickerQuery(e.target.value)}
                 autoFocus
@@ -509,13 +508,11 @@ export function ScreencastPanel({ session }: AppProps) {
                   setPickerQuery("");
                 }}
               >
-                Cancel
-              </button>
+                {t("Cancel")}</button>
             </div>
             {pickerLoading ? (
               <div className="screencast-picker-loading">
-                Listing installed apps…
-              </div>
+                {t("Listing installed apps…")}</div>
             ) : (
               <>
                 <div className="screencast-picker-hint">
@@ -553,14 +550,10 @@ export function ScreencastPanel({ session }: AppProps) {
           <div className="screencast-overlay">
             {status === "idle" && (
               <div className="screencast-overlay-text">
-                Press <kbd>▶ Quick Capture</kbd> to stream whatever is on
-                the device screen, or <kbd>🔎 Pick an app</kbd> to choose
-                an installed app to launch first. Click and drag on the
-                stream to control the device.
-              </div>
+                <Trans id="Press {0} to stream whatever is on the device screen, or {1} to choose an installed app to launch first. Click and drag on the stream to control the device." values={{ 0: <kbd>{t("▶ Quick Capture")}</kbd>, 1: <kbd>{t("🔎 Pick an app")}</kbd> }} /></div>
             )}
             {status === "stopped" && (
-              <div className="screencast-overlay-text">Stopped.</div>
+              <div className="screencast-overlay-text">{t("Stopped.")}</div>
             )}
             {status === "error" && (
               <div className="screencast-overlay-text screencast-overlay-error">

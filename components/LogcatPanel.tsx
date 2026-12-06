@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getAdbClient, type AdbSession } from "@/lib/adb-client";
+import { useI18n } from "@/lib/i18n/provider";
+import { Trans } from "@/lib/i18n/trans";
 
 interface Props {
   session: AdbSession;
@@ -172,6 +174,7 @@ const BUFFER_SIZE_OPTIONS = [2000, 5000, 8000, 20000] as const;
 type BufferSize = (typeof BUFFER_SIZE_OPTIONS)[number];
 
 export function LogcatPanel({ session }: Props) {
+  const { t } = useI18n();
   // -- state ---------------------------------------------------------------
   const [mode, setMode] = useState<Mode>("live");
   const [running, setRunning] = useState(false);
@@ -463,76 +466,66 @@ export function LogcatPanel({ session }: Props) {
   }, [(linesRef.current as unknown as { length: number }).length, filter, textFilter, regexMode]);
 
   const chipUniverse = useMemo(() => {
-    return deriveUniverse(linesRef.current);
+    return deriveUniverse(linesRef.current, t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [(linesRef.current as unknown as { length: number }).length]);
+  }, [(linesRef.current as unknown as { length: number }).length, t]);
 
   // -- render --------------------------------------------------------------
 
   return (
     <section className="panel">
-      <h2>Logcat</h2>
+      <h2>{t("Logcat")}</h2>
       <p className="panel-desc">
-        Stream the device log. Choose a capture mode, then filter by tag /
-        process / thread / package / severity using the buttons below.
-        Filters apply to captured data even after stopping.
-      </p>
+        {t("Stream the device log. Choose a capture mode, then filter by tag / process / thread / package / severity using the buttons below. Filters apply to captured data even after stopping.")}</p>
 
       {/* Row 1: mode + start / stop / pause / clear */}
       <div className="row" style={{ marginBottom: 8, gap: 12 }}>
-        <div className="seg-control" role="tablist" aria-label="Capture mode">
+        <div className="seg-control" role="tablist" aria-label={t("Capture mode")}>
           <button
             className={"seg" + (mode === "live" ? " active" : "")}
             onClick={() => !running && setMode("live")}
             disabled={running}
-            title="Stream live logcat output"
+            title={t("Stream live logcat output")}
             role="tab"
             aria-selected={mode === "live"}
           >
-            Live
-          </button>
+            {t("Live")}</button>
           <button
             className={"seg" + (mode === "tail" ? " active" : "")}
             onClick={() => !running && setMode("tail")}
             disabled={running}
-            title="Stream only new lines from now on (-T 1)"
+            title={t("Stream only new lines from now on (-T 1)")}
             role="tab"
             aria-selected={mode === "tail"}
           >
-            Tail
-          </button>
+            {t("Tail")}</button>
           <button
             className={"seg" + (mode === "history" ? " active" : "")}
             onClick={() => !running && setMode("history")}
             disabled={running}
-            title="Dump the device's log ring buffer, then stop (-d)"
+            title={t("Dump the device's log ring buffer, then stop (-d)")}
             role="tab"
             aria-selected={mode === "history"}
           >
-            History
-          </button>
+            {t("History")}</button>
         </div>
 
         {!running ? (
           <button onClick={() => void start()} className="primary">
-            ▶ Start
-          </button>
+            {t("▶ Start")}</button>
         ) : (
           <>
             <button onClick={togglePause}>
-              {paused ? "▶ Resume" : "⏸ Pause"}
+              {(paused ? t("▶ Resume") : t("⏸ Pause"))}
             </button>
             <button onClick={stop} className="danger">
-              ■ Stop
-            </button>
+              {t("■ Stop")}</button>
           </>
         )}
         <button onClick={clearAll} disabled={running && !paused}>
-          ✕ Clear
-        </button>
+          {t("✕ Clear")}</button>
         <button onClick={() => void clearDeviceBuffer()} disabled={running}>
-          ⚠ Clear device
-        </button>
+          {t("⚠ Clear device")}</button>
       </div>
 
       {/* Row 1.5: tag spec + buffer size */}
@@ -540,13 +533,12 @@ export function LogcatPanel({ session }: Props) {
         <input
           value={tagSpec}
           onChange={(e) => setTagSpec(e.target.value)}
-          placeholder="tag spec (e.g. *:E MyTag:V) — applied at start"
+          placeholder={t("tag spec (e.g. *:E MyTag:V) — applied at start")}
           disabled={running}
           style={{ flex: 1, minWidth: 200, fontFamily: "var(--mono)" }}
         />
         <label className="row-label">
-          Buffer
-          <select
+          {t("Buffer")}<select
             value={bufferSize}
             onChange={(e) => setBufferSize(Number(e.target.value) as BufferSize)}
             disabled={running}
@@ -566,10 +558,9 @@ export function LogcatPanel({ session }: Props) {
             opacity: mode === "history" ? 1 : 0.4,
             pointerEvents: mode === "history" ? "auto" : "none",
           }}
-          title="How many recent lines to dump in History mode"
+          title={t("How many recent lines to dump in History mode")}
         >
-          Lines
-          <input
+          {t("Lines")}<input
             type="number"
             min={50}
             max={100000}
@@ -605,7 +596,7 @@ export function LogcatPanel({ session }: Props) {
           value={textFilter}
           onChange={(e) => setTextFilter(e.target.value)}
           placeholder={
-            regexMode ? "regex (case-insensitive)" : "Filter message text…"
+            (regexMode ? t("regex (case-insensitive)") : t("Filter message text…"))
           }
           style={{ flex: 1, minWidth: 200, fontFamily: "var(--mono)" }}
         />
@@ -631,14 +622,12 @@ export function LogcatPanel({ session }: Props) {
             checked={autoScroll}
             onChange={(e) => setAutoScroll(e.target.checked)}
           />
-          auto-scroll
-        </label>
+          {t("auto-scroll")}</label>
         <button
           onClick={() => exportVisible(visibleLines)}
           disabled={visibleLines.length === 0}
         >
-          ⤓ Export
-        </button>
+          {t("⤓ Export")}</button>
       </div>
 
       {/* Output */}
@@ -652,10 +641,10 @@ export function LogcatPanel({ session }: Props) {
         }}
       >
         {linesRef.current.length === 0 && !running && (
-          <div className="muted">Press Start to begin streaming.</div>
+          <div className="muted">{t("Press Start to begin streaming.")}</div>
         )}
         {linesRef.current.length === 0 && running && (
-          <div className="muted">Waiting for log lines…</div>
+          <div className="muted">{t("Waiting for log lines…")}</div>
         )}
         {visibleLines.map((line) => (
           <LogRow
@@ -668,17 +657,14 @@ export function LogcatPanel({ session }: Props) {
         ))}
         {visibleLines.length === 0 && linesRef.current.length > 0 && (
           <div className="muted">
-            No lines match the current filter ({linesRef.current.length}{" "}
-            hidden).
-          </div>
+            {t("No lines match the current filter ({0} hidden).", { 0: linesRef.current.length })}</div>
         )}
       </div>
 
       <div className="muted" style={{ marginTop: 8, fontSize: 12 }}>
-        {visibleLines.length} of {linesRef.current.length} line
-        {linesRef.current.length === 1 ? "" : "s"}
+        {t("{0} of {1} line{2?}", { 0: visibleLines.length, 1: linesRef.current.length, 2: linesRef.current.length === 1 ? "" : "s" })}
         {paused && running && (
-          <> · paused (new lines are being discarded)</>
+          <> {t("· paused (new lines are being discarded)")}</>
         )}
       </div>
     </section>
@@ -715,8 +701,7 @@ function FilterBar({
         className={"chip" + (filter.kind === "all" ? " active" : "")}
         onClick={() => onChange({ kind: "all" })}
       >
-        All
-        <span className="chip-count">{universe.totalCount}</span>
+        <Trans id="All{0}" values={{ 0: <span className="chip-count">{universe.totalCount}</span> }} />
       </button>
 
       {sections.map((sec) => {
@@ -776,11 +761,12 @@ function LogRow({
   copied: boolean;
   onClick: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <div
       className={"log-row" + (copied ? " copied" : "")}
       onClick={onClick}
-      title="Click to copy this line"
+      title={t("Click to copy this line")}
       style={{
         fontFamily: "var(--mono)",
         fontSize: 12,
@@ -798,7 +784,7 @@ function LogRow({
           minWidth: 28,
         }}
       >
-        {LEVEL_LABEL[line.level]}
+        {t(LEVEL_LABEL[line.level])}
       </span>
       <span
         style={{ color: "#4ea1ff" }}
@@ -871,7 +857,10 @@ interface ChipUniverse {
   levels: Array<{ value: string; label: string; sub?: string }>;
 }
 
-function deriveUniverse(lines: LogLine[]): ChipUniverse {
+function deriveUniverse(
+  lines: LogLine[],
+  t: (key: string) => string,
+): ChipUniverse {
   const tagCounts = new Map<string, number>();
   const pidCounts = new Map<string, number>();
   const tidCounts = new Map<string, number>();
@@ -902,7 +891,7 @@ function deriveUniverse(lines: LogLine[]): ChipUniverse {
     levels: LEVEL_ORDER
       .filter((lv) => (levelCounts.get(lv) ?? 0) > 0)
       .map((lv) => ({
-        value: lv, label: LEVEL_LABEL[lv], sub: String(levelCounts.get(lv) ?? 0),
+        value: lv, label: t(LEVEL_LABEL[lv]), sub: String(levelCounts.get(lv) ?? 0),
       })),
   };
 }

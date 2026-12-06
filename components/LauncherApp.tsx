@@ -19,6 +19,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { REGISTERED_APPS, loadEnabled } from "@/lib/app-registry";
+import { useI18n } from "@/lib/i18n/provider";
 
 interface LauncherAppProps {
   /** Called when the user clicks an app tile. Optional for type compat. */
@@ -28,6 +29,7 @@ interface LauncherAppProps {
 export function LauncherApp({
   onLaunchApp = () => {},
 }: LauncherAppProps): React.JSX.Element {
+  const { t } = useI18n();
   // Enabled set is localStorage-backed; read on mount.
   const [enabledIds, setEnabledIds] = useState(
     () => new Set<string>(REGISTERED_APPS.map((a) => a.id)),
@@ -102,22 +104,22 @@ export function LauncherApp({
             type="button"
             className="launcher-tile"
             onClick={() => onLaunchApp(app.id)}
-            title={app.description ?? app.title}
+            title={t(app.description ?? app.title)}
           >
             <span className="launcher-tile-icon" aria-hidden>
               {app.icon}
             </span>
-            <span className="launcher-tile-title">{app.title}</span>
+            <span className="launcher-tile-title">{t(app.title)}</span>
           </button>
         ))}
       </div>
 
       {pageCount > 1 && (
-        <nav className="launcher-pager" aria-label="Launcher pages">
+        <nav className="launcher-pager" aria-label={t("Launcher pages")}>
           <button
             type="button"
             className="launcher-arrow"
-            aria-label="Previous page"
+            aria-label={t("Previous page")}
             onClick={() => flip(-1)}
           >
             ‹
@@ -138,7 +140,7 @@ export function LauncherApp({
           <button
             type="button"
             className="launcher-arrow"
-            aria-label="Next page"
+            aria-label={t("Next page")}
             onClick={() => flip(1)}
           >
             ›

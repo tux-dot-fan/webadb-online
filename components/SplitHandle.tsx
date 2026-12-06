@@ -15,6 +15,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useI18n } from "@/lib/i18n/provider";
 
 export interface SplitHandleProps {
   /**
@@ -50,6 +51,7 @@ export function SplitHandle({
   onReset,
   label,
 }: SplitHandleProps) {
+  const { t } = useI18n();
   const startX = useRef(0);
   const dragging = useRef(false);
   const [measured, setMeasured] = useState<number | null>(null);
@@ -142,7 +144,7 @@ export function SplitHandle({
       aria-orientation="vertical"
       aria-label={label}
       tabIndex={0}
-      title="Drag to resize · double-click to reset"
+      title={t("Drag to resize · double-click to reset")}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={end}
