@@ -2,11 +2,25 @@
 
 // ── SettingsApp ─────────────────────────────────────────────────────────────
 //
-// Full-page settings window. Reads the entire `REGISTERED_APPS` list and
-// lets the user toggle each app:
-//   • enabled / disabled
-//   • show in Dock
-//   • launch on startup
+// The global Settings surface. It is a two-pane modal:
+//
+//   ┌──────────────┬────────────────────────────────┐
+//   │ Appearance  │ ▾ Appearance                   │
+//   │ Apps        │   Light and dark theme follow…  │
+//   │ About       │   [🎨 Theme            ( ● )]  │
+//   │             │                                │
+//   │ ──────────  │ ▸ Apps            (collapsed)   │
+//   │ Expand all  │ ▸ About           (collapsed)   │
+//   │ Collapse all│                                │
+//   └──────────────┴────────────────────────────────┘
+//
+// The left rail is an index of the sections and doubles as the expand /
+// collapse control: clicking a name toggles that section, and the two
+// buttons at the bottom open or close everything at once.
+//
+// The right pane is the content. A collapsed section shows only its title
+// and the one-line hint, so the pane never turns into a wall of switches
+// before the user asked for it — every section starts folded.
 //
 // All writes go through the `saveEnabled` / `saveOverrides` helpers in
 // `@/lib/app-registry`, which persist to localStorage and dispatch a
@@ -25,6 +39,7 @@ import {
   type AppDefinition,
 } from "@/lib/app-registry";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { BUILD_GIT_HASH, BUILD_TIMESTAMP, BUILD_VERSION } from "@/app/build-info";
 
 interface AppOverride {
   showInDock?: boolean;
@@ -93,111 +108,252 @@ function useAppPrefs() {
   return { enabled, toggleEnabled, toggleOverride, effective };
 }
 
+// ── Sections ────────────────────────────────────────────────────────────────
+
+type SectionId = "appearance" | "apps" | "about";
+
+interface SectionDef {
+  id: SectionId;
+  title: string;
+  icon: string;
+  /** One-liner shown under the title; also the collapsed summary. */
+  hint: string;
+}
+
+const SECTIONS: SectionDef[] = [
+  {
+    id: "appearance",
+    title: "Appearance",
+    icon: "🎨",
+    hint: "Light and dark theme follow your system by default. Toggle here to override.",
+  },
+  {
+    id: "apps",
+    title: "Apps",
+    icon: "🧩",
+    hint: "Enable or disable features. Disabled apps leave the Dock and their windows close. Changes save automatically.",
+  },
+  {
+    id: "about",
+    title: "About",
+    icon: "ℹ",
+    hint: "Which build of WebADB this is.",
+  },
+];
+
 export function SettingsApp(): React.JSX.Element {
   const { enabled, toggleEnabled, toggleOverride, effective } = useAppPrefs();
 
+  // Every section starts folded — the pane shows the index and nothing
+  // else until the user opens what they came for.
+  const [expanded, setExpanded] = useState<Set<SectionId>>(() => new Set());
+
+  const toggleSection = (id: SectionId) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const expandAll = () =>
+    setExpanded(new Set(SECTIONS.map((s) => s.id)));
+
+  const collapseAll = () => setExpanded(new Set());
+
   return (
     <div className="settings-app">
-      <header className="settings-header">
-        <h2>Appearance</h2>
-        <p className="settings-hint">
-          Light and dark theme follow your system by default. Toggle here to
-          override.
-        </p>
-      </header>
-
-      <div className="settings-row settings-row--appearance">
-        <div className="settings-row-main">
-          <span className="settings-row-icon" aria-hidden>🎨</span>
-          <div className="settings-row-text">
-            <strong>Theme</strong>
-            <span className="settings-row-desc">
-              Switch between light and dark interface colours.
-            </span>
-          </div>
-          <ThemeToggle />
-        </div>
-      </div>
-
-      <header className="settings-header">
-        <h2>Apps</h2>
-        <p className="settings-hint">
-          Enable or disable features. Disabled apps are removed from the Dock
-          and any open windows are closed. Changes are saved automatically.
-        </p>
-      </header>
-
-      <ul className="settings-list">
-        {REGISTERED_APPS.map((app) => {
-          const isEnabled = enabled.has(app.id);
-          const showInDock = effective(app, "showInDock");
-          const launchOnStartup = effective(app, "launchOnStartup");
-          return (
-            <li
-              key={app.id}
-              className={`settings-row${isEnabled ? "" : " is-disabled"}`}
-            >
-              <div className="settings-row-main">
-                <span className="settings-row-icon" aria-hidden>
-                  {app.icon}
-                </span>
-                <div className="settings-row-text">
-                  <strong>{app.title}</strong>
-                  {app.description && (
-                    <span className="settings-row-desc">{app.description}</span>
-                  )}
-                </div>
-                {app.alwaysEnabled ? (
-                  // Always-on apps (Apps grid, Search, Settings) don't
-                  // expose a toggle — disabling them would lock the user
-                  // out of the very panel they need to re-enable things.
-                  <span
-                    className="settings-always-on"
-                    title="This app is always available."
-                  >
-                    always on
-                  </span>
-                ) : (
+      <div className="settings-layout">
+        {/* ── Left rail: the section index ─────────────────────────── */}
+        <nav className="settings-nav" aria-label="Settings sections">
+          <div className="settings-nav-head">Sections</div>
+          <ul className="settings-nav-list">
+            {SECTIONS.map((s) => {
+              const open = expanded.has(s.id);
+              return (
+                <li key={s.id}>
                   <button
                     type="button"
-                    className="toggle"
-                    role="switch"
-                    aria-checked={isEnabled}
-                    aria-label={`Enable ${app.title}`}
-                    onClick={() => toggleEnabled(app.id)}
+                    className={`settings-nav-item${open ? " is-open" : ""}`}
+                    aria-expanded={open}
+                    aria-controls={`settings-section-${s.id}`}
+                    onClick={() => toggleSection(s.id)}
                   >
-                    <span className="toggle-knob" />
+                    <span className="settings-nav-chevron" aria-hidden="true">
+                      {open ? "▾" : "▸"}
+                    </span>
+                    <span className="settings-nav-icon" aria-hidden="true">
+                      {s.icon}
+                    </span>
+                    <span className="settings-nav-label">{s.title}</span>
                   </button>
-                )}
-              </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="settings-nav-actions">
+            <button type="button" onClick={expandAll} title="Open every section">
+              Expand all
+            </button>
+            <button type="button" onClick={collapseAll} title="Close every section">
+              Collapse all
+            </button>
+          </div>
+        </nav>
 
-              {isEnabled && (
-                <div className="settings-row-overrides">
-                  <label className="checkbox">
-                    <input
-                      type="checkbox"
-                      checked={showInDock}
-                      onChange={() => toggleOverride(app.id, "showInDock")}
-                    />
-                    Show in Dock
-                  </label>
-                  <label className="checkbox">
-                    <input
-                      type="checkbox"
-                      checked={launchOnStartup}
-                      onChange={() => toggleOverride(app.id, "launchOnStartup")}
-                    />
-                    Launch on startup
-                  </label>
-                  {!app.allowMultipleWindows && (
-                    <span className="settings-row-note">single window only</span>
-                  )}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+        {/* ── Right pane: the section bodies ───────────────────────── */}
+        <div className="settings-content">
+          {SECTIONS.map((s) => {
+            const open = expanded.has(s.id);
+            return (
+              <section
+                key={s.id}
+                id={`settings-section-${s.id}`}
+                className={`settings-section${open ? " is-open" : ""}`}
+              >
+                <button
+                  type="button"
+                  className="settings-section-head"
+                  aria-expanded={open}
+                  onClick={() => toggleSection(s.id)}
+                >
+                  <span className="settings-section-chevron" aria-hidden="true">
+                    {open ? "▾" : "▸"}
+                  </span>
+                  <span className="settings-section-title">{s.title}</span>
+                </button>
+                <p className="settings-section-hint">{s.hint}</p>
+
+                {open && (
+                  <div className="settings-section-body">
+                    {s.id === "appearance" && (
+                      <div className="settings-row settings-row--appearance">
+                        <div className="settings-row-main">
+                          <span className="settings-row-icon" aria-hidden>
+                            🎨
+                          </span>
+                          <div className="settings-row-text">
+                            <strong>Theme</strong>
+                            <span className="settings-row-desc">
+                              Switch between light and dark interface colours.
+                            </span>
+                          </div>
+                          <ThemeToggle />
+                        </div>
+                      </div>
+                    )}
+
+                    {s.id === "apps" && (
+                      <ul className="settings-list">
+                        {REGISTERED_APPS.map((app) => {
+                          const isEnabled = enabled.has(app.id);
+                          const showInDock = effective(app, "showInDock");
+                          const launchOnStartup = effective(app, "launchOnStartup");
+                          return (
+                            <li
+                              key={app.id}
+                              className={`settings-row${isEnabled ? "" : " is-disabled"}`}
+                            >
+                              <div className="settings-row-main">
+                                <span className="settings-row-icon" aria-hidden>
+                                  {app.icon}
+                                </span>
+                                <div className="settings-row-text">
+                                  <strong>{app.title}</strong>
+                                  {app.description && (
+                                    <span className="settings-row-desc">
+                                      {app.description}
+                                    </span>
+                                  )}
+                                </div>
+                                {app.alwaysEnabled ? (
+                                  // Always-on apps (Apps grid, Search, Settings)
+                                  // don't expose a toggle — disabling them would
+                                  // lock the user out of the very panel they need
+                                  // to re-enable things.
+                                  <span
+                                    className="settings-always-on"
+                                    title="This app is always available."
+                                  >
+                                    always on
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="toggle"
+                                    role="switch"
+                                    aria-checked={isEnabled}
+                                    aria-label={`Enable ${app.title}`}
+                                    onClick={() => toggleEnabled(app.id)}
+                                  >
+                                    <span className="toggle-knob" />
+                                  </button>
+                                )}
+                              </div>
+
+                              {isEnabled && (
+                                <div className="settings-row-overrides">
+                                  <label className="checkbox">
+                                    <input
+                                      type="checkbox"
+                                      checked={showInDock}
+                                      onChange={() =>
+                                        toggleOverride(app.id, "showInDock")
+                                      }
+                                    />
+                                    Show in Dock
+                                  </label>
+                                  <label className="checkbox">
+                                    <input
+                                      type="checkbox"
+                                      checked={launchOnStartup}
+                                      onChange={() =>
+                                        toggleOverride(app.id, "launchOnStartup")
+                                      }
+                                    />
+                                    Launch on startup
+                                  </label>
+                                  {!app.allowMultipleWindows && (
+                                    <span className="settings-row-note">
+                                      single window only
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+
+                    {s.id === "about" && (
+                      <dl className="settings-about">
+                        <div className="settings-about-row">
+                          <dt>Version</dt>
+                          <dd>{BUILD_VERSION}</dd>
+                        </div>
+                        <div className="settings-about-row">
+                          <dt>Build</dt>
+                          <dd>
+                            <code>{BUILD_GIT_HASH.slice(0, 7)}</code>
+                          </dd>
+                        </div>
+                        <div className="settings-about-row">
+                          <dt>Built</dt>
+                          {/* Fixed UTC format: toLocaleString() would render
+                              differently on the server and in the browser
+                              and trip React's hydration check. */}
+                          <dd>{BUILD_TIMESTAMP.replace("T", " ").slice(0, 16)} UTC</dd>
+                        </div>
+                      </dl>
+                    )}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

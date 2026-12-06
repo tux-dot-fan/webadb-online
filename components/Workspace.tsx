@@ -1110,10 +1110,22 @@ function SettingsOverlay({ onClose }: SettingsOverlayProps) {
   }, [onClose]);
 
   return (
-    <div className="overlay overlay-modal" onClick={(e) => {
+    <div className="overlay overlay-modal overlay-modal-settings" onClick={(e) => {
       if (e.target === e.currentTarget) onClose();
     }}>
-      <div className="overlay-settings">
+      <div className="overlay-settings" role="dialog" aria-label="Settings">
+        <header className="overlay-settings-head">
+          <h2 className="overlay-settings-title">Settings</h2>
+          <button
+            type="button"
+            className="overlay-settings-close"
+            onClick={onClose}
+            aria-label="Close settings"
+            title="Close"
+          >
+            ✕
+          </button>
+        </header>
         <SettingsApp />
       </div>
     </div>

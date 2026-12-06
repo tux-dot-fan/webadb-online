@@ -3244,15 +3244,193 @@ section.panel .panel-desc {
 
 /* ── SettingsApp ───────────────────────────────────────────────────────── */
 
+/*
+  The Settings surface is a two-pane modal: a fixed-width index rail on
+  the left (the section names) and the section bodies on the right.
+
+  It fills its container edge to edge — the modal shell (`.overlay-settings`)
+  owns the outer padding and the border, so the panes can run right up to
+  the rounded corners without the content looking like it floats in a void.
+*/
 .settings-app {
-  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   font-size: 0.92em;
   color: var(--text);
 }
-.settings-header h2 {
-  margin: 0 0 4px;
-  font-size: 1.05em;
+.settings-layout {
+  display: grid;
+  grid-template-columns: minmax(150px, 190px) minmax(0, 1fr);
+  min-height: 0;
+  flex: 1 1 auto;
 }
+
+/* ── Left rail: the section index ─────────────────────────────────────── */
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  /* `overflow-y: auto` alone also makes overflow-x scrollable, which would
+     put a stray horizontal scrollbar on the rail. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 14px 10px 10px;
+  border-right: 1px solid var(--border);
+  background: var(--bg-elev-2);
+}
+.settings-nav-head {
+  padding: 0 8px 8px;
+  font-size: 0.78em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.settings-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 0.94em;
+}
+.settings-nav-item:hover:not(:disabled) {
+  background: var(--bg-elev);
+  border-color: var(--border);
+}
+.settings-nav-item.is-open {
+  background: var(--bg-elev);
+  border-color: var(--border);
+  font-weight: 600;
+}
+.settings-nav-chevron {
+  flex: 0 0 auto;
+  width: 1em;
+  font-size: 0.8em;
+  color: var(--text-dim);
+}
+.settings-nav-icon {
+  flex: 0 0 auto;
+  font-size: 1.1em;
+  line-height: 1;
+}
+.settings-nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-nav-actions {
+  margin-top: auto;
+  padding-top: 10px;
+  display: flex;
+  gap: 6px;
+}
+.settings-nav-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 5px 4px;
+  font-size: 0.76em;
+  border-radius: 6px;
+  background: transparent;
+}
+.settings-nav-actions button:hover:not(:disabled) {
+  background: var(--bg-elev);
+}
+
+/* ── Right pane: the section bodies ───────────────────────────────────── */
+
+.settings-content {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px 18px;
+}
+.settings-section {
+  padding: 10px 0 12px;
+  border-bottom: 1px solid var(--border);
+}
+.settings-section:last-child {
+  border-bottom: none;
+  padding-bottom: 4px;
+}
+.settings-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 2px 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 1.02em;
+  font-weight: 600;
+  text-align: left;
+}
+.settings-section-head:hover:not(:disabled) {
+  background: transparent;
+}
+.settings-section-chevron {
+  flex: 0 0 auto;
+  width: 1em;
+  font-size: 0.85em;
+  color: var(--text-dim);
+}
+.settings-section-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-section-hint {
+  margin: 3px 0 0 1.85em;
+  color: var(--text-dim);
+  font-size: 0.85em;
+  line-height: 1.45;
+}
+.settings-section-body {
+  margin: 12px 0 0 1.85em;
+}
+
+.settings-about {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.settings-about-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.settings-about-row dt {
+  flex: 0 0 90px;
+  color: var(--text-dim);
+  font-size: 0.88em;
+}
+.settings-about-row dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .settings-hint {
   margin: 0 0 14px;
   color: var(--text-dim);
@@ -3279,7 +3457,7 @@ section.panel .panel-desc {
   context below. We just give it the same look as a regular row.
 */
 .settings-row--appearance {
-  margin-bottom: 12px;
+  margin-bottom: 0;
 }
 .settings-row.is-disabled {
   opacity: 0.55;
@@ -5869,6 +6047,13 @@ section.panel .panel-desc {
   padding: 100px 24px 24px;
   overflow-y: auto;
 }
+/* The Settings dialog is tall and two-pane — centre it in the viewport
+   instead of pinning it under the top bar. The Dash keeps its top-anchored
+   placement because it is a short, search-first surface. */
+.overlay-modal-settings {
+  align-items: center;
+  padding: 40px 24px;
+}
 .overlay-dash {
   width: 100%;
   max-width: 560px;
@@ -5884,16 +6069,57 @@ section.panel .panel-desc {
   /* Dash owns its own internal scrollable list; no chrome. */
   display: flex;
 }
+/*
+  The Settings modal. It has its own title bar so the two-pane body below
+  it reads as a card with a header instead of content floating against the
+  viewport edge, and it is capped in height so a long app list scrolls
+  inside the pane rather than stretching the dialog off screen.
+*/
 .overlay-settings {
   width: 100%;
-  max-width: 620px;
+  max-width: 760px;
+  max-height: min(78vh, 720px);
+  display: flex;
+  flex-direction: column;
   background: var(--bg-elev);
   border: 1px solid var(--border);
   border-radius: 14px;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
   overflow: hidden;
   animation: overlay-pop-in 0.18s cubic-bezier(0.34, 1.4, 0.64, 1);
-  /* No title bar / window chrome — Settings is a modal surface. */
+}
+.overlay-settings-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 12px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev-2);
+}
+.overlay-settings-title {
+  margin: 0;
+  flex: 1 1 auto;
+  font-size: 1.02em;
+  font-weight: 600;
+}
+.overlay-settings-close {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 0.82em;
+  border-radius: 50%;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-dim);
+}
+.overlay-settings-close:hover:not(:disabled) {
+  background: var(--border);
+  color: var(--text);
 }
 
 /* ── Hide the launcher/dash/settings "panels" inside overlays ─────────
@@ -5906,6 +6132,12 @@ section.panel .panel-desc {
 .overlay .settings-app {
   padding: 0;
   background: transparent;
+}
+/* The settings grid owns the modal's remaining height so the right pane
+   scrolls on its own instead of growing the dialog. */
+.overlay .settings-app {
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 /* ── Logcat: filter chip bar ─────────────────────────────────────────────
@@ -6562,4 +6794,61 @@ button.danger:hover {
   overflow-y: auto;
   color: var(--text);
   line-height: 1.4;
+}
+
+/* ── Settings: narrow-screen fallback ─────────────────────────────────── */
+
+/* Below ~620px the two panes would squeeze the switches into an unusable
+   strip, so the rail becomes a horizontal strip of chips above the content
+   and the section bodies lose their indent. */
+@media (max-width: 620px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .settings-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 10px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    overflow: visible;
+  }
+  .settings-nav-head {
+    display: none;
+  }
+  .settings-nav-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .settings-nav-list li {
+    flex: 0 0 auto;
+  }
+  .settings-nav-item {
+    width: auto;
+    padding: 6px 10px;
+  }
+  .settings-nav-actions {
+    margin: 0 0 0 auto;
+    padding: 0;
+  }
+  .settings-nav-actions button {
+    flex: 0 0 auto;
+    padding: 5px 10px;
+  }
+  .settings-section-body {
+    margin-left: 0;
+  }
+  .settings-section-hint {
+    margin-left: 0;
+  }
+  .overlay-modal-settings {
+    padding: 16px;
+  }
+  .overlay-settings {
+    max-height: calc(100vh - 32px);
+  }
 }
