@@ -2019,6 +2019,35 @@ export async function shellRemovePath(
 }
 
 /**
+ * Move a file or directory into another directory on the device.
+ *
+ * The same shell rules as `rm` apply, for the same reasons:
+ *   • The source and the destination are quoted with `escapeArg()` and
+ *     handed over as two separate arguments — never as one hand-built
+ *     command string — so a path with a space survives.
+ *   • A path that starts with `-` is prefixed with `./` so `mv` can't
+ *     mistake it for an option.
+ *   • Shell V2 gives a real exit code and separate stderr; the legacy
+ *     protocol has no exit code, so its failure signal is the tool's own
+ *     error line ("mv: can't rename …") on the merged output.
+ *
+ * The destination is a *directory*: `mv src dest` moves `src` into
+ * `dest`, which is what a drop onto a folder means. The caller has
+ * already checked that the destination exists and that it does not
+ * already hold an entry of the same name — `mv` would silently
+ * overwrite it otherwise.
+ */
+export async function shellMovePath(
+  adb: Adb,
+  sourcePath: string,
+  destDir: string,
+): Promise<void> {
+  const src = sourcePath.startsWith("-") ? `./${sourcePath}` : sourcePath;
+  const dest = destDir.startsWith("-") ? `./${destDir}` : destDir;
+  await runShell(adb, ["mv", escapeArg(src), escapeArg(dest)]);
+}
+
+/**
  * Run a command that is expected to succeed, throwing the device's own
  * message when it does not.
  *

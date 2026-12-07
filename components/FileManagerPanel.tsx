@@ -3,7 +3,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo, type ChangeEvent, Fragment } from "react";
 import type { AdbSession } from "@/lib/adb-client";
 import { SplitHandle, useSplitWidth } from "@/components/SplitHandle";
-import { pushFileToDevice, shellMkdirP, shellRemovePath, shellTouch } from "@/lib/adb-client";
+import { pushFileToDevice, shellMkdirP, shellMovePath, shellRemovePath, shellTouch } from "@/lib/adb-client";
+import { childPath, normalizeDir, planMove, remapPins } from "@/lib/file-move";
 import { useRootMode } from "@/lib/use-root-mode";
 import { LinuxFileType } from "@yume-chan/adb";
 import { useI18n } from "@/lib/i18n/provider";
@@ -29,6 +30,12 @@ interface Entry {
 const PINNED_STORAGE_KEY = "webadb.fmgr.pins";
 const PINS_SEEDED_KEY = "webadb.fmgr.pins.seeded"; // tracks first-run default seeding
 const SELECTED_STORAGE_KEY = "webadb.fmgr.selected"; // optional persistence
+
+/**
+ * The MIME type carrying our own drag payload. A drag that does not
+ * offer it is some other page's drag, not a move we understand.
+ */
+const MOVE_MIME = "application/x-webadb-move";
 
 // Reasonable Android default locations — shown as pins on first run so the
 // user has somewhere to start without having to navigate from / every time.
@@ -687,9 +694,15 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
   } | null>(null);
   /** Set when a marquee ends, so the click right after it is ignored. */
   const marqueeEndRef = useRef(0);
+  /** Set when a drag ends, so the click right after it is ignored. */
+  const dragEndRef = useRef(0);
+  /** The folder under the pointer during a drag, drawn as a drop target. */
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   /** True if a marquee just ended — the click that follows must be ignored. */
   const justMarqueed = () => Date.now() - marqueeEndRef.current < 250;
+  /** True if a drag just ended — the click that follows must be ignored. */
+  const justDragged = () => Date.now() - dragEndRef.current < 250;
 
   const onItemsMouseDown = (e: React.MouseEvent) => {
     // Only the left button draws a rectangle; the right one opens the
@@ -699,7 +712,7 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
     // and the toolbar and the action bar are not part of the item area.
     if (
       (e.target as HTMLElement).closest(
-        "input, button, a, select, textarea, [role='button'], .fm-toolbar, .fm-sel-bar",
+        "input, button, a, select, textarea, [role='button'], .fm-toolbar, .fm-sel-bar, .fm-drag-source",
       )
     ) {
       return;
@@ -824,6 +837,147 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
 
   // Initial load
   useEffect(() => { void list("/sdcard"); }, [list]);
+
+  // ── Drag to move ──────────────────────────────────────────────────────────
+
+  /**
+   * Start dragging an entry.
+   *
+   * The payload travels in the dataTransfer rather than in component
+   * state: a re-render in the middle of a drag would otherwise leave the
+   * drop acting on the wrong entry.
+   */
+  const onEntryDragStart = (e: React.DragEvent, entry: Entry) => {
+    // Dragging an entry that is part of a selection drags the whole
+    // selection — the rule Finder uses.
+    const names =
+      selected.has(entry.name) && selected.size > 1 ? [...selected] : [entry.name];
+    const items = names
+      .filter((n) => n !== "." && n !== "..")
+      .map((n) => ({
+        name: n,
+        isDirectory:
+          entries?.some((x) => x.name === n && x.type === LinuxFileType.Directory) ??
+          false,
+      }));
+    if (items.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    e.dataTransfer.setData(MOVE_MIME, JSON.stringify({ dir: cwd, items }));
+    e.dataTransfer.effectAllowed = "move";
+  };
+
+  /** Hover text that advertises the drag gesture on a draggable entry. */
+  const dragHint = t("drag onto a folder to move");
+
+  const onEntryDragEnd = () => {
+    // The drop ends the drag; the click that follows it must be ignored.
+    dragEndRef.current = Date.now();
+    setDropTarget(null);
+  };
+
+  /** A folder is hovering the pointer — show it as a target. */
+  const onDropOver = (e: React.DragEvent, path: string) => {
+    if (!e.dataTransfer.types.includes(MOVE_MIME)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setDropTarget(path);
+  };
+
+  const onDropLeave = (e: React.DragEvent, path: string) => {
+    // Moving between the children of the target is not leaving it.
+    const next = e.relatedTarget as Node | null;
+    if (next && (e.currentTarget as HTMLElement).contains(next)) return;
+    setDropTarget((cur) => (cur === path ? null : cur));
+  };
+
+  /** Move the dragged entries into `destDir`. */
+  const moveEntries = async (
+    payload: { dir: string; items: { name: string; isDirectory: boolean }[] },
+    destDir: string,
+  ) => {
+    const dest = normalizeDir(destDir);
+    setBusy(true);
+    setError(null);
+    try {
+      // Probe the destination before committing: `mv` overwrites whatever
+      // is already there, and a file is not a folder.
+      let destNames: string[];
+      try {
+        const raw = await session.adb.sync.readdir(dest);
+        destNames = raw
+          .map((x) => x.name)
+          .filter((n) => n !== "." && n !== "..");
+      } catch {
+        throw new Error(t("That is not a folder."));
+      }
+      const candidates = payload.items.map((it) => ({
+        path: childPath(payload.dir, it.name),
+        name: it.name,
+        isDirectory: it.isDirectory,
+      }));
+      const plan = planMove(candidates, dest, destNames);
+      if (!plan.ok) {
+        if (plan.refusal === "name-conflict") {
+          throw new Error(
+            t("“{0}” already exists in that folder.", { 0: plan.conflictName ?? "" }),
+          );
+        }
+        if (plan.refusal === "into-itself") {
+          throw new Error(t("A folder cannot be moved into itself."));
+        }
+        throw new Error(
+          t("“{0}” is already in that folder.", { 0: candidates[0].name }),
+        );
+      }
+      for (const c of candidates) {
+        await shellMovePath(session.adb, c.path, dest);
+      }
+      // A moved directory has a new absolute path — the pins that point
+      // at it (or into it) move with it.
+      let nextPins = pinned;
+      for (const c of candidates) {
+        if (!c.isDirectory) continue;
+        nextPins = remapPins(nextPins, c.path, childPath(dest, c.name));
+      }
+      if (nextPins.some((p, i) => p !== pinned[i]) || nextPins.length !== pinned.length) {
+        setPinned(nextPins);
+        savePins(nextPins);
+      }
+      clearSelection();
+      await list(cwd);
+      setNotice(
+        candidates.length === 1
+          ? t("Moved “{0}” to “{1}”", { 0: candidates[0].name, 1: dest })
+          : t("Moved {0} items to “{1}”", { 0: candidates.length, 1: dest }),
+      );
+    } catch (e) {
+      setError(t("Move failed: {0}", { 0: e instanceof Error ? e.message : String(e) }));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Handle a drop on a folder. */
+  const onDrop = (e: React.DragEvent, destDir: string, isDirectory = true) => {
+    // A file is not a destination. The dragover already refused it, but a
+    // drop event can still arrive — ignore it instead of reporting a
+    // failure the user never asked for.
+    if (!isDirectory) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setDropTarget(null);
+    const raw = e.dataTransfer.getData(MOVE_MIME);
+    if (!raw) return;
+    let payload: { dir: string; items: { name: string; isDirectory: boolean }[] };
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    void moveEntries(payload, destDir);
+  };
 
   /**
    * Root mode changes what the device will show us — a folder that was
@@ -1291,9 +1445,14 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
           {pinned.map((p) => (
             <div key={p} className="fm-pin-item" role="listitem">
               <button
-                className={`fm-pin-path${p === cwd ? " active" : ""}`}
+                className={`fm-pin-path${p === cwd ? " active" : ""}${
+                  dropTarget === p ? " fm-drop-target" : ""
+                }`}
                 onClick={() => void list(p)}
                 title={p}
+                onDragOver={(evt) => onDropOver(evt, p)}
+                onDragLeave={(evt) => onDropLeave(evt, p)}
+                onDrop={(evt) => onDrop(evt, p)}
               >
                 📁
                 <span className="fm-pin-label">
@@ -1530,11 +1689,28 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
                     return (
                       <div
                         key={e.name}
-                        className={`fm-grid-item${isSelected ? " selected" : ""}`}
+                        className={`fm-grid-item fm-drag-source${isSelected ? " selected" : ""}${
+                          dropTarget === fullPath(cwd, e.name) ? " fm-drop-target" : ""
+                        }`}
                         data-fm-name={e.name}
+                        draggable
+                        onDragStart={(evt) => onEntryDragStart(evt, e)}
+                        onDragEnd={onEntryDragEnd}
+                        onDragOver={(evt) => {
+                          // Only a folder can take the drop.
+                          if (e.type !== LinuxFileType.Directory) return;
+                          onDropOver(evt, fullPath(cwd, e.name));
+                        }}
+                        onDragLeave={(evt) => onDropLeave(evt, fullPath(cwd, e.name))}
+                        onDrop={(evt) =>
+                          onDrop(evt, fullPath(cwd, e.name), e.type === LinuxFileType.Directory)
+                        }
                         onClick={(evt) => {
                           // A click that ends a marquee drag must not toggle.
                           if (justMarqueed()) return;
+                          // A click that ends a drop must not open the file
+                          // that was just moved.
+                          if (justDragged()) return;
                           if (selectMode) {
                             setSelected((prev) => {
                               const next = new Set(prev);
@@ -1555,7 +1731,7 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
                           }
                           handleContextMenu(ev, e);
                         }}
-                        title={e.name}
+                        title={`${e.name} \u00b7 ${dragHint}`}
                         aria-selected={selectMode ? isSelected : undefined}
                       >
                         {selectMode && (
@@ -1608,11 +1784,28 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
                 return (
                 <div
                   key={e.name}
-                  className={`row${isSelected ? " selected" : ""}${selectMode ? " sel-row" : " clickable"}`}
+                  className={`row fm-drag-source${isSelected ? " selected" : ""}${
+                    selectMode ? " sel-row" : " clickable"
+                  }${dropTarget === fullPath(cwd, e.name) ? " fm-drop-target" : ""}`}
                   data-fm-name={e.name}
+                  draggable
+                  onDragStart={(evt) => onEntryDragStart(evt, e)}
+                  onDragEnd={onEntryDragEnd}
+                  onDragOver={(evt) => {
+                    // Only a folder can take the drop.
+                    if (e.type !== LinuxFileType.Directory) return;
+                    onDropOver(evt, fullPath(cwd, e.name));
+                  }}
+                  onDragLeave={(evt) => onDropLeave(evt, fullPath(cwd, e.name))}
+                  onDrop={(evt) =>
+                    onDrop(evt, fullPath(cwd, e.name), e.type === LinuxFileType.Directory)
+                  }
                   onClick={(evt) => {
                     // A click that ends a marquee drag must not toggle.
                     if (justMarqueed()) return;
+                    // A click that ends a drop must not open the file that
+                    // was just moved.
+                    if (justDragged()) return;
                     if (selectMode) {
                       // Toggle selection on checkbox click area or row click
                       setSelected((prev) => {
@@ -1637,7 +1830,8 @@ export function FileManagerPanel({ session, onOpenShell, onLaunchApp }: Props) {
                     handleContextMenu(ev, e);
                   }}
                   title={
-                    (e.type === LinuxFileType.Directory ? t("Click to open") : t("Click to preview"))
+                    (e.type === LinuxFileType.Directory ? t("Click to open") : t("Click to preview")) +
+                    ` \u00b7 ${dragHint}`
                   }
                 >
                   {/* 4px gutter when selectMode off; full checkbox when on */}
