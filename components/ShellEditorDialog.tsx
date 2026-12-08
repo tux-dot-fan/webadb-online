@@ -50,6 +50,11 @@ export interface ShellEditorDialogProps {
   onChange: (next: string) => void;
   onSave: () => void;
   onDelete?: () => void;
+  /**
+   * Restores the built-in list. Only offered in palette mode — the
+   * caller decides what "the defaults" mean.
+   */
+  onRestoreDefaults?: () => void;
   onClose: () => void;
   busy?: boolean;
   error?: string | null;
@@ -71,6 +76,7 @@ export function ShellEditorDialog({
   onChange,
   onSave,
   onDelete,
+  onRestoreDefaults,
   onClose,
   busy,
   error,
@@ -194,6 +200,14 @@ export function ShellEditorDialog({
         </div>
 
         <div className="modal-foot">
+          {onRestoreDefaults && (
+            <button
+              className="ghost sed-restore"
+              onClick={onRestoreDefaults}
+              disabled={busy}
+            >
+              {t("Restore defaults")}</button>
+          )}
           {onDelete && (
             <button className="ghost sed-delete" onClick={onDelete} disabled={busy}>
               {t("Delete")}</button>

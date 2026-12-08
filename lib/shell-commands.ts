@@ -17,8 +17,9 @@ export interface SavedCommand {
 export const SAVED_COMMANDS_KEY = "webadb.shell.savedCommands";
 
 /**
- * Built-in command palette. Editable: the user can add/remove via the
- * "+" / "✕" buttons in the sidebar, and changes persist to localStorage.
+ * Built-in command palette. Editable: the user can add, rename, edit and
+ * remove entries in the palette editor dialog, and the changes persist to
+ * localStorage.
  *
  * Kept short on purpose — these are meant as one-click shortcuts, not a
  * replacement for typing into the PTY.

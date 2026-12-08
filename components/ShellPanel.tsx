@@ -29,9 +29,10 @@
  */
 
 import {
-  forwardRef, useCallback, useEffect, useImperativeHandle,
+  forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect,
   useRef, useState, type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 import type { AdbSession } from "@/lib/adb-client";
 import { getAdbClient, type AdbClient } from "@/lib/adb-client";
 import { useRootMode } from "@/lib/use-root-mode";
@@ -661,42 +662,51 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
   const [palette, setPalette] = useState<SavedCommand[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [paletteError, setPaletteError] = useState<string | null>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  /**
+   * The command whose text is currently shown in the hover bubble.
+   * The list itself stays one line per entry — the command is only
+   * revealed when the pointer rests on it.
+   */
+  const [tip, setTip] = useState<{ text: string; rect: DOMRect } | null>(null);
+  const tipTimer = useRef<number | null>(null);
+
+  // A pending hover bubble must not survive an unmount.
+  useEffect(
+    () => () => {
+      if (tipTimer.current) window.clearTimeout(tipTimer.current);
+    },
+    [],
+  );
 
   function persist(next: SavedCommand[]) {
     setList(next);
     saveSavedCommands(next);
   }
 
-  function remove(id: string) {
-    persist(list.filter((c) => c.id !== id));
-  }
-
-  function reset() {
-    if (!confirm(t("Reset the commands list to defaults?"))) return;
-    persist(DEFAULT_COMMANDS);
-  }
-
-  /** Open the editor, optionally with a given entry already selected. */
+  /**
+   * Open the editor, optionally with a given entry already selected.
+   *
+   * Everything about the palette — adding, renaming, editing, deleting,
+   * restoring the defaults — happens in that one dialog. The sidebar
+   * itself is a plain list you click to run.
+   */
   function openEditor(id?: string) {
     const copy = list.map((c) => ({ ...c }));
     setPalette(copy);
     setSelectedId(id ?? copy[0]?.id ?? null);
+    setPaletteError(null);
   }
 
   /**
-   * Open the editor with a blank entry already selected. Adding goes
-   * through the same dialog as editing — the sidebar itself stays a
-   * plain list you click to run.
+   * Replace the working copy with the built-in defaults. The change is
+   * only written to localStorage when the user hits Save, so it can
+   * still be cancelled.
    */
-  function openEditorWithNew() {
-    const entry: SavedCommand = {
-      id: newCommandId(),
-      label: "New command",
-      command: "",
-    };
-    setPalette([...list.map((c) => ({ ...c })), entry]);
-    setSelectedId(entry.id);
+  function restoreDefaults() {
+    if (!confirm(t("Reset the commands list to defaults?"))) return;
+    const copy = DEFAULT_COMMANDS.map((c) => ({ ...c }));
+    setPalette(copy);
+    setSelectedId(copy[0]?.id ?? null);
     setPaletteError(null);
   }
 
@@ -724,7 +734,9 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
     const empty = cleaned.find((c) => !c.command);
     if (empty) {
       setPaletteError(
-        `"${empty.label || "Untitled"}" has no command text — give it one or delete it.`,
+        t('"{0}" has no command text — give it one or delete it.', {
+          0: empty.label || t("Untitled"),
+        }),
       );
       return;
     }
@@ -750,12 +762,22 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
     setPaletteError(null);
   }
 
-  async function copyCommand(c: SavedCommand) {
-    try {
-      await navigator.clipboard.writeText(c.command);
-    } catch {
-      window.prompt("Copy command:", c.command);
-    }
+  /** Reveal the command text of an entry, a beat after the pointer lands. */
+  function showTip(
+    e: { currentTarget: HTMLButtonElement },
+    command: string,
+  ) {
+    if (tipTimer.current) window.clearTimeout(tipTimer.current);
+    const rect = e.currentTarget.getBoundingClientRect();
+    tipTimer.current = window.setTimeout(() => {
+      setTip({ text: command, rect });
+    }, 220);
+  }
+
+  function hideTip() {
+    if (tipTimer.current) window.clearTimeout(tipTimer.current);
+    tipTimer.current = null;
+    setTip(null);
   }
 
   const selected = palette?.find((c) => c.id === selectedId) ?? null;
@@ -763,87 +785,32 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
   return (
     <div className="shell-cmds">
       <p className="shell-sidebar-hint">
-        <Trans id="Click a command to inject it into the current PTY. Right-click an entry to run, edit, copy or remove it, or use {0} to open the palette editor." values={{ 0: <strong>{t("Edit")}</strong> }} /></p>
+        <Trans id="Click a command to inject it into the current PTY. Hover an entry to see the command it runs, or use {0} to manage the list." values={{ 0: <strong>{t("Manage quick commands")}</strong> }} /></p>
       <ul className="shell-cmd-list">
         {list.map((c) => (
           <li key={c.id} className="shell-cmd-item">
             <button
               className="shell-cmd-run"
-              title={c.command}
+              aria-label={`${c.label}: ${c.command}`}
               onClick={() => onRunCommand(c.command)}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setMenu({ x: e.clientX, y: e.clientY, id: c.id });
-              }}
+              onMouseEnter={(e) => showTip(e, c.command)}
+              onMouseLeave={hideTip}
+              onFocus={(e) => showTip(e, c.command)}
+              onBlur={hideTip}
             >
               <span className="shell-cmd-label">{c.label}</span>
-              <code className="shell-cmd-cmd">{c.command}</code>
-            </button>
-            <button
-              className="shell-cmd-del"
-              title={t("Remove")}
-              aria-label={`Remove ${c.label}`}
-              onClick={() => remove(c.id)}
-            >
-              ✕
             </button>
           </li>
         ))}
       </ul>
       <div className="shell-cmd-actions">
         <button
-          className="ghost"
-          onClick={openEditorWithNew}
-          title={t("Add a command to the palette")}
-        >
-          {t("+ Add command")}</button>
-        <button
-          className="ghost"
+          className="ghost shell-cmd-manage"
           onClick={() => openEditor()}
-          title={t("Edit the command palette")}
         >
-          {t("✎ Edit")}</button>
-        <button className="ghost" onClick={reset} title={t("Restore defaults")}>
-          {t("Reset")}</button>
+          {t("Manage quick commands")}</button>
       </div>
-      {menu && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          onClose={() => setMenu(null)}
-          items={[
-            {
-              icon: "▶",
-              label: "Run",
-              onSelect: () => {
-                const entry = list.find((c) => c.id === menu.id);
-                if (entry) onRunCommand(entry.command);
-              },
-            },
-            {
-              icon: "✎",
-              label: "Edit…",
-              onSelect: () => openEditor(menu.id),
-            },
-            {
-              icon: "⧉",
-              label: "Copy command",
-              onSelect: () => {
-                const entry = list.find((c) => c.id === menu.id);
-                if (entry) void copyCommand(entry);
-              },
-            },
-            { separator: true },
-            {
-              icon: "🗑",
-              label: "Remove",
-              danger: true,
-              onSelect: () => remove(menu.id),
-            },
-          ]}
-        />
-      )}
+      {tip && <CommandTip text={tip.text} anchor={tip.rect} />}
 
       {palette && (
         <ShellEditorDialog
@@ -859,20 +826,21 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
           onNew={() => {
             const entry: SavedCommand = {
               id: newCommandId(),
-              label: "New command",
+              label: t("New command"),
               command: "",
             };
             setPalette((prev) => (prev ? [...prev, entry] : prev));
             setSelectedId(entry.id);
             setPaletteError(null);
           }}
-          newLabel="＋ New command"
+          newLabel={t("＋ New command")}
           labelValue={selected?.label ?? ""}
           onLabelChange={(v) => patchSelected({ label: v })}
           value={selected?.command ?? ""}
           onChange={(v) => patchSelected({ command: v })}
           onSave={savePalette}
           onDelete={selected ? deleteSelected : undefined}
+          onRestoreDefaults={restoreDefaults}
           onClose={() => {
             setPalette(null);
             setPaletteError(null);
@@ -887,6 +855,47 @@ function CommandsTab({ onRunCommand }: { onRunCommand: (cmd: string) => void }) 
         />
       )}
     </div>
+  );
+}
+
+/**
+ * The bubble that shows what a quick command actually runs.
+ *
+ * It is portalled to <body>: the desktop windows are transformed
+ * (translate + scale), so a `position: fixed` child of a transformed
+ * element is positioned against that element instead of the viewport —
+ * the bubble would drift away from the entry it belongs to.
+ */
+function CommandTip({ text, anchor }: { text: string; anchor: DOMRect }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    // Beside the entry, or over it when the sidebar hugs the edge.
+    let left = anchor.right + 10;
+    if (left + r.width > window.innerWidth - 8) {
+      left = Math.max(8, anchor.left - r.width - 10);
+    }
+    let top = anchor.top + anchor.height / 2 - r.height / 2;
+    top = Math.max(8, Math.min(top, window.innerHeight - r.height - 8));
+    setPos((prev) =>
+      prev && prev.left === left && prev.top === top ? prev : { left, top },
+    );
+  }, [anchor, text]);
+
+  return createPortal(
+    <div
+      ref={ref}
+      className="shell-cmd-tip"
+      role="tooltip"
+      style={{ position: "fixed", left: pos?.left ?? -9999, top: pos?.top ?? -9999 }}
+    >
+      {text}
+    </div>,
+    document.body,
   );
 }
 

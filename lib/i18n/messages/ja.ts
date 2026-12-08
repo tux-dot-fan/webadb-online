@@ -21,6 +21,8 @@ export const ja: Record<string, string> = {
   "Write failed: {0}": "書き込みに失敗しました：{0}",
   "Wrote {0} chars to device clipboard (via {1}).": "端末のクリップボードに {0} 文字を書き込みました（{1} 経由）。",
   "Your device doesn't support writing the clipboard from the shell.\n\nThis is normal on stripped-down or vendor-customized ROMs. Android's clipboard service is gated behind SELinux and a complex ClipData Parcel that 'service call' can't construct from the command line.\n\nWorkaround: install a clipboard helper app such as Clipper (a copy-paste utility that exposes a broadcast interface) — webadb could then write to it via 'am broadcast' instead. That's a follow-up; for now this device simply can't receive pushes from the browser.\n\nTechnical details: {0}": "この端末はシェルからクリップボードへ書き込むことができません。\n\n軽量な ROM やメーカーカスタムビルドではこれが通常の挙動です。Android のクリップボードサービスは SELinux によって保護されており、'service call' では構築できない複雑な ClipData Parcel を使用します。\n\n回避策：ブロードキャストインターフェースを持つコピー＆ペースト補助アプリ（Clipper など）をインストールすると、webadb は 'am broadcast' 経由で書き込めます。これは今後の課題であり、現時点ではこの端末はブラウザーからのプッシュを受け取れません。\n\n技術的な詳細：{0}",
+  "\"{0}\" has no command text — give it one or delete it.":
+    "「{0}」にコマンド内容がありません — 入力するか削除してください。",
   "(no output)": "（出力なし）",
   "A name cannot contain “/”.": "名前に「/」は使用できません。",
   "A folder cannot be moved into itself.": "フォルダーを自分自身の中に移動することはできません。",
@@ -93,14 +95,12 @@ export const ja: Record<string, string> = {
   "“{0}” is already in that folder.": "「{0}」は既にそのフォルダーにあります。",
   "✓ {0} file{1?} uploaded": "✓ {0} 個のファイルをアップロードしました",
   "(est.)": "（推定）",
-  "+ Add command": "+ コマンドを追加",
   "+ Upload {0}": "+ {0} をアップロード",
   "A full file manager, one-click APK install, a multi-window ADB terminal with saved shell shortcuts, a live device screencast with mouse control, an instant device screenshot button, live logcat with ANSI colors, per-core system monitor, and an installed-app manager — all from a single tab in Chrome, Edge, or Opera. No install, no drivers, runs entirely over WebUSB.":
     "ファイルマネージャー、ワンクリック APK インストール、保存できるシェルショートカット付きマルチウィンドウ ADB ターミナル、マウス操作に対応したリアルタイム画面キャスト、ワンショットスクリーンショット、ANSI カラー対応のリアルタイム logcat、コアごとのシステムモニター、インストール済みアプリ管理 —— すべて Chrome、Edge、Opera の 1 つのタブから。インストール不要、ドライバー不要、動作は完全に WebUSB 経由です。",
   "APK path": "APK のパス",
   "About": "概要",
   "About WebADB": "WebADB について",
-  "Add a command to the palette": "パレットにコマンドを追加",
   "All": "すべて",
   "All CPUs": "すべての CPU",
   "Allow": "許可",
@@ -145,8 +145,8 @@ export const ja: Record<string, string> = {
   "Chrome version": "Chrome のバージョン",
   "Chromium-based browser": "Chromium ベースのブラウザー",
   "Clear": "クリア",
-  "Click a command to inject it into the current PTY. Right-click an entry to run, edit, copy or remove it, or use {0} to open the palette editor.":
-    "コマンドをクリックすると現在の PTY に挿入されます。項目を右クリックすると実行・編集・コピー・削除できます。{0} を使うとパレットエディターを開けます。",
+  "Click a command to inject it into the current PTY. Hover an entry to see the command it runs, or use {0} to manage the list.":
+    "コマンドをクリックすると現在の PTY に挿入されます。項目にホバーすると実行されるコマンドが表示され、{0} を使ってリストを管理できます。",
   "Click to copy this line": "クリックでこの行をコピー",
   "Click to open": "クリックで開く",
   "Click to preview": "クリックでプレビュー",
@@ -206,11 +206,9 @@ export const ja: Record<string, string> = {
   "Dump the device's log ring buffer, then stop (-d)":
     "デバイスのログリングバッファーを出力してから停止します (-d)",
   "ERROR": "ERROR",
-  "Edit": "編集",
   "Edit path": "パスを編集",
   "Edit text files on the device or in localStorage.":
     "デバイス上または localStorage 内のテキストファイルを編集します。",
-  "Edit the command palette": "コマンドパレットを編集",
   "Enable": "有効化",
   "Enable USB debugging": "USB デバッグを有効にする",
   "Enable or disable features. Disabled apps leave the Dock and their windows close. Changes save automatically.":
@@ -302,6 +300,7 @@ export const ja: Record<string, string> = {
   "Logcat": "Logcat",
   "M": "M",
   "MEM %": "メモリ %",
+  "Manage quick commands": "クイックコマンドの管理",
   "Maximize": "最大化",
   "Maximize window": "ウィンドウを最大化",
   "Medium": "中",
@@ -318,6 +317,7 @@ export const ja: Record<string, string> = {
   "Network": "ネットワーク",
   "New Folder": "新しいフォルダー",
   "New Text Document": "新しいテキストドキュメント",
+  "New command": "新しいコマンド",
   "New folder": "新しいフォルダー",
   "New folder or text document": "新しいフォルダーまたはテキストドキュメント",
   "New text document": "新しいテキストドキュメント",
@@ -417,9 +417,7 @@ export const ja: Record<string, string> = {
   "Refresh now": "今すぐ更新",
   "Relaunch": "再起動",
   "Reload package list": "パッケージ一覧を再読み込み",
-  "Remove": "削除",
   "Remove pin": "固定を解除",
-  "Reset": "リセット",
   "Resize the app list column": "アプリ一覧の列幅を変更",
   "Resize the file list column": "ファイル一覧の列幅を変更",
   "Resize the pinned paths column": "固定パスの列幅を変更",
@@ -523,6 +521,7 @@ export const ja: Record<string, string> = {
   "Unplug the USB cable. The phone keeps listening on the wireless-debug port until you toggle it off or reboot.":
     "USB ケーブルを抜きます。端末は無線デバッグ用のポートで待ち受けを続けます。オフにするか再起動すると止まります。",
   "Unsaved changes": "未保存の変更",
+  "Untitled": "無題",
   "Updated": "更新済み",
   "Upload": "アップロード",
   "Upload files here": "ここにファイルをアップロード",
@@ -606,7 +605,6 @@ export const ja: Record<string, string> = {
   "⚠ Clear device": "⚠ デバイスを消去",
   "⚡ Commands": "⚡ コマンド",
   "✅ Connected": "✅ 接続済み",
-  "✎ Edit": "✎ 編集",
   "✎ Edit script…": "✎ スクリプトを編集…",
   "✎ Rename…": "✎ 名前を変更…",
   "✓ Copied! Paste in address bar": "✓ コピーしました。アドレス欄に貼り付けてください",
@@ -634,6 +632,7 @@ export const ja: Record<string, string> = {
   "🧹 Clear data": "🧹 データを消去",
   "🪟 New Window": "🪟 新しいウィンドウ",
   "＋ New": "＋ 新規",
+  "＋ New command": "＋ 新しいコマンド",
   "Pick a {0} from your computer. It streams over USB to {1}, then {2} runs on the device. Flags used: {3} (replace existing, keep data), {4}(allow test-only APKs), {5} (allow downgrade), {6}(grant runtime permissions). The APK is streamed into {7} over stdin; if that fails the installer retries with the path form and then a bare {8}.":
     "コンピューターから {0} を選びます。USB 経由で {1} にストリーミングされ、デバイス上で {2} が実行されます。使用するフラグ：{3}（既存を置き換え、データを保持）、{4}（テスト専用 APK を許可）、{5}（ダウングレードを許可）、{6}（実行時権限を付与）。APK は標準入力経由で {7} にストリーミングされます。失敗した場合はインストーラーがパス形式で再試行し、最後に {8} のみを試します。",
   "The same rows as nested objects; a missing reading is null, not zero.":

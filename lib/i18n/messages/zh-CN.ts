@@ -21,6 +21,7 @@ export const zhCN: Record<string, string> = {
   "Write failed: {0}": "写入失败：{0}",
   "Wrote {0} chars to device clipboard (via {1}).": "已向设备剪贴板写入 {0} 个字符（通过 {1}）。",
   "Your device doesn't support writing the clipboard from the shell.\n\nThis is normal on stripped-down or vendor-customized ROMs. Android's clipboard service is gated behind SELinux and a complex ClipData Parcel that 'service call' can't construct from the command line.\n\nWorkaround: install a clipboard helper app such as Clipper (a copy-paste utility that exposes a broadcast interface) — webadb could then write to it via 'am broadcast' instead. That's a follow-up; for now this device simply can't receive pushes from the browser.\n\nTechnical details: {0}": "你的设备不支持从 shell 写入剪贴板。\n\n这在精简或厂商定制 ROM 上是正常现象。Android 的剪贴板服务受 SELinux 保护，并且依赖复杂的 ClipData Parcel，命令行下的 'service call' 无法构造。\n\n变通办法：安装一个剪贴板辅助应用，例如 Clipper（一个提供广播接口的复制粘贴工具）—— 之后 webadb 就可以通过 'am broadcast' 向它写入。这属于后续工作；目前该设备无法接收来自浏览器的推送。\n\n技术细节：{0}",
+  "\"{0}\" has no command text — give it one or delete it.": "“{0}”没有命令内容 —— 请填写内容或将其删除。",
   "(no output)": "（无输出）",
   "A name cannot contain “/”.": "名称不能包含“/”。",
   "A folder cannot be moved into itself.": "文件夹不能移动到自身内部。",
@@ -93,14 +94,12 @@ export const zhCN: Record<string, string> = {
   "“{0}” is already in that folder.": "“{0}”已经位于该文件夹中。",
   "✓ {0} file{1?} uploaded": "✓ 已上传 {0} 个文件",
   "(est.)": "（估算）",
-  "+ Add command": "+ 添加命令",
   "+ Upload {0}": "+ 上传 {0}",
   "A full file manager, one-click APK install, a multi-window ADB terminal with saved shell shortcuts, a live device screencast with mouse control, an instant device screenshot button, live logcat with ANSI colors, per-core system monitor, and an installed-app manager — all from a single tab in Chrome, Edge, or Opera. No install, no drivers, runs entirely over WebUSB.":
     "完整的文件管理器、一键安装 APK、可多窗口使用的 ADB 终端（支持保存常用命令）、带鼠标控制的实时设备屏幕投射、即时设备截图按钮、带 ANSI 颜色的实时 logcat、逐核心系统监控，以及已安装应用管理器 —— 全部来自 Chrome、Edge 或 Opera 的一个标签页。无需安装，无需驱动，完全通过 WebUSB 运行。",
   "APK path": "APK 路径",
   "About": "关于",
   "About WebADB": "关于 WebADB",
-  "Add a command to the palette": "向命令面板添加命令",
   "All": "全部",
   "All CPUs": "所有 CPU",
   "Allow": "允许",
@@ -145,8 +144,8 @@ export const zhCN: Record<string, string> = {
   "Chrome version": "Chrome 版本",
   "Chromium-based browser": "基于 Chromium 的浏览器",
   "Clear": "清空",
-  "Click a command to inject it into the current PTY. Right-click an entry to run, edit, copy or remove it, or use {0} to open the palette editor.":
-    "点击命令即可注入当前 PTY。右键点击条目可运行、编辑、复制或删除，或使用 {0} 打开命令面板编辑器。",
+  "Click a command to inject it into the current PTY. Hover an entry to see the command it runs, or use {0} to manage the list.":
+    "点击命令即可注入当前 PTY。将鼠标悬停在条目上可查看它实际执行的命令，或使用 {0} 管理列表。",
   "Click to copy this line": "点击复制此行",
   "Click to open": "点击打开",
   "Click to preview": "点击预览",
@@ -206,11 +205,9 @@ export const zhCN: Record<string, string> = {
   "Dump the device's log ring buffer, then stop (-d)":
     "导出设备日志环形缓冲区，然后停止 (-d)",
   "ERROR": "ERROR",
-  "Edit": "编辑",
   "Edit path": "编辑路径",
   "Edit text files on the device or in localStorage.":
     "编辑设备上的文本文件或 localStorage 中的文本文件。",
-  "Edit the command palette": "编辑命令面板",
   "Enable": "启用",
   "Enable USB debugging": "启用 USB 调试",
   "Enable or disable features. Disabled apps leave the Dock and their windows close. Changes save automatically.":
@@ -300,6 +297,7 @@ export const zhCN: Record<string, string> = {
   "Logcat": "Logcat",
   "M": "M",
   "MEM %": "内存 %",
+  "Manage quick commands": "管理快捷命令",
   "Maximize": "最大化",
   "Maximize window": "最大化窗口",
   "Medium": "中",
@@ -315,6 +313,7 @@ export const zhCN: Record<string, string> = {
   "Network": "网络",
   "New Folder": "新建文件夹",
   "New Text Document": "新建文本文档",
+  "New command": "新命令",
   "New folder": "新建文件夹",
   "New folder or text document": "新建文件夹或文本文档",
   "New text document": "新建文本文档",
@@ -407,9 +406,7 @@ export const zhCN: Record<string, string> = {
   "Refresh now": "立即刷新",
   "Relaunch": "重新启动",
   "Reload package list": "重新加载应用列表",
-  "Remove": "移除",
   "Remove pin": "取消固定",
-  "Reset": "重置",
   "Resize the app list column": "调整应用列表列宽",
   "Resize the file list column": "调整文件列表列宽",
   "Resize the pinned paths column": "调整固定路径列宽",
@@ -512,6 +509,7 @@ export const zhCN: Record<string, string> = {
   "Unplug the USB cable. The phone keeps listening on the wireless-debug port until you toggle it off or reboot.":
     "拔掉 USB 线。手机会继续监听无线调试端口，直到你关闭它或重启。",
   "Unsaved changes": "未保存的更改",
+  "Untitled": "未命名",
   "Updated": "已更新",
   "Upload": "上传",
   "Upload files here": "在此上传文件",
@@ -593,7 +591,6 @@ export const zhCN: Record<string, string> = {
   "⚠ Clear device": "⚠ 清空设备",
   "⚡ Commands": "⚡ 命令",
   "✅ Connected": "✅ 已连接",
-  "✎ Edit": "✎ 编辑",
   "✎ Edit script…": "✎ 编辑脚本…",
   "✎ Rename…": "✎ 重命名…",
   "✓ Copied! Paste in address bar": "✓ 已复制！粘贴到地址栏",
@@ -621,6 +618,7 @@ export const zhCN: Record<string, string> = {
   "🧹 Clear data": "🧹 清除数据",
   "🪟 New Window": "🪟 新窗口",
   "＋ New": "＋ 新建",
+  "＋ New command": "＋ 新建命令",
   "Pick a {0} from your computer. It streams over USB to {1}, then {2} runs on the device. Flags used: {3} (replace existing, keep data), {4}(allow test-only APKs), {5} (allow downgrade), {6}(grant runtime permissions). The APK is streamed into {7} over stdin; if that fails the installer retries with the path form and then a bare {8}.":
     "从电脑中选择 {0}。它通过 USB 流式传输到 {1}，然后在设备上运行 {2}。使用的参数：{3}（替换现有、保留数据）、{4}（允许仅测试的 APK）、{5}（允许降级）、{6}（授予运行时权限）。APK 通过标准输入流式传输到 {7}；如果失败，安装器会改用路径形式重试，再退回纯 {8}。",
   "The same rows as nested objects; a missing reading is null, not zero.":
