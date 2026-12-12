@@ -192,18 +192,46 @@
   }
 
   /**
-   * Page titles such as "Archives: 2026/12" mix a translated word with
-   * untranslated parts, so only the word is swapped.
+   * Minimal %s / %d substitution — the dictionary keeps the format
+   * placeholders, because the theme's own strings are format strings
+   * ("Page %d", "Archives: %s") and hexo-i18n renders them with
+   * vsprintf at build time. The browser has to do the same.
+   */
+  function format(template, args) {
+    var i = 0;
+    return String(template).replace(/%[sd]/g, function (m) {
+      return i < args.length ? String(args[i++]) : m;
+    });
+  }
+
+  /**
+   * The page title is rebuilt from the JSON spec the build put on the
+   * <title> element (data-i18n-title-spec): a list of segments, each
+   * either a literal ({text}) or a translated word plus its arguments
+   * ({key, args}), and the site title.
+   *
+   * A page whose label holds no translated word (a post, the blog home)
+   * ships NO spec, so its title is left exactly as the build rendered
+   * it.
    */
   function applyTitle(locale) {
-    var title = document.querySelector("title[data-i18n-partial]");
+    var title = document.querySelector("title[data-i18n-title-spec]");
     if (!title) return;
-    var key = title.getAttribute("data-i18n-partial");
-    var en = DICT[DEFAULT_LOCALE];
-    if (!en || typeof en[key] !== "string") return;
-    var text = title.textContent;
-    if (text.indexOf(en[key]) === -1) return;
-    title.textContent = text.replace(en[key], translate(locale, key));
+    var raw = title.getAttribute("data-i18n-title-spec");
+    if (!raw) return;
+    var spec;
+    try { spec = JSON.parse(raw); } catch (err) { return; }
+    if (!spec || !spec.segments) return;
+
+    var label = "";
+    for (var i = 0; i < spec.segments.length; i++) {
+      var part = spec.segments[i];
+      if (typeof part.text === "string") { label += part.text; continue; }
+      if (!part.key) continue;
+      label += format(translate(locale, part.key), part.args || []);
+    }
+    var site = spec.site || "";
+    title.textContent = label ? label + " | " + site : site;
   }
 
   /* ------------------------------------------------------------------ */

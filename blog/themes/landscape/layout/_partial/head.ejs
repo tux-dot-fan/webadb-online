@@ -2,30 +2,18 @@
   <meta charset="utf-8">
   <%- partial('google-analytics') %>
   <%
-  var title = page.title;
-  // Only the archive/category/tag titles mix a translated word with
-  // untranslated parts ("Archives: 2026/12"), so only those get a
-  // marker — js/i18n.js swaps the word and leaves the rest alone.
-  var titleKey = null;
-
-  if (is_archive()){
-    title = __('archive_a');
-    titleKey = 'archive_a';
-
-    if (is_month()){
-      title += ': ' + page.year + '/' + page.month;
-    } else if (is_year()){
-      title += ': ' + page.year;
-    }
-  } else if (is_category()){
-    title = __('category') + ': ' + page.category;
-    titleKey = 'category';
-  } else if (is_tag()){
-    title = __('tag') + ': ' + page.tag;
-    titleKey = 'tag';
-  }
+  // The title of every page is derived in blog/lib/page-title.js through
+  // the page_title helper. The listing KIND is not enough to name a page:
+  // every page of a paginated listing answers is_archive() / is_tag() the
+  // same way, so /blog/page/2/ used to ship /blog/'s title and 38 pages
+  // shared 11 titles. The page number and the scope are part of the label.
+  //
+  // The same label travels to the browser as a JSON spec
+  // (data-i18n-title-spec), so js/i18n.js can rebuild the title in the
+  // visitor's own language instead of swapping a single word.
+  var pageTitle = page_title(__);
   %>
-  <title<% if (titleKey) { %> data-i18n-partial="<%= titleKey %>"<% } %>><% if (title){ %><%= title %> | <% } %><%= config.title %></title>
+  <title<% if (pageTitle.spec) { %> data-i18n-title-spec='<%- pageTitle.specAttr %>'<% } %>><%= pageTitle.title %></title>
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
   <!-- Custom OG/Twitter block. Replaces landscape's open_graph helper
        because that one hardcodes config.url + url_for() which double-
@@ -41,7 +29,7 @@
        the blog claimed the URL of the blog home page. -->
   <% var pageUrl = (typeof page !== 'undefined' && page.permalink) ? page.permalink : canonical_url(); %>
   <meta property="og:type" content="<%= (typeof is_post === 'function' && is_post()) ? 'article' : 'website' %>">
-  <meta property="og:title" content="<%= title ? title + ' · ' + config.title : config.title %>">
+  <meta property="og:title" content="<%= pageTitle.ogTitle %>">
   <meta property="og:description" content="<%= page.description || config.description || (page.excerpt && strip_html(page.excerpt)) || config.subtitle %>">
   <meta property="og:url" content="<%= pageUrl %>">
   <link rel="canonical" href="<%= pageUrl %>">
@@ -50,7 +38,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:site_name" content="<%= config.title %>">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="<%= title ? title + ' · ' + config.title : config.title %>">
+  <meta name="twitter:title" content="<%= pageTitle.ogTitle %>">
   <meta name="twitter:description" content="<%= page.description || config.description || (page.excerpt && strip_html(page.excerpt)) || config.subtitle %>">
   <meta name="twitter:image" content="<%= config.url.replace(/\/blog$/, '') %>/og-image.png">
   <% if (config.feed) { %>

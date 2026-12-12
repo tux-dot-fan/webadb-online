@@ -1,5 +1,5 @@
 ---
-title: ya-webadb ships PR #871 (IndexedDB credential-storage fix) and a WebUSB NotFoundError handler
+title: "ya-webadb ships PR #871 (IndexedDB credential-storage fix) and a WebUSB NotFoundError handler"
 date: 2026-10-04 11:25:00
 tags:
   - ya-webadb
