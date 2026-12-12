@@ -11,15 +11,26 @@
       </header>
     <% } %>
     <div class="e-content article-entry" itemprop="articleBody">
-      <% if (post.excerpt && index){ %>
-        <%- post.excerpt %>
-        <% if (theme.excerpt_link){ %>
+      <%# The excerpt is built by blog/lib/post-excerpt.js through the
+          post_parts helper. Hexo's own excerpt filter leaves
+          post.excerpt empty for a post that carries no <!-- more -->
+          marker — and none of the blog's posts does — so landscape
+          fell back to post.content and put the WHOLE body of every
+          post on every listing page (the blog home page weighed
+          284 KB). The post page still shows the whole body, with the
+          same <span id="more"></span> anchor hexo drops in for a
+          <!-- more --> marker, so the "Read More" link lands on the
+          spot where the reader stopped reading. %>
+      <% var parts = post_parts(post); %>
+      <% if (index && parts.excerpt){ %>
+        <%- parts.excerpt %>
+        <% if (theme.excerpt_link && parts.hasMore){ %>
           <p class="article-more-link">
             <a href="<%- url_for(post.path) %>#more" data-i18n="Read More"><%= theme.excerpt_link %></a>
           </p>
         <% } %>
       <% } else { %>
-        <%- post.content %>
+        <%- parts.content %>
       <% } %>
     </div>
     <footer class="article-footer">

@@ -28,47 +28,15 @@ const { pageTitle } = require(
 /**
  * What kind of page is this?
  *
- * The order matters: a post also carries tags and a category, and the
- * tag index page carries the whole collection of tags, so the most
- * specific marker wins.
- *
- * @param {object} locals The render locals.
- * @returns {object} A descriptor for blog/lib/page-title.js.
+ * The descriptor is derived in blog/lib/page-descriptor.js, which the
+ * description helper uses as well: the <title> and the meta
+ * description of a page have to agree about what the page IS — a page
+ * called "Tag: adb" in its <title> and described as an archive in its
+ * meta description describes two different pages.
  */
-function describe(locals) {
-  const page = (locals && locals.page) || {};
-  const descriptor = {};
-
-  if (page.__post) {
-    descriptor.kind = 'post';
-    descriptor.title = page.title || '';
-  } else if (page.archive) {
-    descriptor.kind = 'archive';
-    if (page.year) descriptor.year = page.year;
-    if (page.month) descriptor.month = page.month;
-  } else if (page.tag) {
-    descriptor.kind = 'tag';
-    descriptor.tag = page.tag;
-  } else if (page.category) {
-    descriptor.kind = 'category';
-    descriptor.category = page.category;
-  } else if (page.tags) {
-    // The tag index page (/blog/tags/) lists every tag: it carries the
-    // whole collection, not one tag of its own.
-    descriptor.kind = 'tag-index';
-  } else {
-    // The blog home page and its pagination.
-    descriptor.kind = 'index';
-  }
-
-  // Every paginated listing carries the page it is on. hexo-pagination
-  // sets it for the tag, category and archive listings, and
-  // blog/scripts/index-generator.js sets it for the blog home.
-  const current = Number(page.current) || 1;
-  if (current > 1) descriptor.page = current;
-
-  return descriptor;
-}
+const { describe } = require(
+  path.join(hexo.base_dir, 'lib', 'page-descriptor.js')
+);
 
 hexo.extend.helper.register('page_title', function (translate) {
   const locals = this || {};

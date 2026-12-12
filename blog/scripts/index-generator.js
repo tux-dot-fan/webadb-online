@@ -35,11 +35,15 @@ const cfg = Object.assign(
 );
 
 hexo.extend.generator.register('blog-index', function (locals) {
-  const all = locals.posts.sort((a, b) => {
-    if (cfg.order_by === '-date') return b.date.valueOf() - a.date.valueOf();
-    if (cfg.order_by === 'date') return a.date.valueOf() - b.date.valueOf();
-    return 0;
-  });
+  // `locals.posts` is a warehouse Query, and its `sort()` does NOT
+  // take a comparator: it takes a field spec ("-date"), which it
+  // parses into {date: -1} and hands to the schema's own sort stack.
+  // Passing a function here used to parse into `{}` — the comparator
+  // was never called and the sort silently did nothing, so the blog
+  // home page listed the posts in the order hexo had inserted them
+  // (September 2026 first) instead of newest first. This is the same
+  // call hexo-generator-archive makes.
+  const all = locals.posts.sort(cfg.order_by);
 
   const perPage = Number(cfg.per_page) || 10;
   const total = all.length;
