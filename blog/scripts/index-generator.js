@@ -14,9 +14,15 @@
  *     per_page, order_by). Falls back to hexo's documented defaults.
  *   • Walks `site.posts` in the requested order.
  *   • Paginates into `per_page`-sized chunks.
- *   • Emits one route per page under `index_generator.path` (joined with
- *     `config.root`), each rendered through the `index` layout — which
- *     expects `page.posts` to be the paginated subset.
+ *   • Emits one route per page under `index_generator.path`, each
+ *     rendered through the `index` layout — which expects `page.posts`
+ *     to be the paginated subset.
+ *
+ * Paths follow the convention of hexo's own generators (category, tag,
+ * archive): `page.base` and `page.path` are *relative to the site
+ * root*, not root-prefixed. The paginator helper feeds `page.base`
+ * straight into `url_for()`, which prepends `config.root` itself — so
+ * a root-prefixed base would come out as /blog/blog/.
  *
  * Verified against hexo@8.1.2 + hexo-theme-landscape@1.1.0 with
  * `root: /blog/`: the generator emits `../public/blog/index.html` for
@@ -40,18 +46,17 @@ hexo.extend.generator.register('blog-index', function (locals) {
   const pages = Math.max(1, Math.ceil(total / perPage));
 
   const out = [];
-  // config.root is already a path like "/blog/". join it with index.path.
-  // hexo's built-in index_generator used `url.path` (URL.pathname +
-  // index.path); we replicate that by string concat so we don't drag
-  // in the `url` helper just for one join.
-  const root = config.root || '/';
+  // `base` is relative to the site root, like the category and tag
+  // generators use `category.path` / `tag.path`. url_for() prepends
+  // config.root, so a root-prefixed base would render /blog/blog/.
   const basePath =
     cfg.path === ''
-      ? root
-      : root.replace(/\/$/, '') + (cfg.path.startsWith('/') ? cfg.path : '/' + cfg.path);
+      ? ''
+      : (cfg.path.startsWith('/') ? cfg.path : '/' + cfg.path).replace(/\/$/, '') + '/';
 
   for (let i = 0; i < pages; i++) {
     const slice = all.slice(i * perPage, (i + 1) * perPage);
+    const urlPath = i === 0 ? basePath : basePath + 'page/' + (i + 1) + '/';
     const pageObj = {
       __index: true,
       posts: slice,
@@ -61,17 +66,11 @@ hexo.extend.generator.register('blog-index', function (locals) {
       prev: i > 0 ? i : '',
       next: i < pages - 1 ? i + 2 : '',
     };
-    // Output path is relative to public_dir. With public_dir=../public/blog
-    // and basePath=/blog/, hexo will format path "/blog/" relative to
-    // public_dir into "blog/index.html". But public_dir already *is* the
-    // /blog/ segment, so the correct relative path is just "index.html"
-    // for page 1, "page/<n>/index.html" for the rest.
-    const urlPath =
-      i === 0
-        ? '/'
-        : '/page/' + (i + 1) + '/';
-    const relPath = urlPath === '/' ? 'index.html' : urlPath.replace(/^\//, '') + 'index.html';
-    pageObj.path = basePath + (i === 0 ? '' : 'page/' + (i + 1) + '/');
+    // The route path is relative to public_dir, which already *is* the
+    // /blog/ segment — so it is just "index.html" for page 1 and
+    // "page/<n>/index.html" for the rest.
+    const relPath = (urlPath === '' ? 'index.html' : urlPath.replace(/^\//, '') + 'index.html');
+    pageObj.path = urlPath;
     out.push({
       path: relPath,
       layout: ['index', 'post', 'page'],

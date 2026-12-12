@@ -28,7 +28,7 @@ reach.
 The other half of the story is quieter: ya-webadb did not merge anything in
 the last 24 hours. The upstream repository's `origin/main` head is still
 `0c68ad2f` — PR #879, the socket-close refactor — which landed at
-`2026-11-04T17:25:18Z` and which [we covered yesterday](https://webadb.online/blog/2026/11/05/ya-webadb-pr-879-closes-adb-sockets-and-adopts-array-from-async/).
+`2026-11-04T17:25:18Z` and which [we covered yesterday](https://webadb.online/blog/2026/11/05/2026-11-05-ya-webadb-pr-879-closes-adb-sockets-and-adopts-array-from-async/).
 The npm registry confirms it: the last `@yume-chan/*` publish is
 `@yume-chan/async` `4.2.2` at `2026-11-04T07:35:16Z`. So this post is a
 Chrome-side post, and it is worth reading as one — the interesting movement
@@ -45,7 +45,7 @@ milestone 152 and landing in 158.
 We have covered the SSM story twice already — once when the
 [spec change landed in the WICG repo](https://github.com/WICG/direct-sockets/pull/81)
 in November 2025, and once when the
-[chromestatus merger entry gave it three LGTMs](https://webadb.online/blog/2026/10/30/source-specific-multicast-gets-three-lgtms-spec-still-disagrees-with-chrome/).
+[chromestatus merger entry gave it three LGTMs](https://webadb.online/blog/2026/10/30/2026-10-30-source-specific-multicast-gets-three-lgtms-spec-still-disagrees-with-chrome/).
 What is new today is not the feature but the *shape* of the API, which the
 finalized spec now pins down. The Direct Sockets specification at
 [wicg.github.io/direct-sockets](https://wicg.github.io/direct-sockets/)
@@ -224,7 +224,7 @@ of a coherent push. In 158:
 That last property is the one worth stealing, and it has a direct analogue
 in the ADB world. The ADB daemon protocol has no session identity of its own
 beyond the socket's local/remote id pair, and ya-webadb's
-`AdbDaemonSocketController` — which [yesterday's post covered in detail](https://webadb.online/blog/2026/11/05/ya-webadb-pr-879-closes-adb-sockets-and-adopts-array-from-async/)
+`AdbDaemonSocketController` — which [yesterday's post covered in detail](https://webadb.online/blog/2026/11/05/2026-11-05-ya-webadb-pr-879-closes-adb-sockets-and-adopts-array-from-async/)
 — identifies a logical connection by exactly that pair. A transport-level
 per-session secret, derivable by both ends and distinct per session, would
 be a materially stronger way to bind a multiplexed ADB connection to the

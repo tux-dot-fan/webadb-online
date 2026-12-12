@@ -1,0 +1,98 @@
+/**
+ * Generates public/sitemap.xml from the site's own content.
+ *
+ * The sitemap used to be a hand-written file listing only the landing
+ * page — it was written before the blog existed, and nothing has kept
+ * it in sync since. A sitemap that omits 56 posts is worse than no
+ * sitemap at all: it tells a crawler the rest of the site does not
+ * exist.
+ *
+ * The URL set is derived the same way Hexo derives it, so the sitemap
+ * and the build can never disagree:
+ *   * the blog posts come from the front matter of the post sources
+ *     (`:title` = the file name without its .md extension, exactly
+ *     what Hexo's `:year/:month/:day/:title/` permalink renders);
+ *   * the blog's own pages come from the generators the build runs.
+ *
+ * Run: tsx scripts/sitemap.ts
+ */
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const root = join(__dirname, "..");
+const postsDir = join(root, "blog", "source", "_posts");
+const outFile = join(root, "public", "sitemap.xml");
+
+const SITE = "https://webadb.online";
+
+interface Entry {
+  loc: string;
+  lastmod?: string;
+  changefreq: string;
+  priority: string;
+}
+
+const entries: Entry[] = [
+  { loc: `${SITE}/`, changefreq: "weekly", priority: "1.0" },
+];
+
+/** The front matter `date:` of a post, read as UTC. */
+function frontMatterDate(text: string): string | null {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  if (!match) return null;
+  const date = /^date:\s*(.+)$/m.exec(match[1]);
+  if (!date) return null;
+  const raw = date[1].trim().replace(/\s*(UTC|Z)\s*$/i, "");
+  const parsed =
+    /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(raw);
+  if (!parsed) return null;
+  return `${parsed[1]}-${parsed[2]}-${parsed[3]}`;
+}
+
+for (const file of readdirSync(postsDir)) {
+  if (!file.endsWith(".md")) continue;
+  const text = readFileSync(join(postsDir, file), "utf8");
+  const date = frontMatterDate(text);
+  if (!date) {
+    console.warn(`skipping ${file}: no parseable front matter date`);
+    continue;
+  }
+  const [year, month, day] = date.split("-");
+  entries.push({
+    loc: `${SITE}/blog/${year}/${month}/${day}/${file.slice(0, -3)}/`,
+    lastmod: date,
+    changefreq: "monthly",
+    priority: "0.7",
+  });
+}
+
+// The blog's own index and listing pages.
+entries.push(
+  { loc: `${SITE}/blog/`, changefreq: "daily", priority: "0.9" },
+  { loc: `${SITE}/blog/archives/`, changefreq: "weekly", priority: "0.5" },
+  { loc: `${SITE}/blog/tags/`, changefreq: "weekly", priority: "0.4" },
+  { loc: `${SITE}/blog/atom.xml`, changefreq: "daily", priority: "0.6" },
+);
+
+const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${entries
+  .map((e) => {
+    const lastmod = e.lastmod
+      ? `\n    <lastmod>${e.lastmod}</lastmod>`
+      : "";
+    return `  <url>
+    <loc>${e.loc}</loc>${lastmod}
+    <changefreq>${e.changefreq}</changefreq>
+    <priority>${e.priority}</priority>
+  </url>`;
+  })
+  .join("\n")}
+</urlset>
+`;
+
+writeFileSync(outFile, xml);
+console.log(
+  `Wrote public/sitemap.xml (${entries.length} URLs, ` +
+    `${entries.length - 5} blog posts)`,
+);

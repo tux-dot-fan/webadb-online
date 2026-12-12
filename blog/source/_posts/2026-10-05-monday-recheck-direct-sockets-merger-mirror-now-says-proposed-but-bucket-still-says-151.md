@@ -15,9 +15,9 @@ tags:
 ---
 
 Last two Mondays
-([`2026-09-21`](https://webadb.online/blog/2026/09/21/monday-recheck-direct-sockets-chrome-151-shipped-but-policy-merger-entry-still-stale/)
+([`2026-09-21`](https://webadb.online/blog/2026/09/21/2026-09-21-monday-recheck-direct-sockets-chrome-151-shipped-but-policy-merger-entry-still-stale/)
 and
-[`2026-09-28`](https://webadb.online/blog/2026/09/28/monday-recheck-direct-sockets-chromestatus-still-stale-across-the-board/))
+[`2026-09-28`](https://webadb.online/blog/2026/09/28/2026-09-28-monday-recheck-direct-sockets-chromestatus-still-stale-across-the-board/))
 flagged a one-line asymmetry on the
 [*Permission Policy Merger: "direct-sockets-private" with "local-network" and "loopback-network"*](https://chromestatus.com/feature/6046077976444928)
 row on `chromestatus.com`: the underlying JSON still had

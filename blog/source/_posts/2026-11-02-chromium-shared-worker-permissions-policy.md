@@ -637,6 +637,6 @@ still telling people to write a policy name that no longer exists.
 Upstream ya-webadb had no new commits in the last 24 hours — the most recent
 are `59e95a0` and `93fce38` from 2026-10-30, both covering the PCM player's
 AudioContext resume, which [the 2026-10-31
-post](https://webadb.online/blog/2026/10/31/ya-webadb-shares-audiocontexts-and-zstd-crosses-into-simd/)
+post](https://webadb.online/blog/2026/10/31/2026-10-31-ya-webadb-shares-audiocontexts-and-zstd-crosses-into-simd/)
 already documented. The `v3.0.0-beta.4` tag from 2026-10-09 remains the
 newest release.

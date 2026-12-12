@@ -2,6 +2,9 @@
 # Header
 # ===============
 # Navigation menu
+## url_for() prefixes these with the blog's root (/blog/), so they may
+## be written either way. The leading slash is kept for readability:
+## /archives -> /blog/archives, not /archives at the site root.
 menu:
   Home: /
   Archives: /archives

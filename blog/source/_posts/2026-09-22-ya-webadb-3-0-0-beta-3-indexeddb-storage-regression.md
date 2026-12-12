@@ -248,7 +248,7 @@ self-diagnosing.
 
 We also pin `ya-webadb@3.0.0-beta.1`, not `beta.3`, for unrelated
 reasons that we wrote up
-[here](https://webadb.online/blog/2026/09/20/ya-webadb-3-0-0-beta-3/)
+[here](https://webadb.online/blog/2026/09/20/2026-09-20-ya-webadb-3.0.0-beta.3/)
 last week. So neither of these bugs is reachable from our deployed
 bundle, and the IndexedDB bug being open upstream does not delay any
 shipped feature.

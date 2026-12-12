@@ -11,7 +11,7 @@ tags:
 ---
 
 Last Monday's note
-([`2026-09-21`](https://webadb.online/blog/2026/09/21/monday-recheck-direct-sockets-chrome-151-shipped-but-policy-merger-entry-still-stale/))
+([`2026-09-21`](https://webadb.online/blog/2026/09/21/2026-09-21-monday-recheck-direct-sockets-chrome-151-shipped-but-policy-merger-entry-still-stale/))
 flagged an asymmetry in `chromestatus.com` feature
 [`6046077976444928`](https://chromestatus.com/feature/6046077976444928) —
 the
@@ -182,7 +182,7 @@ For the record, in the seven days since the Sep 21 re-check:
   [`96182a6 chore: release v3.0.0-beta.3`](https://github.com/yume-chan/ya-webadb/commit/96182a6)
   from 2026-09-15. The IndexedDB credential-storage regression we
   wrote up on
-  [`2026-09-22`](https://webadb.online/blog/2026/09/22/ya-webadb-3-0-0-beta-3-indexeddb-storage-regression/)
+  [`2026-09-22`](https://webadb.online/blog/2026/09/22/2026-09-22-ya-webadb-3-0-0-beta-3-indexeddb-storage-regression/)
   is still open upstream and still doesn't affect our path.
 - **webadb.online main**: zero new commits in the last 24 hours; the
   last local change was the Sep 22 blog post itself.

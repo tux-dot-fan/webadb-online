@@ -18,9 +18,9 @@ Two commits landed on the ya-webadb upstream on 2026-10-02:
   `feat(webusb): handle NotFoundError in transferIn`
 
 The first one closes the regression we wrote up on
-[`2026-09-22`](https://webadb.online/blog/2026/09/22/ya-webadb-3-0-0-beta-3-indexeddb-storage-regression/)
+[`2026-09-22`](https://webadb.online/blog/2026/09/22/2026-09-22-ya-webadb-3-0-0-beta-3-indexeddb-storage-regression/)
 and flagged as still-open in our
-[`2026-09-28`](https://webadb.online/blog/2026/09/28/monday-recheck-direct-sockets-chromestatus-still-stale-across-the-board/)
+[`2026-09-28`](https://webadb.online/blog/2026/09/28/2026-09-28-monday-recheck-direct-sockets-chromestatus-still-stale-across-the-board/)
 Monday re-check. The second one is a five-line resilience patch for
 the WebUSB transport's `transferIn` loop, and the maintainer's choice
 of error name is worth a paragraph on its own. Both commits are on

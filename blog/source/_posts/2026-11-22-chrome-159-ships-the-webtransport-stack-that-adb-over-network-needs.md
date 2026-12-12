@@ -59,7 +59,7 @@ None of this is usable today without writing a relay server, and that is the hon
 
 The second thread is quieter and arguably more durable.
 
-The WebHID specification — which shipped to Chrome on Android in Chrome 158 and which we covered [yesterday](https://webadb.online/blog/2026/11/21/chrome-158-stabilizes-webhid-on-android-and-chrome-160-targets-the-clipboard/) — was converted to Bikeshed and moved onto the WHATWG Living Standard track by [rob-pitkin in `whatwg/hid@6b0ee7c`](https://github.com/whatwg/hid/commit/6b0ee7c) on October 26, 2026. The subsequent commits are the kind of thing that only happens when a spec has a permanent home and a real review cadence:
+The WebHID specification — which shipped to Chrome on Android in Chrome 158 and which we covered [yesterday](https://webadb.online/blog/2026/11/21/2026-11-21-chrome-158-stabilizes-webhid-on-android-and-chrome-160-targets-the-clipboard/) — was converted to Bikeshed and moved onto the WHATWG Living Standard track by [rob-pitkin in `whatwg/hid@6b0ee7c`](https://github.com/whatwg/hid/commit/6b0ee7c) on October 26, 2026. The subsequent commits are the kind of thing that only happens when a spec has a permanent home and a real review cadence:
 
 - [`19ec1aa`](https://github.com/whatwg/hid/commit/19ec1aa) — make `HIDDeviceFilter.vendorId` an unsigned short
 - [`5665cd4`](https://github.com/whatwg/hid/commit/5665cd4) — make global state's usage page apply to usage minimum/maximum tags

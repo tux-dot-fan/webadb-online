@@ -13,7 +13,7 @@ On 2026-10-30 the ya-webadb maintainer closed two long-dormant issues with
 the same one-word verdict, "Close as inactive":
 [PR #849](https://github.com/yume-chan/ya-webadb/pull/849) (the
 multi-device `getDeviceFeatures` workaround, which the
-[2026-10-31 post](/blog/2026/10/31/ya-webadb-shares-audiocontexts-and-zstd-crosses-into-simd/)
+[2026-10-31 post](/blog/2026/10/31/2026-10-31-ya-webadb-shares-audiocontexts-and-zstd-crosses-into-simd/)
 already covered) and
 [issue #840](https://github.com/yume-chan/ya-webadb/issues/840), "Standardize
 behaviour across android versions". Issue #840 is the more interesting

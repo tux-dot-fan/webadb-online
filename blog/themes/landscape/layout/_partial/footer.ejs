@@ -7,8 +7,9 @@
       <% if (theme.copyright){ %>
         <%- render(theme.copyright, 'pug'); %>
       <% } %>
+      <p class="footer-cta"><a href="https://webadb.online/" data-i18n="Use webadb now">Use webadb now</a></p>
       &copy; <%= date(new Date(), 'YYYY') %> <%= config.author || config.title %><br>
-      <%= __('powered_by') %> <a href="https://hexo.io/" target="_blank">Hexo</a>
+      <span data-i18n="powered_by"><%= __('powered_by') %></span> <a href="https://hexo.io/" target="_blank">Hexo</a>
     </div>
   </div>
 </footer>

@@ -1,0 +1,11 @@
+# Blog-specific strings (the landscape theme's own language files cover
+# the theme chrome: categories, search, tags, ...).
+#
+# Keys here are the English source text, so a missing entry degrades to
+# readable English instead of blanking the UI. Same convention as the
+# main site (lib/i18n/messages/*.ts).
+Home: Home
+Archives: Archives
+"Use webadb now": Use webadb now
+"Read More": Read More
+Language: Language

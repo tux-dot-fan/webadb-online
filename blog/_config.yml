@@ -52,7 +52,14 @@ external_link:
 filename_case: 0
 render_drafts: false
 post_asset_folder: false
-relative_link: true
+## Absolute, root-prefixed links (/blog/...).
+##
+## `relative_link: true` computes each link relative to the *source*
+## path, which drops the `root: /blog/` prefix: the blog then links to
+## /blog/blog/ and its own pages get an empty href. Since the blog is
+## served from a sub-path of the same origin as the app, absolute
+## paths are both correct and simpler.
+relative_link: false
 future: true
 syntax_highlighter: highlight.js
 highlight:
@@ -84,6 +91,19 @@ prismjs:
 default_category: uncategorized
 category_map:
 tag_map:
+
+## hexo-generator-tag only emits per-tag pages (/blog/tags/<name>/) by
+## default. enable_index_page adds the /blog/tags/ listing page, which
+## the sidebar and the nav link to.
+tag_generator:
+  enable_index_page: true
+
+## Atom feed. hexo-generator-feed writes it to <public_dir>/atom.xml,
+## i.e. /blog/atom.xml — the theme's RSS icon points there.
+feed:
+  type: atom
+  path: atom.xml
+  limit: 20
 
 # Metadata elements
 meta_generator: true

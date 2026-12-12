@@ -1,3 +1,6 @@
 <a href="<%- url_for(post.path) %>" class="<%= class_name %>">
-  <time class="dt-published" datetime="<%= date_xml(post.date) %>" itemprop="datePublished"><%= date(post.date, date_format) %></time>
+  <%# "MMM D" (the archive list) is English-only, so the marker lets the
+      browser re-render the date for the active locale. The full
+      "YYYY-MM-DD" date needs no translation. %>
+  <time class="dt-published" datetime="<%= date_xml(post.date) %>" itemprop="datePublished"<% if (date_format === 'MMM D') { %> data-i18n-date="short"<% } %>><%= date(post.date, date_format) %></time>
 </a>

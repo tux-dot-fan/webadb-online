@@ -477,7 +477,7 @@ pnpm 10.16+ has a `minimumReleaseAge` setting that refuses to install packages p
 
 ## What did not happen
 
-**Chrome moved, but not in a way that affects ADB.** Chrome 158 continues its rollout — the early-stable channel since November 4, the Android channel since November 5 — and we covered both in the [November 5](https://webadb.online/blog/2026/11/05/ya-webadb-pr-879-closes-adb-sockets-and-adopts-array-from-async/) and [November 6](https://webadb.online/blog/2026/11/06/chrome-158-early-stable-webhid-on-android-and-the-ssm-multicast-shape/) posts. No new Direct Sockets or WebUSB landing landed in the last 24 hours, and per the weekly cadence this is not a Monday, so the Chrome changelog scan was skipped.
+**Chrome moved, but not in a way that affects ADB.** Chrome 158 continues its rollout — the early-stable channel since November 4, the Android channel since November 5 — and we covered both in the [November 5](https://webadb.online/blog/2026/11/05/2026-11-05-ya-webadb-pr-879-closes-adb-sockets-and-adopts-array-from-async/) and [November 6](https://webadb.online/blog/2026/11/06/2026-11-06-chrome-158-early-stable-webhid-on-android-and-the-ssm-multicast-shape/) posts. No new Direct Sockets or WebUSB landing landed in the last 24 hours, and per the weekly cadence this is not a Monday, so the Chrome changelog scan was skipped.
 
 **The `@yume-chan/async` releases are not new today.** `4.2.0` published at `2026-11-04T03:15:41Z`, `4.2.1` at `07:20:50Z`, `4.2.2` at `07:35:16Z`. All three are more than 24 hours old. What is new is that `beta.5` is the first ya-webadb release to *depend* on them.
 

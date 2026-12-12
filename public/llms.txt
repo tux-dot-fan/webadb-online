@@ -61,7 +61,7 @@ Free, no account required, no tracking beyond Google Analytics.
 
 - https://webadb.online/ — landing page
 - https://webadb.online/blog/ — Hexo blog index (tutorials, release notes)
-- https://webadb.online/blog/2026/08/12/How-to-use-webadb-online/ — full user guide with screenshots
+- https://webadb.online/blog/2026/08/11/How-to-use-webadb-online/ — full user guide with screenshots
 
 ## Contact / Issue reporting
 

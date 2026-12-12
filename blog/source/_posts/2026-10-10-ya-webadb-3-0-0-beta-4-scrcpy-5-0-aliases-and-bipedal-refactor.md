@@ -25,7 +25,7 @@ on top of `v3.0.0-beta.3`:
 
 It also pulls the two commits that were already sitting on `main` and
 un-tagged when we wrote up
-[`2026-10-04`](https://webadb.online/blog/2026/10/04/ya-webadb-credential-web-indexeddb-fix-lands-pr-871-and-a-webusb-notfounderror-patch/)
+[`2026-10-04`](https://webadb.online/blog/2026/10/04/2026-10-04-ya-webadb-credential-web-indexeddb-fix-lands-pr-871-and-a-webusb-notfounderror-patch/)
 (PR #871's IndexedDB fix and the WebUSB `NotFoundError` handler) into a
 coherent beta release. The headline feature is the new
 `AdbScrcpyOptions5_0` / `5_0_1` client classes that let consumers talk

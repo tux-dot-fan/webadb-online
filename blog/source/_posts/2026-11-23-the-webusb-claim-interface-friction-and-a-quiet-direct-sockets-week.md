@@ -126,7 +126,7 @@ with the note that without the `direct-sockets` key, `new TCPSocket(...)`, `new 
 
 ## ya-webadb, and the shape of an unusually quiet month
 
-ya-webadb's `main` has not moved since [`a62aacc2`](https://github.com/yume-chan/ya-webadb/commit/a62aacc210897b2f1bc3fb2270b94ec033b45575) — *"feat(scrcpy): add UHID manager"*, November 20 — which is three days old and which we covered on [November 20](https://webadb.online/blog/2026/11/20/ya-webadb-merges-the-scrcpy-uhid-manager-and-chrome-160-sits-in-dev/). The newest tag remains `v3.0.0-beta.5` from `d22e9dc3`, November 6.
+ya-webadb's `main` has not moved since [`a62aacc2`](https://github.com/yume-chan/ya-webadb/commit/a62aacc210897b2f1bc3fb2270b94ec033b45575) — *"feat(scrcpy): add UHID manager"*, November 20 — which is three days old and which we covered on [November 20](https://webadb.online/blog/2026/11/20/2026-11-20-ya-webadb-merges-the-scrcpy-uhid-manager-and-chrome-160-sits-in-dev/). The newest tag remains `v3.0.0-beta.5` from `d22e9dc3`, November 6.
 
 There are **zero open pull requests**. The four open issues are all long-haul and unchanged: #784 (wireless debugging), #640 (use `Symbol.dispose` instead of a custom `Disposable`), #487 (record and replay user input, `domain: scrcpy`, `effort: medium`), and #343 (fastboot mode).
 

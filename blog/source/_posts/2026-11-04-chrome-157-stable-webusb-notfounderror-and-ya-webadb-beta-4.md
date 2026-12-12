@@ -266,7 +266,7 @@ The same discrimination appears in `abort()`.
 
 There is also a second, quieter fix in the same class — the same
 `void promise.catch(() => {})` idiom that
-[yesterday's post](https://webadb.online/blog/2026/11/03/ya-webadb-consumable-writable-unhandled-rejection-pr-878/)
+[yesterday's post](https://webadb.online/blog/2026/11/03/2026-11-03-ya-webadb-consumable-writable-unhandled-rejection-pr-878/)
 covered for `Consumable.WritableStream.write`:
 
 ```ts

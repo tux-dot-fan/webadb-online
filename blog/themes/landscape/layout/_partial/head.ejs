@@ -3,9 +3,14 @@
   <%- partial('google-analytics') %>
   <%
   var title = page.title;
+  // Only the archive/category/tag titles mix a translated word with
+  // untranslated parts ("Archives: 2026/12"), so only those get a
+  // marker — js/i18n.js swaps the word and leaves the rest alone.
+  var titleKey = null;
 
   if (is_archive()){
     title = __('archive_a');
+    titleKey = 'archive_a';
 
     if (is_month()){
       title += ': ' + page.year + '/' + page.month;
@@ -14,30 +19,38 @@
     }
   } else if (is_category()){
     title = __('category') + ': ' + page.category;
+    titleKey = 'category';
   } else if (is_tag()){
     title = __('tag') + ': ' + page.tag;
+    titleKey = 'tag';
   }
   %>
-  <title><% if (title){ %><%= title %> | <% } %><%= config.title %></title>
+  <title<% if (titleKey) { %> data-i18n-partial="<%= titleKey %>"<% } %>><% if (title){ %><%= title %> | <% } %><%= config.title %></title>
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
   <!-- Custom OG/Twitter block. Replaces landscape's open_graph helper
        because that one hardcodes config.url + url_for() which double-
        prefixes /blog/ when our blog lives at /blog/* under webadb.online.
-       We use page.permalink (hexo 8 builds the absolute URL with proper
-       root prefix already) and a hardcoded og:image URL pointing at
-       webadb.online/og-image.png (served from webadb.online root by
-       next export — public/og-image.png). -->
-  <% var pageUrl = (typeof page !== 'undefined' && page.permalink) ? page.permalink : (config.url + '/'); %>
+       The og:image URL points at webadb.online/og-image.png (served from
+       webadb.online root by next export — public/og-image.png).
+
+       The page URL comes from canonical_url() (blog/scripts/canonical-url.js),
+       which derives it from the route path. page.permalink only exists on
+       posts — the index, the pagination pages, the tag pages and the
+       archive pages are plain data objects with no permalink, and they all
+       used to fall back to config.url + '/', i.e. every listing page in
+       the blog claimed the URL of the blog home page. -->
+  <% var pageUrl = (typeof page !== 'undefined' && page.permalink) ? page.permalink : canonical_url(); %>
   <meta property="og:type" content="<%= (typeof is_post === 'function' && is_post()) ? 'article' : 'website' %>">
-  <meta property="og:title" content="<%= page.title ? page.title + ' · ' + config.title : config.title %>">
+  <meta property="og:title" content="<%= title ? title + ' · ' + config.title : config.title %>">
   <meta property="og:description" content="<%= page.description || config.description || (page.excerpt && strip_html(page.excerpt)) || config.subtitle %>">
   <meta property="og:url" content="<%= pageUrl %>">
+  <link rel="canonical" href="<%= pageUrl %>">
   <meta property="og:image" content="<%= config.url.replace(/\/blog$/, '') %>/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:site_name" content="<%= config.title %>">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="<%= page.title ? page.title + ' · ' + config.title : config.title %>">
+  <meta name="twitter:title" content="<%= title ? title + ' · ' + config.title : config.title %>">
   <meta name="twitter:description" content="<%= page.description || config.description || (page.excerpt && strip_html(page.excerpt)) || config.subtitle %>">
   <meta name="twitter:image" content="<%= config.url.replace(/\/blog$/, '') %>/og-image.png">
   <% if (config.feed) { %>
@@ -46,7 +59,12 @@
     <%- feed_tag(theme.rss) %>
   <% } %>
   <% if (theme.favicon){ %>
-    <%- favicon_tag(theme.favicon) %>
+    <%# theme.favicon is root-absolute ("/favicon.svg") — it points at the
+        main app's icon, which is served from the site root, not /blog/.
+        hexo's favicon_tag() runs the path through url_for(), which
+        prepends config.root ("/blog/"), so calling it here produced a
+        dead "/blog/favicon.svg". Emit the link literally instead. %>
+    <link rel="shortcut icon" href="<%= theme.favicon %>">
     <link rel="icon" type="image/svg+xml" href="<%= theme.favicon %>">
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <link rel="manifest" href="/site.webmanifest">

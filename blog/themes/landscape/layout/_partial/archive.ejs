@@ -25,7 +25,10 @@
 <% } %>
 <% if (page.total > 1){ %>
   <nav id="page-nav">
-    <% var prev_text = "&laquo; " + __('prev');var next_text = __('next') + " &raquo;"%>
+    <%# The paginator writes its labels verbatim, so the translation
+        marker rides along inside the label itself. %>
+    <% var prev_text = "&laquo; <span data-i18n=\"prev\">" + __('prev') + "</span>";
+       var next_text = "<span data-i18n=\"next\">" + __('next') + "</span> &raquo;"; %>
     <%- paginator({
       prev_text: prev_text,
       next_text: next_text,

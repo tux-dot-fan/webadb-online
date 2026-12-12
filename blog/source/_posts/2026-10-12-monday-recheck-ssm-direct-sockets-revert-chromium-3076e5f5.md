@@ -15,16 +15,16 @@ tags:
 ---
 
 Three Mondays ago
-([`2026-09-21`](https://webadb.online/blog/2026/09/21/monday-recheck-direct-sockets-chrome-151-shipped-but-policy-merger-entry-still-stale/))
+([`2026-09-21`](https://webadb.online/blog/2026/09/21/2026-09-21-monday-recheck-direct-sockets-chrome-151-shipped-but-policy-merger-entry-still-stale/))
 this series called out a one-line asymmetry on the *Permission Policy
 Merger: "direct-sockets-private" with "local-network" and "loopback-network"*
 row on `chromestatus.com`: the JSON said `is_released: false`, but
 `chromestatuslite.com`'s Chrome 151 page enumerated the feature under
 *Enabled by default in 151*. Two weeks later
-([`2026-09-28`](https://webadb.online/blog/2026/09/28/monday-recheck-direct-sockets-chromestatus-still-stale-across-the-board/))
+([`2026-09-28`](https://webadb.online/blog/2026/09/28/2026-09-28-monday-recheck-direct-sockets-chromestatus-still-stale-across-the-board/))
 the JSON row was unchanged but the lag had clearly gone systemic across
 every long-stale IWA-era entry. One week after that
-([`2026-10-05`](https://webadb.online/blog/2026/10/05/monday-recheck-direct-sockets-merger-mirror-now-says-proposed-but-bucket-still-says-151/))
+([`2026-10-05`](https://webadb.online/blog/2026/10/05/2026-10-05-monday-recheck-direct-sockets-merger-mirror-now-says-proposed-but-bucket-still-says-151/))
 the mirror's *per-feature page* flipped to *Status: Proposed* (intent
 stage `None`), and the mirror started disagreeing with itself: per-feature
 page says *Proposed*, bucket page for 151 still says *Enabled (18) in 151*.

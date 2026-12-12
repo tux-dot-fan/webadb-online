@@ -354,7 +354,7 @@ On the Chromium side, the last 24 hours were genuinely quiet for anything device
 
 Here is a checkable fact that neither spec's own repository advertises, and it matters more for webadb than any Chrome milestone does.
 
-The WebHID standard, as of `whatwg/hid@3c85c594f` (covered in [yesterday's post](https://webadb.online/blog/2026/11/16/the-webhid-blocklist-goes-live-and-ya-webadb-grows-a-dotnet/)), publishes a live device filter list at a URL on the spec's own domain:
+The WebHID standard, as of `whatwg/hid@3c85c594f` (covered in [yesterday's post](https://webadb.online/blog/2026/11/16/2026-11-16-the-webhid-blocklist-goes-live-and-ya-webadb-grows-a-dotnet/)), publishes a live device filter list at a URL on the spec's own domain:
 
 ```
 $ curl -sL https://hid.spec.whatwg.org/blocklist.txt | wc -c

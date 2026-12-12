@@ -10,7 +10,7 @@ tags:
 ---
 
 Last Monday's roundup
-([`2026-09-14`](https://webadb.online/blog/2026/09/14/weekly-roundup-ya-webadb-2-6-4-and-webadb-wifi-direct-sockets/))
+([`2026-09-14`](https://webadb.online/blog/2026/09/14/2026-09-14-weekly-roundup-ya-webadb-2-6-4-and-webadb-wifi-direct-sockets/))
 flagged the most recent Direct Sockets entry on `chromestatus.com` —
 [`Permission Policy Merger: "direct-sockets-private" with "local-network" and "loopback-network"`](https://chromestatus.com/feature/6046077976444928),
 last updated 2026-06-22, targeting Chrome 151 — and noted that nothing
@@ -40,7 +40,7 @@ M151, but the chromestatus entry has not been advanced to the
 chromestatus lag the actual release — the Direct Sockets API itself
 sat at `is_released: false` for several milestones after the API
 shipped to stable in M125, and we noted the same gap in a
-[prior post](https://webadb.online/blog/2026/09/14/weekly-roundup-ya-webadb-2-6-4-and-webadb-wifi-direct-sockets/#chrome-direct-sockets-status-no-movement-this-week)
+[prior post](https://webadb.online/blog/2026/09/14/2026-09-14-weekly-roundup-ya-webadb-2-6-4-and-webadb-wifi-direct-sockets/#chrome-direct-sockets-status-no-movement-this-week)
 — but it is worth re-emphasising because this is the second Direct
 Sockets entry affected, and it can mislead readers who use chromestatus
 as the canonical signal.

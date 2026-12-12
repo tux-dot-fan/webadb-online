@@ -1,3 +1,13 @@
+<%# The runtime language switcher needs two things inlined before
+    js/i18n.js runs: the dictionary and the locale registry. Both are
+    small (a few KB), so they ride along in the page rather than
+    costing an extra request. %>
+<script>
+  window.__WEBADB_I18N__ = <%- blog_i18n_dict() %>;
+  window.__WEBADB_LOCALES__ = <%- blog_locales_json() %>;
+</script>
+<%- js('js/i18n.js') %>
+
 <% if (theme.disqus_shortname){ %>
 <script>
   var disqus_shortname = '<%= theme.disqus_shortname %>';

@@ -1,7 +1,9 @@
 <% if (site.posts.length){ %>
   <div class="widget-wrap">
-    <h3 class="widget-title"><%= __('archive_a') %></h3>
-    <div class="widget">
+    <h3 class="widget-title" data-i18n="archive_a"><%= __('archive_a') %></h3>
+    <%# The month names in this list are rendered by Hexo in English;
+        js/i18n.js rebuilds them for the active locale. %>
+    <div class="widget" data-i18n-archives>
       <%- list_archives({show_count: theme.show_count, type: theme.archive_type}) %>
     </div>
   </div>

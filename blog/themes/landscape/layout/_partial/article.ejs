@@ -15,7 +15,7 @@
         <%- post.excerpt %>
         <% if (theme.excerpt_link){ %>
           <p class="article-more-link">
-            <a href="<%- url_for(post.path) %>#more"><%= theme.excerpt_link %></a>
+            <a href="<%- url_for(post.path) %>#more" data-i18n="Read More"><%= theme.excerpt_link %></a>
           </p>
         <% } %>
       <% } else { %>
@@ -23,14 +23,14 @@
       <% } %>
     </div>
     <footer class="article-footer">
-      <a data-url="<%- post.permalink %>" data-id="<%= post._id %>" data-title="<%= post.title %>" class="article-share-link"><span class="fa fa-share"><%= __('share') %></span></a>
+      <a data-url="<%- post.permalink %>" data-id="<%= post._id %>" data-title="<%= post.title %>" class="article-share-link"><span class="fa fa-share" data-i18n="share"><%= __('share') %></span></a>
       <% if (post.comments && theme.disqus_shortname){ %>
-        <a href="<%- post.permalink %>#disqus_thread" class="article-comment-link"><span class="fa fa-comment"><%= __('comment') %></span></a>
+        <a href="<%- post.permalink %>#disqus_thread" class="article-comment-link"><span class="fa fa-comment" data-i18n="comment"><%= __('comment') %></span></a>
       <% } %>
       <% if (post.comments && theme.valine.enable && theme.valine.appId && theme.valine.appKey ){ %>
         <a href="<%- url_for(post.path) %>#comments" class="article-comment-link">
           <span class="post-comments-count valine-comment-count fa fa-comment" data-xid="<%- url_for(post.path) %>" itemprop="commentCount"></span>
-          <%= __('comment') %>
+          <span data-i18n="comment"><%= __('comment') %></span>
         </a>
       <% } %>
       <%- partial('post/tag') %>
@@ -49,7 +49,7 @@
 </section>
 <% } %>
 <% if (!index && post.comments && theme.valine.enable && theme.valine.appId && theme.valine.appKey){ %>
-  <section id="comments" class="vcomment">
+<section id="comments" class="vcomment">
 
-  </section>
+</section>
 <% } %>
