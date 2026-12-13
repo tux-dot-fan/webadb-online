@@ -18,6 +18,18 @@ export const en: ToolsMessages = {
     toolName: "Uninstall preinstalled apps",
     toolSummary:
       "See what your phone shipped with, what each app actually does, and remove the bloatware without rooting and without bricking anything.",
+    tools: {
+      "uninstall-preinstalled-apps": {
+        name: "Uninstall preinstalled apps",
+        summary:
+          "See what your phone shipped with, what each app actually does, and remove the bloatware without rooting and without bricking anything.",
+      },
+      "export-messages": {
+        name: "Export chat history, SMS and call logs",
+        summary:
+          "Get WeChat conversations, text messages and call records off your phone as CSV, JSON or text — read and decrypted entirely in your own browser.",
+      },
+    },
     openTool: "Open the tool",
     moreHeading: "More tools are on the way",
     moreBody:
@@ -288,6 +300,178 @@ export const en: ToolsMessages = {
       secondary: "Read the package list first",
     },
   },
+  export: {
+    metaTitle: "Export chat history, SMS and call logs",
+    metaDescription:
+      "Export WeChat conversations, SMS messages and call logs from an Android phone to CSV, JSON or text — entirely in your browser, with nothing uploaded anywhere.",
+    title: "Get the messages off your phone",
+    lead: "Your phone holds years of conversations that exist nowhere else: WeChat chats, SMS threads, call logs. This tool reads them over USB and writes them to files you keep — on your computer, in your own format.",
+    promise:
+      "Everything is read and written in this browser tab. No message body, contact name or file index is uploaded to any server.",
+    badges: {
+      localOnly: "Stays on your computer",
+      noInstall: "Nothing to install",
+      reversible: "Imports back cleanly",
+    },
+    how: {
+      heading: "How it works",
+      lead: "Connect the phone, choose what to export, save the file.",
+      steps: [
+        {
+          title: "Connect the phone",
+          body: "Plug in the cable, turn on USB debugging and press Connect. The phone asks for permission once.",
+        },
+        {
+          title: "Choose the source",
+          body: "SMS and call logs need nothing special. WeChat lives in the app's private folder, so that one needs a rooted phone.",
+        },
+        {
+          title: "Save the file",
+          body: "Pick JSON for scripts and for importing back, CSV for a spreadsheet, or plain text for reading.",
+        },
+      ],
+    },
+    panel: {
+      heading: "Export from your phone",
+      lead: "Everything below happens in this tab. The phone is only ever read from, except when you explicitly import messages back.",
+      connect: "Connect a phone",
+      connectHint: "Connect over USB, then choose what to export.",
+      tabs: {
+        sms: "SMS",
+        calls: "Call log",
+        wechat: "WeChat",
+      },
+      sms: {
+        heading: "Text messages",
+        lead: "The phone's SMS inbox, sent folder and drafts, read straight from the message provider.",
+        read: "Read messages",
+        reading: "Reading messages…",
+        count: "{count} messages",
+        empty: "No messages came back from the phone.",
+        importHeading: "Put messages back",
+        importLead:
+          "Import a JSON export from this tool. Each message keeps its original timestamp, so it lands in its old place in the thread.",
+        importFile: "Choose a JSON export",
+        importRun: "Import into the phone",
+        importRunning: "Importing…",
+        importDone: "Imported {count} messages.",
+        importFailed: "The import stopped: {error}",
+        importNotOurFile: "That file is not a message export from this tool.",
+      },
+      calls: {
+        heading: "Call log",
+        lead: "Every incoming, outgoing, missed and rejected call, with its duration.",
+        read: "Read the call log",
+        reading: "Reading the call log…",
+        count: "{count} calls",
+        empty: "No calls came back from the phone.",
+      },
+      wechat: {
+        heading: "WeChat conversations",
+        lead: "The chat history WeChat keeps in its own encrypted database, decrypted in this browser.",
+        rootHeading: "This one needs a rooted phone",
+        rootBody:
+          "WeChat keeps its database in its private app folder, which only the app itself and root can read. Enable root mode and the tool will pull the database over ADB and decrypt it here.",
+        rootEnable: "Enable root mode",
+        rootEnabled: "Root mode is on",
+        keyHeading: "The encryption key",
+        keyBody:
+          "Older WeChat versions encrypt the database with a key derived from the phone's IMEI and the account's UIN. The tool can derive that key itself, or you can type the seven-character key in if you already have it.",
+        keyAuto: "Find the key on the phone",
+        keyManual: "I know the key",
+        keyLabel: "Key",
+        keyPlaceholder: "7 characters, e.g. 4bc36a0",
+        keyDerived: "Found a key on the phone.",
+        keyFailed: "Could not work out the key from this phone.",
+        read: "Read WeChat messages",
+        reading: "Reading the WeChat database…",
+        count: "{count} messages",
+        empty: "The database opened, but it holds no messages.",
+        conversations: "{count} conversations",
+        noDatabase: "No WeChat database was found on this phone.",
+        decryptFailed:
+          "The database did not decrypt. The key is probably wrong, or this WeChat version stores its messages differently.",
+        notRooted:
+          "The phone refused to open WeChat's private folder. Enable root mode and try again.",
+        mediaHeading: "Files",
+        mediaLead:
+          "WeChat also keeps every picture, voice note and video it received. The index can be exported alongside the messages.",
+        mediaCount: "{count} files",
+      },
+      download: {
+        format: "Format",
+        formats: {
+          json: "JSON",
+          csv: "CSV",
+          txt: "Text",
+        },
+        button: "Save the file",
+        preparing: "Preparing…",
+        done: "Saved.",
+      },
+      privacy:
+        "Message bodies, contact names and file indexes stay in this tab. They are never uploaded, and the analytics events this page sends carry no message content, no contact and no device identifier.",
+    },
+    limits: {
+      heading: "What this can and cannot do",
+      lead: "The honest version, so nothing surprises you halfway through.",
+      items: [
+        {
+          title: "SMS and call logs need no root",
+          body: "Android grants the shell user permission to read the message and call providers outright, so this works on any phone with USB debugging turned on.",
+        },
+        {
+          title: "WeChat needs a rooted phone",
+          body: "Its database lives in the app's private folder. There is no way to read it without root, and no way to fake it.",
+        },
+        {
+          title: "The WeChat key only works on older versions",
+          body: "WeChat up to 8.0.x derives its key from the phone's IMEI and the account's UIN. Newer releases changed the scheme, so you can type the key in yourself.",
+        },
+        {
+          title: "WeChat is read-only",
+          body: "The tool never writes to the WeChat database. Writing to it risks corrupting the account's message history, so it is not offered.",
+        },
+        {
+          title: "Media files are indexed, not copied",
+          body: "The file index is exported so you know what existed. Copying the media itself is a separate job, because the files live in the same private folder.",
+        },
+      ],
+    },
+    faq: {
+      heading: "Questions",
+      lead: "The ones worth reading before you start.",
+      items: [
+        {
+          q: "Do the messages go to a server?",
+          a: "No. The phone is read over USB, the database is decrypted in this tab, and the file is written by your browser. Nothing is uploaded — not the messages, not the contacts, not the file index.",
+        },
+        {
+          q: "Why does WeChat need root but SMS does not?",
+          a: "Android deliberately gives the shell user read access to the message and call providers, so those work on any phone. WeChat's database is in its app's private folder, which only root can open.",
+        },
+        {
+          q: "Can I put the messages back on the phone?",
+          a: "SMS, yes — import a JSON export and each message keeps its original timestamp. WeChat, no: writing into its encrypted database is not safe, so the tool only reads.",
+        },
+        {
+          q: "What format should I pick?",
+          a: "JSON for anything you might process or import again, CSV for a spreadsheet, and plain text for reading through.",
+        },
+        {
+          q: "The WeChat key does not work. What now?",
+          a: "The automatic derivation covers older WeChat versions. Newer ones changed the scheme, so look up the key for your version and type the seven characters in.",
+        },
+      ],
+    },
+    closing: {
+      heading: "Plug in a phone and see what is on it",
+      body: "It takes one click, and the first export is usually more history than you expected.",
+      primary: "Open the tool",
+      secondary: "Back to the tools list",
+    },
+  },
+
   common: {
     backToApp: "Back to WebADB",
     blog: "Blog",

@@ -267,10 +267,18 @@ export interface IndexMessages {
   lead: string;
   /** Heading above the tool list. */
   listHeading: string;
-  /** The tool's name. */
+  /** The tool's name. Used where one tool is referred to on its own. */
   toolName: string;
   /** The tool's one-line summary. */
   toolSummary: string;
+  /**
+   * One name and summary per tool, keyed by the registry id.
+   *
+   * The index lists every tool, so each entry needs its own words — a
+   * single shared sentence would describe whichever tool the reader
+   * happens to be looking at.
+   */
+  tools: Record<string, { name: string; summary: string }>;
   /** Link label to the tool. */
   openTool: string;
   /** Heading of the "more tools" block. */
@@ -279,6 +287,130 @@ export interface IndexMessages {
   moreBody: string;
   /** The promises the section keeps. */
   promises: { title: string; body: string }[];
+}
+
+
+/** The message-export tool. */
+export interface ExportMessages {
+  /** Browser tab title. */
+  metaTitle: string;
+  /** Meta description for search engines. */
+  metaDescription: string;
+  /** Headline. */
+  title: string;
+  /** Lead paragraph. */
+  lead: string;
+  /** The short promise under the headline. */
+  promise: string;
+  /** Trust badges. */
+  badges: {
+    localOnly: string;
+    noInstall: string;
+    reversible: string;
+  };
+  /** "How it works" section. */
+  how: {
+    heading: string;
+    lead: string;
+    steps: { title: string; body: string }[];
+  };
+  /** The interactive panel. */
+  panel: {
+    heading: string;
+    lead: string;
+    connect: string;
+    connectHint: string;
+    /** The tabs: SMS, calls, WeChat. */
+    tabs: { sms: string; calls: string; wechat: string };
+    /** The SMS tab. */
+    sms: {
+      heading: string;
+      lead: string;
+      read: string;
+      reading: string;
+      count: string;
+      empty: string;
+      importHeading: string;
+      importLead: string;
+      importFile: string;
+      importRun: string;
+      importRunning: string;
+      importDone: string;
+      importFailed: string;
+      importNotOurFile: string;
+    };
+    /** The call-log tab. */
+    calls: {
+      heading: string;
+      lead: string;
+      read: string;
+      reading: string;
+      count: string;
+      empty: string;
+    };
+    /** The WeChat tab. */
+    wechat: {
+      heading: string;
+      lead: string;
+      /** Why root is needed. */
+      rootHeading: string;
+      rootBody: string;
+      rootEnable: string;
+      rootEnabled: string;
+      /** The key. */
+      keyHeading: string;
+      keyBody: string;
+      keyAuto: string;
+      keyManual: string;
+      keyLabel: string;
+      keyPlaceholder: string;
+      keyDerived: string;
+      keyFailed: string;
+      /** Reading the database. */
+      read: string;
+      reading: string;
+      /** The result. */
+      count: string;
+      empty: string;
+      conversations: string;
+      noDatabase: string;
+      decryptFailed: string;
+      notRooted: string;
+      /** Media. */
+      mediaHeading: string;
+      mediaLead: string;
+      mediaCount: string;
+    };
+    /** The download row. */
+    download: {
+      format: string;
+      formats: { json: string; csv: string; txt: string };
+      button: string;
+      preparing: string;
+      done: string;
+    };
+    /** The privacy note. */
+    privacy: string;
+  };
+  /** The "what you can and cannot do" section. */
+  limits: {
+    heading: string;
+    lead: string;
+    items: { title: string; body: string }[];
+  };
+  /** The FAQ. */
+  faq: {
+    heading: string;
+    lead: string;
+    items: { q: string; a: string }[];
+  };
+  /** The closing call to action. */
+  closing: {
+    heading: string;
+    body: string;
+    primary: string;
+    secondary: string;
+  };
 }
 
 export interface CommonMessages {
@@ -299,5 +431,6 @@ export interface CommonMessages {
 export interface ToolsMessages {
   index: IndexMessages;
   uninstall: UninstallMessages;
+  export: ExportMessages;
   common: CommonMessages;
 }

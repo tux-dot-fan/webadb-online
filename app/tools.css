@@ -1519,3 +1519,226 @@
   border-color: color-mix(in srgb, var(--tk-on-accent) 32%, transparent);
   border-top-color: var(--tk-on-accent);
 }
+
+/* ── The message-export panel ───────────────────────────────────────────── */
+
+/*
+ * The export panel is a small window onto the phone: connect, pick a
+ * source, read, save. It uses the same surfaces and the same hairline
+ * borders as the rest of the tools section, so it does not look like a
+ * different product bolted on.
+ */
+.tk-panel {
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: var(--tk-shadow);
+}
+
+.tk-panel-title {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 640;
+  letter-spacing: -0.015em;
+  color: var(--tk-text);
+}
+
+.tk-panel-lead {
+  margin: 0 0 18px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--tk-text-dim);
+}
+
+/* The connect row: the one thing that has to happen first. */
+.tk-connect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.tk-btn-connect {
+  min-height: 42px;
+  padding: 0 20px;
+}
+
+.tk-hint {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--tk-text-dim);
+}
+
+.tk-hint-warn {
+  color: var(--tk-warning);
+}
+
+/* Tabs: SMS, call log, WeChat. */
+.tk-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  background: var(--tk-neutral-soft);
+}
+
+.tk-tab {
+  flex: 1;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--tk-text-dim);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 560;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.tk-tab:hover {
+  color: var(--tk-text);
+}
+
+.tk-tab.is-active {
+  background: var(--tk-surface-solid);
+  color: var(--tk-text);
+  box-shadow: var(--tk-shadow-sm);
+}
+
+.tk-tabpanel h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 620;
+  color: var(--tk-text);
+}
+
+.tk-tabpanel h4 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--tk-text);
+}
+
+.tk-count {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--tk-success);
+}
+
+/* A sub-block inside a tab: the root note, the key note, the import. */
+.tk-subpanel {
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid var(--tk-border);
+  border-radius: 14px;
+  background: var(--tk-neutral-soft);
+}
+
+.tk-subpanel .tk-hint {
+  margin-bottom: 12px;
+}
+
+/* A labelled input. */
+.tk-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--tk-text-dim);
+}
+
+.tk-field input,
+.tk-field select {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--tk-border-strong);
+  border-radius: 10px;
+  background: var(--tk-surface-solid);
+  color: var(--tk-text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.tk-field input:focus-visible,
+.tk-field select:focus-visible,
+.tk-file:focus-visible {
+  outline: 2px solid var(--tk-accent);
+  outline-offset: 2px;
+}
+
+.tk-file {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--tk-text-dim);
+}
+
+/* A row of buttons. */
+.tk-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* A small status pill. */
+.tk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 560;
+  background: var(--tk-neutral-soft);
+  color: var(--tk-text-dim);
+}
+
+.tk-pill-ok {
+  background: var(--tk-success-soft);
+  color: var(--tk-success);
+}
+
+/* The download row: format picker plus the save button. */
+.tk-download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--tk-border);
+}
+
+.tk-download .tk-field {
+  margin: 0;
+  min-width: 160px;
+}
+
+.tk-error {
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--tk-danger-soft);
+  color: var(--tk-danger);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.tk-privacy {
+  margin: 20px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--tk-border);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--tk-text-faint);
+}

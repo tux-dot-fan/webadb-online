@@ -46,3 +46,6 @@ app/build-info.ts
 
 # Hexo blog build artefacts (regenerated every `npm run build`)
 public/blog/
+
+# SQLite WebAssembly engine (copied out of node_modules at build time)
+public/sqlite/

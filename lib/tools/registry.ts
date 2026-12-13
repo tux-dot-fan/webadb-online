@@ -55,6 +55,10 @@ export const TOOLS: readonly ToolEntry[] = [
     id: "uninstall-preinstalled-apps",
     path: "/tools/uninstall-preinstalled-apps/",
   },
+  {
+    id: "export-messages",
+    path: "/tools/export-messages/",
+  },
 ];
 
 /**

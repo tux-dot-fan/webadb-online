@@ -1962,6 +1962,88 @@ export class AdbClient {
   }
 
   /**
+   * Run a shell command on the device and return its stdout.
+   *
+   * This is the general escape hatch: the tool needs a few commands that
+   * have no dedicated helper — `dumpsys iphonesubinfo` for the IMEI, and
+   * `content insert` with a full argument list for writing a message
+   * back. The arguments are passed as an array, so a message body with
+   * spaces or quotes cannot turn into a shell injection.
+   */
+  async shellExec(args: readonly string[]): Promise<string> {
+    const s = this.requireSession();
+    return spawnText(s.adb, [...args]);
+  }
+
+  /**
+   * Run `content query --uri <uri>` and return the raw stdout.
+   *
+   * The platform grants the *shell* user `READ_SMS`, `READ_CALL_LOG` and
+   * `READ_CONTACTS` outright (AOSP `packages/Shell/AndroidManifest.xml`),
+   * so these providers are readable without root. The output is parsed by
+   * `lib/tools/export.ts`, which knows the column layout.
+   */
+  async contentQuery(uri: string, extraArgs: string[] = []): Promise<string> {
+    const s = this.requireSession();
+    const args = ["content", "query", "--uri", uri, ...extraArgs];
+    try {
+      return await spawnText(s.adb, args);
+    } catch (error) {
+      // `content query` exits non-zero when a provider refuses. The
+      // message it prints is the useful part, so keep it.
+      throw new Error(
+        `content query failed for ${uri}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  /**
+   * Insert a row with `content insert --uri <uri> --bind …`.
+   *
+   * This is the write side of the message tool: putting exported SMS
+   * back onto the phone. The shell user holds `WRITE_SMS`, so this works
+   * without root.
+   */
+  async contentInsert(uri: string, bindArgs: string[]): Promise<string> {
+    const s = this.requireSession();
+    const args = ["content", "insert", "--uri", uri, ...bindArgs];
+    return spawnText(s.adb, args);
+  }
+
+  /**
+   * Read a file from the device as bytes.
+   *
+   * In root mode the sync service is replaced by one that streams
+   * through `su -c "cat …"`, so this reaches `/data/data/…` as well.
+   * That is the only way to read a WeChat database.
+   */
+  async readFileBytes(remotePath: string): Promise<Uint8Array> {
+    return this.pullBytes(remotePath);
+  }
+
+  /**
+   * List a directory on the device.
+   *
+   * Names only: the tool needs to find the WeChat account folder and
+   * the database files inside it, not their metadata.
+   */
+  async listDirectory(remotePath: string): Promise<string[]> {
+    const s = this.requireSession();
+    let out: string;
+    try {
+      // `escapeArg` is the library's own quoting, the same one the other
+      // shell helpers here use: a path with a space survives it.
+      out = await spawnText(s.adb, ["ls", "-1", escapeArg(remotePath)]);
+    } catch {
+      return [];
+    }
+    return out
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+  }
+
+  /**
    * `test -e <path>` — returns true if the path exists, false otherwise.
    * We use this to verify a script/binary is still on the device after a
    * reconnect (the tmp dir survives USB reconnects — only a reboot

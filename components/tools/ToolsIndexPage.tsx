@@ -10,7 +10,11 @@ import type { Metadata } from "next";
 
 import { ToolsChrome } from "@/components/tools/ToolsChrome";
 import { interpolate, type ToolsMessages } from "@/lib/tools/messages";
-import { TOOLS, localizedIndexPath } from "@/lib/tools/registry";
+import {
+  TOOLS,
+  localizedIndexPath,
+  localizedToolPath,
+} from "@/lib/tools/registry";
 import type { Locale } from "@/lib/i18n/locales";
 
 const SITE_URL = "https://webadb.online";
@@ -63,8 +67,8 @@ export function toolsIndexJsonLd(
     inLanguage: locale,
     hasPart: TOOLS.map((t) => ({
       "@type": "SoftwareApplication",
-      name: messages.index.toolName,
-      url: `${SITE_URL}${t.path}`,
+      name: messages.index.tools[t.id]?.name ?? messages.index.toolName,
+      url: `${SITE_URL}${localizedToolPath(t.path, locale)}`,
       applicationCategory: "UtilitiesApplication",
       operatingSystem: "Android",
     })),
@@ -93,19 +97,29 @@ export function ToolsIndexPage({ locale, messages }: ToolsIndexPageProps) {
           <h2 className="tk-h2">{m.listHeading}</h2>
         </div>
         <div className="tk-tool-list">
-          {TOOLS.map((tool) => (
-            <article className="tk-tool" key={tool.id}>
-              <div>
-                <h3 className="tk-tool-title">{m.toolName}</h3>
-                <p className="tk-tool-summary">{m.toolSummary}</p>
-              </div>
-              <div>
-                <a className="tk-btn tk-btn-primary" href={tool.path}>
-                  {m.openTool}
-                </a>
-              </div>
-            </article>
-          ))}
+          {TOOLS.map((tool) => {
+            // Each tool carries its own name and summary, so the list
+            // reads as a list of tools rather than one tool repeated.
+            const copy = m.tools[tool.id];
+            return (
+              <article className="tk-tool" key={tool.id}>
+                <div>
+                  <h3 className="tk-tool-title">
+                    {copy?.name ?? m.toolName}
+                  </h3>
+                  <p className="tk-tool-summary">{copy?.summary ?? m.toolSummary}</p>
+                </div>
+                <div>
+                  <a
+                    className="tk-btn tk-btn-primary"
+                    href={localizedToolPath(tool.path, locale)}
+                  >
+                    {m.openTool}
+                  </a>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 

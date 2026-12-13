@@ -78,6 +78,175 @@ for (const locale of LOCALES) {
 }
 
 /**
+ * **Contamination**: a stray word from another language inside a
+ * translated string.
+ *
+ * This has happened three times in this project — an English verb left
+ * in a Japanese sentence, a Chinese paragraph with English technical
+ * nouns, Hangul in a Japanese file. All of them look fine to a reader
+ * who does not speak that language, which is exactly why they ship.
+ *
+ * The check is mechanical: a translated string may only contain Latin
+ * words from a known allowlist (product names, technical terms and the
+ * interpolation placeholders). Anything else is a leftover.
+ */
+/**
+ * The Latin words that are *supposed* to appear in a translated string.
+ *
+ * A Japanese or Chinese sentence legitimately mentions product names,
+ * file formats, platform terms and shell commands. Those are not
+ * contamination — they are vocabulary. Everything else in Latin script
+ * is a leftover from the English source, and that is what the check
+ * below looks for.
+ */
+const LATIN_ALLOWLIST = [
+  // Product and company names.
+  "WebADB",
+  "WeChat",
+  "Chrome",
+  "Edge",
+  "Opera",
+  "Xiaomi",
+  "HyperOS",
+  "Facebook",
+  // File formats and protocols.
+  "CSV",
+  "JSON",
+  "SMS",
+  "App",
+  "Web",
+  "ADB",
+  "adb",
+  "USB",
+  "WebUSB",
+  "Wi-Fi",
+  "URL",
+  "MTP",
+  "IMEI",
+  "UIN",
+  "SQL",
+  // Platform and packaging vocabulary.
+  "Android",
+  "APK",
+  "OS",
+  "PC",
+  "Bluetooth",
+  "Esc",
+  "root",
+  "shell",
+  "debloat",
+  // Shell commands, which appear inside prose as well as in the
+  // dedicated command fields.
+  "pm",
+  "uninstall",
+  "install-existing",
+  "enable",
+  "disable",
+  "clear-user-data",
+  "package",
+  "user",
+  "recovery",
+  "wipe",
+  "data",
+  "size",
+  "telephony",
+  "provider",
+];
+
+/**
+ * Words that are only placeholders or examples, not prose.
+ *
+ * The interpolation placeholders (`{count}`) and the example key are
+ * stripped before the check, so they never reach it.
+ */
+const LATIN_IGNORED = [
+  "count",
+  "total",
+  "done",
+  "error",
+  "name",
+];
+
+/** The strings of a catalogue, as `[path, text]` pairs. */
+function leafStrings(
+  value: unknown,
+  path = "",
+  out: [string, string][] = [],
+): [string, string][] {
+  if (typeof value === "string") {
+    out.push([path, value]);
+  } else if (Array.isArray(value)) {
+    value.forEach((item, i) => leafStrings(item, `${path}[${i}]`, out));
+  } else if (value && typeof value === "object") {
+    for (const key of Object.keys(value)) {
+      leafStrings((value as Record<string, unknown>)[key], `${path}.${key}`, out);
+    }
+  }
+  return out;
+}
+
+console.log("translation contamination");
+
+for (const locale of LOCALES) {
+  if (locale.id === "en") continue;
+  const entries = leafStrings(TOOL_MESSAGES[locale.id]);
+
+  // Hangul never belongs in the Chinese or Japanese files.
+  const hangul = entries.filter(([, text]) => /[\uac00-\ud7af]/.test(text));
+  ok(
+    hangul.length === 0,
+    `${locale.id} has no Korean text${hangul.length ? ` (${hangul[0][0]})` : ""}`,
+  );
+
+  // A replacement character means the text was once corrupted.
+  const broken = entries.filter(([, text]) => text.includes("\ufffd"));
+  ok(
+    broken.length === 0,
+    `${locale.id} has no replacement characters${broken.length ? ` (${broken[0][0]})` : ""}`,
+  );
+
+  // Chinese text inside the Japanese file. The two languages share
+  // most of their kanji, so this is caught by the *simplified* forms
+  // that only exist in Chinese (从, 时, 开, 讯, 录, 这 …).
+  if (locale.id === "ja") {
+    const chinese = entries.filter(([, text]) =>
+      /[从时开简讯录库这个们说让对没样么为义习产个国过发风开关见东车马鸟长门问间]/.test(text),
+    );
+    ok(
+      chinese.length === 0,
+      `ja has no Chinese text${chinese.length ? ` (${chinese[0][0]})` : ""}`,
+    );
+  }
+
+  // Latin words are only allowed from the allowlist. The placeholders
+  // and the example key are removed first, because they are not prose.
+  // The `command` fields are skipped entirely: they hold shell
+  // commands, which are the same in every language by definition.
+  const offenders: string[] = [];
+  for (const [path, text] of entries) {
+    if (path.endsWith(".command")) continue;
+    let probe = text;
+    for (const word of LATIN_ALLOWLIST) {
+      probe = probe.split(word).join(" ");
+    }
+    for (const word of LATIN_IGNORED) {
+      probe = probe.split(word).join(" ");
+    }
+    probe = probe.replace(/\{[a-z]+\}/g, " ");
+    probe = probe.replace(/[0-9a-f]{7}/g, " ");
+    probe = probe.replace(/\b[0-9]+(?:\.[0-9x]+)+\b/g, " ");
+    const words = probe.match(/[A-Za-z]{2,}/g);
+    if (words) offenders.push(`${path}: ${words.join(" ")}`);
+  }
+  ok(
+    offenders.length === 0,
+    `${locale.id} has no stray English words${
+      offenders.length ? ` (${offenders.slice(0, 2).join("; ")})` : ""
+    }`,
+  );
+}
+
+/**
  * The **shape** of a message catalogue: every leaf's path, not its
  * text.
  *

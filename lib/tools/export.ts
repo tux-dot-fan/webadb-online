@@ -39,6 +39,11 @@
  * transcript people actually want to read is the chat app itself.
  */
 
+import {
+  WECHAT_MESSAGE_TYPES,
+  type WeChatMessage,
+} from "./wechat";
+
 /** One exported message, in the shape the device stores it. */
 export interface SmsMessage {
   /** The provider's row id. Not stable across devices — kept for display. */
@@ -136,7 +141,13 @@ export function parseKeyedValues(body: string): Record<string, string> {
   }
   for (let i = 0; i < marks.length; i++) {
     const { key, valueStart } = marks[i];
-    const end = i + 1 < marks.length ? marks[i + 1].valueStart - marks[i + 1].key.length - 2 : body.length;
+    // The next column's match begins with the ", " separator, so the
+    // separator's own position is where this value ends. The match text
+    // is ", " + key + "=", which is `key.length + 3` characters.
+    const end =
+      i + 1 < marks.length
+        ? marks[i + 1].valueStart - marks[i + 1].key.length - 3
+        : body.length;
     out[key] = body.slice(valueStart, end).trim();
   }
   return out;
@@ -458,4 +469,124 @@ export function parseMessagesJson(text: string): SmsMessage[] | null {
     });
   }
   return out;
+}
+
+/* ── WeChat transcripts ──────────────────────────────────────────────── */
+
+/**
+ * Render WeChat messages in the requested format.
+ *
+ * The same three formats as the SMS export, so a user who exports both
+ * ends up with files that look alike — but the WeChat transcript is
+ * grouped by conversation and carries the contact's name, which is what
+ * makes a chat history readable.
+ */
+export function formatWeChatMessages(
+  messages: WeChatMessage[],
+  format: ExportFormat,
+  labels?: Map<string, string>,
+): string {
+  switch (format) {
+    case "json":
+      return weChatMessagesToJson(messages, labels);
+    case "csv":
+      return weChatMessagesToCsv(messages, labels);
+    case "txt":
+      return weChatMessagesToTxt(messages, labels);
+  }
+}
+
+/** A WeChat message as JSON, in the shape the tool exports. */
+export interface WeChatExportMessage {
+  localId: number;
+  serverId: number;
+  createTime: number;
+  isSender: number;
+  type: number;
+  typeName: string;
+  text: string;
+  raw: string;
+  talker: string;
+  label: string;
+}
+
+/** WeChat messages as JSON. */
+export function weChatMessagesToJson(
+  messages: WeChatMessage[],
+  labels?: Map<string, string>,
+): string {
+  const rows: WeChatExportMessage[] = messages.map((m) => ({
+    localId: m.localId,
+    serverId: m.serverId,
+    createTime: m.createTime,
+    isSender: m.isSender,
+    type: m.type,
+    typeName: WECHAT_MESSAGE_TYPES[m.type] ?? "other",
+    text: m.text,
+    raw: m.raw,
+    talker: m.talker,
+    label: labels?.get(m.talker) ?? m.talker,
+  }));
+  return (
+    JSON.stringify(
+      {
+        format: "webadb-wechat-export",
+        exportedAt: new Date().toISOString(),
+        messages: rows,
+      },
+      null,
+      2,
+    ) + "\n"
+  );
+}
+
+/** WeChat messages as CSV. */
+export function weChatMessagesToCsv(
+  messages: WeChatMessage[],
+  labels?: Map<string, string>,
+): string {
+  const header = ["time", "conversation", "direction", "type", "message"];
+  const rows = messages.map((m) =>
+    [
+      new Date(m.createTime).toISOString(),
+      labels?.get(m.talker) ?? m.talker,
+      m.isSender ? "sent" : "received",
+      WECHAT_MESSAGE_TYPES[m.type] ?? "other",
+      m.text,
+    ]
+      .map(csvCell)
+      .join(","),
+  );
+  return [header.join(","), ...rows].join("\n") + "\n";
+}
+
+/** WeChat messages as a readable transcript, grouped by conversation. */
+export function weChatMessagesToTxt(
+  messages: WeChatMessage[],
+  labels?: Map<string, string>,
+): string {
+  // Group by conversation, keeping the conversations in the order they
+  // first appear so the transcript reads chronologically.
+  const groups = new Map<string, WeChatMessage[]>();
+  for (const message of messages) {
+    const list = groups.get(message.talker);
+    if (list) list.push(message);
+    else groups.set(message.talker, [message]);
+  }
+
+  const blocks: string[] = [];
+  for (const [talker, list] of groups) {
+    const label = labels?.get(talker) ?? talker;
+    const lines = [`=== ${label} (${talker}) ===`];
+    for (const message of list) {
+      const when = new Date(message.createTime)
+        .toISOString()
+        .replace("T", " ")
+        .slice(0, 16);
+      const who = message.isSender ? "me" : "them";
+      lines.push(`${when} ${who}: ${message.text}`);
+    }
+    blocks.push(lines.join("\n"));
+  }
+  return blocks.join("\n\n") + "\n";
 }

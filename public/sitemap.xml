@@ -378,6 +378,11 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://webadb.online/tools/export-messages/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://webadb.online/tools/zh-CN/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
@@ -388,12 +393,22 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://webadb.online/tools/zh-CN/export-messages/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://webadb.online/tools/ja/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://webadb.online/tools/ja/uninstall-preinstalled-apps/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://webadb.online/tools/ja/export-messages/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
