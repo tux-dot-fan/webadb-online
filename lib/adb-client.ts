@@ -1355,6 +1355,111 @@ export class AdbClient {
   }
 
   /**
+   * Remove a package for ONE user only, leaving the system image intact.
+   *
+   * This is the operation the debloat tool needs, and it is the reason
+   * that tool can exist at all: `pm uninstall <pkg>` on a package that
+   * lives in /system fails with DELETE_FAILED_INTERNAL_ERROR unless the
+   * device is rooted, because the APK is on a read-only partition.
+   *
+   * `pm uninstall --user 0 <pkg>` tells the package manager to
+   * uninstall the app *for user 0* and keep the read-only copy. The app
+   * disappears from the launcher and stops running; the APK stays in
+   * /system, so the removal is fully reversible with
+   * {@link restorePackageForUser} and it is undone by a factory reset.
+   *
+   * Returns the raw `pm` output so the UI can show the actual error
+   * ("Failure [DELETE_FAILED_INTERNAL_ERROR]") instead of a bare false.
+   */
+  async uninstallPackageForUser(
+    packageName: string,
+    userId = 0,
+  ): Promise<{ ok: boolean; output: string }> {
+    const s = this.requireSession();
+    try {
+      const out = await spawnText(s.adb, [
+        "pm",
+        "uninstall",
+        "--user",
+        String(userId),
+        packageName,
+      ]);
+      return { ok: /Success/i.test(out), output: out.trim() };
+    } catch (e) {
+      return { ok: false, output: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  /**
+   * Disable a package for one user instead of removing it.
+   *
+   * `pm disable-user --user 0 <pkg>` hides the app and stops it from
+   * running, but keeps the APK installed. It is the *safest* way to deal
+   * with bloatware: the app comes back with `pm enable`, and a system
+   * update that replaces the APK re-enables nothing on its own — the
+   * disabled state is stored per user and survives the update.
+   */
+  async disablePackageForUser(
+    packageName: string,
+    userId = 0,
+  ): Promise<{ ok: boolean; output: string }> {
+    const s = this.requireSession();
+    try {
+      const out = await spawnText(s.adb, [
+        "pm",
+        "disable-user",
+        "--user",
+        String(userId),
+        packageName,
+      ]);
+      return {
+        ok: !/error|failure/i.test(out) && /Success|disabled/i.test(out),
+        output: out.trim(),
+      };
+    } catch (e) {
+      return { ok: false, output: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  /** Re-enable a package that was disabled with `pm disable-user`. */
+  async enablePackage(packageName: string): Promise<{ ok: boolean; output: string }> {
+    const s = this.requireSession();
+    try {
+      const out = await spawnText(s.adb, ["pm", "enable", packageName]);
+      return { ok: !/error|failure/i.test(out), output: out.trim() };
+    } catch (e) {
+      return { ok: false, output: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  /**
+   * Re-install a package that was removed with `--user 0`.
+   *
+   * `cmd package install-existing <pkg>` re-registers the system copy
+   * for the current user. The APK was never deleted, so this restores
+   * the app exactly as it was.
+   */
+  async restorePackageForUser(
+    packageName: string,
+    userId = 0,
+  ): Promise<{ ok: boolean; output: string }> {
+    const s = this.requireSession();
+    try {
+      const out = await spawnText(s.adb, [
+        "cmd",
+        "package",
+        "install-existing",
+        "--user",
+        String(userId),
+        packageName,
+      ]);
+      return { ok: !/error|failure|Exception/i.test(out), output: out.trim() };
+    } catch (e) {
+      return { ok: false, output: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  /**
    * Resolve the main launch activity for a package and launch it. Returns the
    * Activity Manager output (typically "Starting: Intent { ... }").
    */

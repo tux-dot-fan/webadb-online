@@ -1,0 +1,260 @@
+import type { ToolsMessages } from "./types";
+
+/**
+ * Simplified Chinese copy for the tools section.
+ *
+ * The file is typed as `ToolsMessages`, so a string that exists in the
+ * English source but not here is a compile error rather than an
+ * English sentence that slipped through.
+ */
+export const zhCN: ToolsMessages = {
+  index: {
+    metaTitle: "WebADB 工具",
+    metaDescription:
+      "为你的安卓手机准备的单用途网页工具。全部在浏览器里运行，通过 USB 直接和手机对话，无需安装，无需注册。",
+    title: "把一件事做到位的工具",
+    lead: "WebADB 是完整的 ADB 客户端。下面这些是值得单独占一个页面的“小事”：一个问题、一屏界面，告诉你一个不需要先翻论坛帖就能动手的答案。",
+    listHeading: "可用工具",
+    toolName: "卸载预装应用",
+    toolSummary:
+      "看清手机出厂时都塞了什么、每个应用到底在做什么，然后不 root、不变砖地把预装应用清掉。",
+    openTool: "打开工具",
+    moreHeading: "后面还会有更多工具",
+    moreBody:
+      "这个分区存在的理由是：有些活儿太小，不值得塞进主应用；又太琐碎，不是一条搜索结果能讲清的。每个工具都有自己的地址、自己的说明和自己的语言。",
+    promises: [
+      {
+        title: "什么都不用装",
+        body: "不用装 App、不用装驱动、不用 adb。工具就跑在你已经打开的这个标签页里。",
+      },
+      {
+        title: "设备始终归你",
+        body: "命令通过 USB 直接发到手机上。这个页面没有后端，也不会把你的设备信息存到任何地方。",
+      },
+      {
+        title: "动手之前先讲清楚",
+        body: "每一个操作都会先告诉你它要执行哪条命令、怎么才能撤销。不会有任何东西在你不知情的情况下被删掉。",
+      },
+    ],
+  },
+  uninstall: {
+    metaTitle: "卸载预装应用",
+    metaDescription:
+      "安全移除安卓手机出厂自带的应用。查看每个预装应用的作用，挑出臃肿的那些，在不用 root 的情况下为当前用户卸载——而且随时可以恢复。",
+    title: "卸掉手机出厂时自带的那些应用",
+    lead: "大多数手机都预装了十几个你从没装过的应用：运营商商店、第二个浏览器、三个游戏，还有一个你从没打开过的视频播放器。这个工具会列出手机上真正装了什么、解释每个应用是干什么的，然后把不要的那些删掉。",
+    promise:
+      "全程通过 USB 在这个标签页里完成。不用 root，不用 recovery 镜像，每一步删除都可以撤销。",
+    badges: {
+      noRoot: "无需 root",
+      reversible: "可恢复",
+      noInstall: "无需安装",
+      onDevice: "在手机上执行",
+    },
+    how: {
+      heading: "使用步骤",
+      lead: "一共三步，只有第一步需要你动手。",
+      steps: [
+        {
+          title: "插上数据线，打开 USB 调试",
+          body: "在手机上打开「开发者选项 → USB 调试」，然后连上数据线。第一次连接时手机会问你是否信任这台电脑——点「允许」，并勾上「一律允许」。",
+        },
+        {
+          title: "让工具读取应用列表",
+          body: "工具会向设备索取已安装应用的列表，以及每个应用所在的路径。这是一条只读命令，而且完全在你的手机上执行。",
+        },
+        {
+          title: "挑出要删的，动手移除",
+          body: "你认得的应用会被标注出它的用途。选好要删的，工具会为当前用户卸载它们——手机照常工作，而且任何一个都能装回来。",
+        },
+      ],
+    },
+    scanner: {
+      heading: "扫描你的手机",
+      lead: "连接设备后即可列出手机上实际安装了什么。列表只保留随系统镜像出厂的应用，因为这些才是这个工具要处理的对象。",
+      connect: "连接手机",
+      connecting: "等待设备…",
+      disconnect: "断开连接",
+      scan: "扫描预装应用",
+      scanning: "正在读取应用列表…",
+      modeLabel: "对所选应用执行什么操作",
+      modeRemove: "为当前用户卸载",
+      modeDisable: "停用",
+      modeHint: "卸载会把应用从桌面移除并停止其运行；系统里的那份仍然留在设备上，所以可以恢复。停用会让应用无法运行，但保留图标和数据。两种都可以撤销。",
+      apply: "应用到所选",
+      clear: "清空选择",
+      selectSafe: "选中安全的那些",
+      listHeading: "设备上找到的预装应用",
+      emptyDevice:
+        "没有匹配到内容。通常意味着手机还没完成开机设置，或者当前连接读不到应用列表。",
+      unknownPackage: "不在我们的清单里——删之前你需要先弄清楚它是什么。",
+      neverHeading: "这些不要动",
+      neverLead:
+        "这些包是系统自身依赖的。删掉它们可能导致手机无法开机，所以本工具不会提供移除选项。",
+      resultsHeading: "刚刚做了什么",
+      undoHeading: "把它们装回来",
+      restore: "恢复",
+      restoreAll: "全部恢复",
+      selected: "已选 {count} 个",
+      found: "{count} 个预装应用",
+      ok: "成功",
+      failed: "失败",
+      notOffered: "不提供",
+      unsupported:
+        "当前浏览器无法访问 USB 设备。请在桌面电脑上使用 Chrome、Edge 或 Opera。",
+      connectFailed: "无法连接到手机。",
+      privacyNote:
+        "不会发送任何应用包名、设备序列号或个人隐私信息。这个页面根本没有后端。",
+    },
+    operations: {
+      heading: "「卸载」到底做了什么",
+      lead: "安卓提供了好几种方式处理预装应用，它们动的东西不同，撤销的难度也不同。本工具用的是第一种。",
+      columns: {
+        operation: "操作",
+        command: "命令",
+        effect: "影响范围",
+        reverse: "如何撤销",
+      },
+      offered: "本工具执行的操作",
+      notOffered: "此处不提供",
+      rows: [
+        {
+          name: "为当前用户卸载",
+          command: "pm uninstall --user 0 <package>",
+          effect:
+            "只为当前用户移除该应用。APK 仍然留在只读的系统分区里，手机照常工作，设备上的其他用户不受影响。",
+          reverse: "pm install-existing --user 0 <package>——应用会带着原来的图标和权限回来。",
+          offered: true,
+        },
+        {
+          name: "停用该应用",
+          command: "pm disable-user --user 0 <package>",
+          effect:
+            "应用仍然安装着、数据也保留，但系统拒绝启动它。这是最安全的选择，也最容易撤销。",
+          reverse: "pm enable <package>",
+          offered: true,
+        },
+        {
+          name: "删除系统 APK",
+          command: "pm uninstall <package>（以 root 身份）",
+          effect:
+            "真的把文件从系统分区里删掉。需要 root，会破坏签名校验，本工具不会这样做。",
+          reverse: "只能重刷固件。在大多数手机上这是一扇单向门。",
+          offered: false,
+        },
+        {
+          name: "恢复出厂设置",
+          command: "pm clear-user-data / recovery wipe",
+          effect: "删掉你所有的应用和你添加的所有文件。用大炮打蚊子。",
+          reverse: "无法撤销——一切从头开始。",
+          offered: false,
+        },
+      ],
+      footnote:
+        "一次大版本安卓更新会替换整个系统分区，被移除的应用有可能重新出现。这一点你无法左右，也正因如此，更推荐卸载而不是删除。",
+    },
+    tiers: {
+      heading: "工具如何给应用分级",
+      lead: "并不是每个预装应用都该被同等对待。下面的分级与整个「精简安卓」社区通用的说法一致，方便你和其他地方读到的内容对上号。",
+      items: [
+        {
+          name: "可以放心移除",
+          description:
+            "臃肿应用、试玩游戏、广告网络、预装合作方应用和运营商附赠应用。手机上的其他东西都不依赖它们。",
+          consequence:
+            "移除它们基本不会影响你使用的任何功能。既能释放空间，也能停止后台的数据流量。",
+        },
+        {
+          name: "移除前请三思",
+          description:
+            "这可能是你真在用的功能：一款游戏、一套云服务、某个你依赖的运营商应用、厂商自带的助手。",
+          consequence: "移除它意味着失去这个功能。决定之前先看看这个应用是做什么的。",
+        },
+        {
+          name: "仅限专家操作",
+          description:
+            "移除它会以难以挽回的方式改变系统行为，比如应用商店、授权校验，或者手机用来备份的同步服务。",
+          consequence: "你是在故意破坏某个功能。请先确认自己知道破坏的是哪一个。",
+        },
+        {
+          name: "绝对不要移除",
+          description:
+            "系统核心组件：桌面、 telephony provider、蓝牙、紧急信息应用。手机启动和拨打电话都要靠它们。",
+          consequence: "移除这些可能导致手机无法开机。工具不会提供移除选项。",
+        },
+      ],
+    },
+    catalog: {
+      heading: "这些应用通常是什么",
+      lead: "下面是工具能够识别的清单。如果某个应用不在其中，工具会直接说明，而不是猜测——不在清单里的包不会得到任何安全评级。",
+      table: {
+        app: "应用",
+        package: "包名",
+        tier: "安全性",
+        note: "说明",
+        searchLabel: "搜索清单",
+        searchPlaceholder: "Facebook、浏览器、游戏…",
+        tierLabel: "按安全性筛选",
+        allTiers: "全部",
+        empty: "清单里没有匹配的结果。",
+        count: "显示 {count} / {total} 个应用",
+      },
+    },
+    never: {
+      heading: "本工具不会移除的应用",
+      lead: "这些应用留在系统分区里，是因为操作系统本身需要它们。移除其中任何一个都有让手机开不了机的风险——所以这里只作参考，在扫描界面里它们是灰的。",
+    },
+    faq: {
+      heading: "大家真正会问的问题",
+      lead: "直接给答案，不用去翻论坛。",
+      items: [
+        {
+          q: "需要 root 吗？",
+          a: "不需要。为当前用户卸载是普通权限操作——手机会像对待其它 ADB 操作一样请求你的允许。只有删除系统 APK 才需要 root，而本工具不做这件事。",
+        },
+        {
+          q: "删掉应用会让手机坏掉吗？",
+          a: "如果是被工具评为「可以放心移除」的应用，就不会。那几个可能导致手机无法开机的包——桌面、telephony provider、紧急信息应用——根本不会出现在可移除列表里。",
+        },
+        {
+          q: "可以撤销吗？",
+          a: "可以。为当前用户卸载后 APK 仍留在系统分区，用一条命令就能恢复，应用会原样回来。停用同样可以撤销。",
+        },
+        {
+          q: "这能释放存储空间吗？",
+          a: "有一部分。系统分区里的 APK 一直占的是只读分区，从来没占过你的空间。真正省下来的是应用在 /data 里的数据，另外手机会安静很多：不再后台同步，不再有广告网络每小时醒来一次。",
+        },
+        {
+          q: "系统更新会把应用装回来吗？",
+          a: "大版本安卓更新会整体替换系统分区，被移除的应用可能在新版本里重新出现。不管你删没删过，这都会发生。小版本更新一般不会动它们。",
+        },
+        {
+          q: "把手机自带的应用商店删掉安全吗？",
+          a: "只有在你再也不装任何应用的前提下才安全。删掉应用商店是可行的，也可以撤销，但你会失去把应用装回来的便捷途径，所以工具把它归为「仅限专家操作」而不是「可以放心移除」。",
+        },
+        {
+          q: "你们会看到我手机上有什么吗？",
+          a: "只会看到应用列表，而且只在你自己的浏览器标签页里。工具没有后端，也不会对应用包名做任何统计——这个页面即使想发送数据也无处可发。",
+        },
+        {
+          q: "需要数据线吗？还是可以走 Wi-Fi？",
+          a: "需要数据线，因为工具通过 WebUSB 连接。WebADB 主应用可以开启无线调试，但这个工具刻意只用 USB 这条路径：它是唯一一条不需要先在手机上设置任何东西的路径。",
+        },
+      ],
+    },
+    closing: {
+      heading: "随时可以开始",
+      body: "插上手机，打开 USB 调试，然后按下按钮。你会先看到完整清单，在任何东西被改动之前。",
+      primary: "连接手机",
+      secondary: "先看看应用清单",
+    },
+  },
+  common: {
+    backToApp: "返回 WebADB",
+    blog: "博客",
+    language: "语言",
+    themeDark: "切换到深色主题",
+    themeLight: "切换到浅色主题",
+    sectionName: "WebADB 工具",
+  },
+};

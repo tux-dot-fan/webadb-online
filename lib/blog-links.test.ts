@@ -22,6 +22,8 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import { TOOL_PATHS } from "./tools/registry";
+
 const root = join(__dirname, "..");
 const postsDir = join(root, "blog", "source", "_posts");
 
@@ -68,6 +70,13 @@ ok(postUrls.size > 0, `the posts yield a permalink each (${postUrls.size})`);
 /**
  * The blog's own pages that are not posts. `/blog/` is the index,
  * `/blog/archives/` the archive list, `/blog/tags/` the tag list.
+ *
+ * The tools section's URLs are NOT hand-written here — they come from
+ * the tool registry, which is the same source the sitemap generator
+ * reads. A hand-written allowlist would be a second copy that could
+ * drift; and a registry that lists a tool the build does not produce
+ * would green-light a 404. The tools test asserts the built pages
+ * exist, so the two checks together are honest.
  */
 const STATIC_URLS = new Set([
   "/blog/",
@@ -75,6 +84,7 @@ const STATIC_URLS = new Set([
   "/blog/tags/",
   "/blog/atom.xml",
   "/blog/categories/",
+  ...TOOL_PATHS,
 ]);
 
 /**

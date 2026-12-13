@@ -1,0 +1,257 @@
+/**
+ * The tools section's message catalogue.
+ *
+ * The tools section is a **standalone mini-site**, deliberately separate
+ * from the main WebADB app:
+ *
+ *   • It has its own URLs, its own root layout and its own stylesheet,
+ *     so it never leaks into the app's Dock or landing page.
+ *   • It has its own locale model: **the URL carries the language**
+ *     (`/tools/`, `/tools/zh-CN/`, `/tools/ja/`), so every language is
+ *     a real, indexable document with the correct `<html lang>` and its
+ *     own hreflang alternates. The main app switches language on the
+ *     client, which a crawler cannot see — that is fine for an app
+ *     shell, but not for a page whose whole job is to be found and read.
+ *
+ * Because each locale is a separate document, the copy is a **typed
+ * object per locale** rather than the app's gettext-style catalogue:
+ * every locale file is annotated with `ToolsMessages`, so a missing or
+ * renamed string is a **compile error**, not an English fallback that
+ * ships unnoticed. `lib/tools/messages.test.ts` asserts the same
+ * invariant at runtime.
+ */
+
+/** What the removal action does to the package. */
+export type RemovalMode = "remove" | "disable";
+
+/** The safety tiers, in the order they are presented. */
+export type TierId = "recommended" | "advanced" | "expert" | "never";
+
+export interface CatalogTableMessages {
+  /** Column header for the app name. */
+  app: string;
+  /** Column header for the package id. */
+  package: string;
+  /** Column header for the safety tier. */
+  tier: string;
+  /** Column header for the explanation. */
+  note: string;
+  /** Label of the search box. */
+  searchLabel: string;
+  /** Placeholder inside the search box. */
+  searchPlaceholder: string;
+  /** Label of the tier filter. */
+  tierLabel: string;
+  /** The "all tiers" option in the tier filter. */
+  allTiers: string;
+  /** Shown when the filter matches nothing. */
+  empty: string;
+  /** Screen-reader text for the result count. */
+  count: string;
+}
+
+export interface TierMessages {
+  /** The tier's short name. */
+  name: string;
+  /** What the tier means. */
+  description: string;
+  /** What happens if you remove something in this tier. */
+  consequence: string;
+}
+
+export interface OperationRow {
+  /** The operation's name. */
+  name: string;
+  /** The exact shell command. */
+  command: string;
+  /** What the command actually does to the device. */
+  effect: string;
+  /** How to undo it. */
+  reverse: string;
+  /** Whether the tool offers this operation. */
+  offered: boolean;
+}
+
+export interface ScannerMessages {
+  /** Heading of the interactive panel. */
+  heading: string;
+  /** Lead paragraph of the interactive panel. */
+  lead: string;
+  /** Button that opens the WebUSB device picker. */
+  connect: string;
+  /** Button shown while the device picker is open. */
+  connecting: string;
+  /** Button that drops the ADB session. */
+  disconnect: string;
+  /** Button that scans the device for preinstalled packages. */
+  scan: string;
+  /** Button shown while the scan runs. */
+  scanning: string;
+  /** Label of the mode switch. */
+  modeLabel: string;
+  /** The "remove" mode. */
+  modeRemove: string;
+  /** The "disable" mode. */
+  modeDisable: string;
+  /** Explanation shown under the mode switch. */
+  modeHint: string;
+  /** Button that applies the chosen mode to the selection. */
+  apply: string;
+  /** Button that clears the selection. */
+  clear: string;
+  /** Button that selects every package in the safest tier. */
+  selectSafe: string;
+  /** Heading of the per-package list. */
+  listHeading: string;
+  /** Shown when the scan found nothing. */
+  emptyDevice: string;
+  /** Shown when a package is not in the catalogue. */
+  unknownPackage: string;
+  /** Heading of the "do not touch" group. */
+  neverHeading: string;
+  /** Lead of the "do not touch" group. */
+  neverLead: string;
+  /** Heading of the results list. */
+  resultsHeading: string;
+  /** Heading of the undo list. */
+  undoHeading: string;
+  /** Button that restores a removed package. */
+  restore: string;
+  /** Button that restores every changed package. */
+  restoreAll: string;
+  /** Label of the count of selected packages. */
+  selected: string;
+  /** Label of the count of scanned packages. */
+  found: string;
+  /** Text shown when a package was changed successfully. */
+  ok: string;
+  /** Text shown when a package could not be changed. */
+  failed: string;
+  /** The "not offered by this tool" badge. */
+  notOffered: string;
+  /** Error shown when WebUSB is unavailable. */
+  unsupported: string;
+  /** Error shown when the connection failed. */
+  connectFailed: string;
+  /** Note about what the operation touches. */
+  privacyNote: string;
+}
+
+export interface UninstallMessages {
+  /** Browser tab title. */
+  metaTitle: string;
+  /** Meta description for search engines. */
+  metaDescription: string;
+  /** Headline. */
+  title: string;
+  /** Lead paragraph under the headline. */
+  lead: string;
+  /** The short promise under the headline. */
+  promise: string;
+  /** Trust badges. */
+  badges: {
+    noRoot: string;
+    reversible: string;
+    noInstall: string;
+    onDevice: string;
+  };
+  /** "How it works" section. */
+  how: {
+    heading: string;
+    lead: string;
+    steps: { title: string; body: string }[];
+  };
+  /** The interactive scanner. */
+  scanner: ScannerMessages;
+  /** The "what removal really does" section. */
+  operations: {
+    heading: string;
+    lead: string;
+    columns: {
+      operation: string;
+      command: string;
+      effect: string;
+      reverse: string;
+    };
+    offered: string;
+    notOffered: string;
+    rows: OperationRow[];
+    footnote: string;
+  };
+  /** The safety tier explainer. */
+  tiers: {
+    heading: string;
+    lead: string;
+    items: TierMessages[];
+  };
+  /** The catalogue of known packages. */
+  catalog: {
+    heading: string;
+    lead: string;
+    table: CatalogTableMessages;
+  };
+  /** The "never remove these" section. */
+  never: {
+    heading: string;
+    lead: string;
+  };
+  /** The FAQ. */
+  faq: {
+    heading: string;
+    lead: string;
+    items: { q: string; a: string }[];
+  };
+  /** The closing call to action. */
+  closing: {
+    heading: string;
+    body: string;
+    primary: string;
+    secondary: string;
+  };
+}
+
+export interface IndexMessages {
+  /** Browser tab title. */
+  metaTitle: string;
+  /** Meta description for search engines. */
+  metaDescription: string;
+  /** Headline. */
+  title: string;
+  /** Lead paragraph. */
+  lead: string;
+  /** Heading above the tool list. */
+  listHeading: string;
+  /** The tool's name. */
+  toolName: string;
+  /** The tool's one-line summary. */
+  toolSummary: string;
+  /** Link label to the tool. */
+  openTool: string;
+  /** Heading of the "more tools" block. */
+  moreHeading: string;
+  /** Body of the "more tools" block. */
+  moreBody: string;
+  /** The promises the section keeps. */
+  promises: { title: string; body: string }[];
+}
+
+export interface CommonMessages {
+  /** Link back to the main app. */
+  backToApp: string;
+  /** Link to the blog. */
+  blog: string;
+  /** Label of the language switcher. */
+  language: string;
+  /** Tooltip of the theme toggle (switch to dark). */
+  themeDark: string;
+  /** Tooltip of the theme toggle (switch to light). */
+  themeLight: string;
+  /** The section's own name, used in the header. */
+  sectionName: string;
+}
+
+export interface ToolsMessages {
+  index: IndexMessages;
+  uninstall: UninstallMessages;
+  common: CommonMessages;
+}

@@ -19,6 +19,8 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { TOOL_PATHS } from "../lib/tools/registry";
+
 const root = join(__dirname, "..");
 const postsDir = join(root, "blog", "source", "_posts");
 const outFile = join(root, "public", "sitemap.xml");
@@ -73,6 +75,18 @@ entries.push(
   { loc: `${SITE}/blog/tags/`, changefreq: "weekly", priority: "0.4" },
   { loc: `${SITE}/blog/atom.xml`, changefreq: "daily", priority: "0.6" },
 );
+
+// The tools section — one URL per locale, because every language is
+// its own document (the language lives in the URL, not in a client-side
+// store). The paths come from the tool registry, so the sitemap can
+// never list a tool page the build does not produce.
+for (const path of TOOL_PATHS) {
+  entries.push({
+    loc: `${SITE}${path}`,
+    changefreq: "weekly",
+    priority: path === "/tools/" ? "0.8" : "0.9",
+  });
+}
 
 const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

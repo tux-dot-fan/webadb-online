@@ -36,6 +36,8 @@ const html = `<!doctype html><html><body>
   <nav id="main-nav">
     <a class="main-nav-link" data-i18n="Home">Home</a>
     <a class="main-nav-link" data-i18n="Archives">Archives</a>
+    <a class="main-nav-link" data-i18n="Uninstall preinstalled apps"
+       href="https://webadb.online/tools/uninstall-preinstalled-apps/">Uninstall preinstalled apps</a>
   </nav>
   <div id="blog-lang" class="blog-lang">
     <button type="button" class="blog-lang-button" aria-haspopup="menu" aria-expanded="false">
@@ -53,9 +55,24 @@ const LOCALES = [
 ];
 
 const DICT: Record<string, Record<string, string>> = {
-  en: { Home: "Home", Archives: "Archives", Language: "Language" },
-  "zh-CN": { Home: "首页", Archives: "归档", Language: "语言" },
-  ja: { Home: "ホーム", Archives: "アーカイブ", Language: "言語" },
+  en: {
+    Home: "Home",
+    Archives: "Archives",
+    Language: "Language",
+    "Uninstall preinstalled apps": "Uninstall preinstalled apps",
+  },
+  "zh-CN": {
+    Home: "首页",
+    Archives: "归档",
+    Language: "语言",
+    "Uninstall preinstalled apps": "卸载预装应用",
+  },
+  ja: {
+    Home: "ホーム",
+    Archives: "アーカイブ",
+    Language: "言語",
+    "Uninstall preinstalled apps": "プリインストールアプリを除去",
+  },
 };
 
 function makeDom(url = "http://localhost/blog/"): JSDOM {
@@ -154,6 +171,63 @@ console.log("blog language switcher");
       `${locale.id} has a dictionary`
     );
   }
+}
+
+console.log("blog /tools/ nav links");
+
+{
+  // The blog's nav carries ONE tools link, written as an absolute English
+  // URL (url_for would otherwise prefix /blog/). The runtime script has
+  // to point it at the reader's language — and the rewrite must be
+  // IDEMPOTENT, because after the first switch the href it starts from
+  // is no longer the original English one.
+  const dom = makeDom();
+  const doc = dom.window.document;
+  const link = () =>
+    doc.querySelector('#main-nav a[href*="/tools/"]') as HTMLAnchorElement;
+
+  const base = "https://webadb.online/tools/uninstall-preinstalled-apps/";
+  ok(link().getAttribute("href") === base, "the mark-up ships the English URL");
+
+  const expect: Record<string, string> = {
+    en: base,
+    "zh-CN": "https://webadb.online/tools/zh-CN/uninstall-preinstalled-apps/",
+    ja: "https://webadb.online/tools/ja/uninstall-preinstalled-apps/",
+  };
+
+  // Visit every locale twice, in an order that would compound a
+  // non-idempotent rewrite (ja -> zh-CN -> ja -> en).
+  const order = ["ja", "zh-CN", "ja", "zh-CN", "en", "ja", "en"];
+  for (const id of order) {
+    (doc.querySelector(".blog-lang-button") as HTMLButtonElement).click();
+    const item = [...doc.querySelectorAll(".blog-lang-item")].find(
+      (el) => (el as HTMLElement).dataset.locale === id
+    ) as HTMLButtonElement;
+    item.click();
+    ok(
+      link().getAttribute("href") === expect[id],
+      `switching to ${id} points the tools link at ${id} (${link().getAttribute("href")})`
+    );
+  }
+
+  // A post body that mentions a /tools/ path must NOT be rewritten.
+  const body = doc.createElement("a");
+  body.id = "post-body-link";
+  body.setAttribute("href", "https://webadb.online/tools/whatever/");
+  doc.body.appendChild(body);
+  (doc.querySelector(".blog-lang-button") as HTMLButtonElement).click();
+  (
+    [...doc.querySelectorAll(".blog-lang-item")].find(
+      (el) => (el as HTMLElement).dataset.locale === "ja"
+    ) as HTMLButtonElement
+  ).click();
+  ok(
+    doc.getElementById("post-body-link")!.getAttribute("href") ===
+      "https://webadb.online/tools/whatever/",
+    "a non-nav /tools/ link is left alone"
+  );
+
+  dom.window.close();
 }
 
 if (failures > 0) {

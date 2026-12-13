@@ -8,3 +8,20 @@
 # works under our /blog/* relaxed-COEP policy because Google responds
 # with Cross-Origin-Resource-Policy: cross-origin.
 google_analytics: G-Z6XNXQMH3E
+
+# Navigation menu.
+#
+# Overrides the theme's own `menu` (Home, Archives). The value is an
+# ABSOLUTE URL: `url_for()` prefixes config.root (/blog/) to every
+# relative path, so a bare "/tools/" would resolve to /blog/tools/ and
+# 404. An absolute https://webadb.online/... URL is left alone.
+#
+# The key is the visible label AND the runtime-translation key (the
+# templates render `data-i18n="<key>"`), so the same string has to
+# exist in blog/locales/{en,zh-CN,ja}.yml.
+#
+# The tools section keeps one URL per locale, and the blog's runtime
+# script rewrites any /tools/ link to the reader's language — so this
+# one entry serves all three.
+menu:
+  "Uninstall preinstalled apps": https://webadb.online/tools/uninstall-preinstalled-apps/

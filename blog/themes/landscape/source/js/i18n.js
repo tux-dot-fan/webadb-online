@@ -34,6 +34,50 @@
   var ATTR_KEYS = ["title", "placeholder", "aria-label"];
 
   /* ------------------------------------------------------------------ */
+  /* Locale-aware /tools/ links                                          */
+  /* ------------------------------------------------------------------ */
+
+  /* The tools section keeps one URL per locale, because its language
+     lives in the URL rather than in a client-side store. The blog's
+     nav links to it with an absolute English URL (url_for() would
+     otherwise prefix the blog's /blog/ root), so the href has to be
+     rewritten here: /tools/<page> becomes /tools/<locale>/<page> for
+     every locale but English.
+
+     The rewrite is IDEMPOTENT: it strips whatever locale segment is
+     already there before inserting the new one. Switching ja -> zh-CN
+     would otherwise produce /tools/zh-CN/ja/<page>, because the href
+     it starts from is the one the previous switch wrote, not the
+     original English URL.
+
+     Scoped to the two navs on purpose — a post body that happens to
+     mention a /tools/ path must not be rewritten. */
+  function applyToolsLinks(locale) {
+    var nodes = document.querySelectorAll(
+      '#main-nav a[href*="/tools/"], #mobile-nav a[href*="/tools/"]'
+    );
+    var ids = localeIds();
+    for (var i = 0; i < nodes.length; i++) {
+      var href = nodes[i].getAttribute("href") || "";
+      var at = href.indexOf("/tools/");
+      if (at < 0) continue;
+      var head = href.slice(0, at + "/tools/".length);
+      var tail = href.slice(at + "/tools/".length);
+      /* Drop a leading locale segment, whatever it currently is. */
+      for (var j = 0; j < ids.length; j++) {
+        if (tail.indexOf(ids[j] + "/") === 0) {
+          tail = tail.slice(ids[j].length + 1);
+          break;
+        }
+      }
+      nodes[i].setAttribute(
+        "href",
+        head + (locale === DEFAULT_LOCALE ? "" : locale + "/") + tail
+      );
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Locale resolution                                                    */
   /* ------------------------------------------------------------------ */
 
@@ -364,6 +408,7 @@
     applyDates(locale);
     applyArchives(locale);
     applyTitle(locale);
+    applyToolsLinks(locale);
     updateSwitcher(locale);
   }
 
