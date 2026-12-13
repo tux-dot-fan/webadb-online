@@ -50,7 +50,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { getAdbClient, type ConnectionState } from "@/lib/adb-client";
+import {
+  getAdbClient,
+  NoDeviceSelectedError,
+  type ConnectionState,
+} from "@/lib/adb-client";
 import { isSystemPackage } from "@/lib/system-packages";
 import {
   CATALOG_BY_ID,
@@ -154,13 +158,25 @@ export function PackageScanner({
   const [tierFilter, setTierFilter] = useState<PackageTier | "all">("all");
   const [error, setError] = useState<string | null>(null);
   const [supported, setSupported] = useState(true);
+  /** The chooser closed without a device — show the checklist. */
+  const [noDevice, setNoDevice] = useState(false);
+  /** The chooser or the handshake has been open long enough to explain. */
+  const [slow, setSlow] = useState(false);
 
   // Subscribe to the ADB client's connection state.
   useEffect(() => {
     const client = getAdbClient();
     setSupported(client.isSupported());
+    // A returning user has already granted this origin access to the phone.
+    // Reconnecting silently means opening the tool with the phone plugged in
+    // just works, with no chooser at all.
+    void client.tryReconnect();
     return client.subscribe((next) => {
       setState(next);
+      if (next.kind === "connected") {
+        setNoDevice(false);
+        setSlow(false);
+      }
       // A dropped connection invalidates the scan: the package list
       // belongs to the device we were just talking to.
       if (next.kind !== "connected") {
@@ -173,15 +189,34 @@ export function PackageScanner({
     });
   }, []);
 
+  // The chooser gives no event when it opens, and a blocked or hidden
+  // dialog is indistinguishable from one the user is still reading. After
+  // a few seconds we say so, instead of leaving them on a dead button.
+  useEffect(() => {
+    if (state.kind !== "requesting" && state.kind !== "connecting") {
+      setSlow(false);
+      return;
+    }
+    const id = window.setTimeout(() => setSlow(true), 9000);
+    return () => window.clearTimeout(id);
+  }, [state.kind]);
+
   const connected = state.kind === "connected";
   const busy = scanning || progress !== null;
 
   const connect = useCallback(async () => {
     setError(null);
+    setNoDevice(false);
     try {
       await getAdbClient().connect();
       trackToolEvent("tool_connect", { tool: "uninstall-preinstalled-apps" });
     } catch (e) {
+      // Cancelling the chooser is not an error worth a red banner — it is
+      // the most common path, and what the user needs is the checklist.
+      if (e instanceof NoDeviceSelectedError) {
+        setNoDevice(true);
+        return;
+      }
       setError(e instanceof Error ? e.message : String(e));
     }
   }, []);
@@ -434,13 +469,18 @@ export function PackageScanner({
         {!connected ? (
           <button
             type="button"
-            className="tk-btn tk-btn-primary"
+            className="tk-btn tk-btn-primary tk-btn-connect"
             onClick={connect}
             disabled={state.kind === "requesting" || state.kind === "connecting"}
           >
-            {state.kind === "requesting" || state.kind === "connecting"
-              ? m.connecting
-              : m.connect}
+            {state.kind === "requesting" || state.kind === "connecting" ? (
+              <>
+                <span className="tk-spinner" aria-hidden="true" />
+                {m.connecting}
+              </>
+            ) : (
+              m.connect
+            )}
           </button>
         ) : (
           <>
@@ -475,10 +515,46 @@ export function PackageScanner({
         )}
       </div>
 
-      {error && <p className="tk-scanner-status is-error">{error}</p>}
-      {state.kind === "error" && !error && (
-        <p className="tk-scanner-status is-error">{m.connectFailed}</p>
+      {/* What the browser is doing right now. Without this the button just
+          sits on "waiting for device" and cannot say whether the chooser is
+          open, whether the phone is authorising, or whether nothing has
+          happened at all. */}
+      {state.kind === "requesting" && (
+        <p className="tk-hint">
+          <span className="tk-spinner" aria-hidden="true" />
+          <span>{m.choosing}</span>
+        </p>
       )}
+      {state.kind === "connecting" && (
+        <p className="tk-hint">
+          <span className="tk-spinner" aria-hidden="true" />
+          <span>{state.deviceLabel}</span>
+        </p>
+      )}
+      {slow && (state.kind === "requesting" || state.kind === "connecting") && (
+        <p className="tk-hint is-warn">{m.choosingSlow}</p>
+      )}
+
+      {error && <p className="tk-scanner-status is-error">{error}</p>}
+
+      {noDevice && !connected && (
+        <div className="tk-check">
+          <p className="tk-check-title">{m.checklistTitle}</p>
+          <ul className="tk-check-list">
+            {m.checklist.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            className="tk-btn tk-btn-primary"
+            onClick={connect}
+          >
+            {m.retry}
+          </button>
+        </div>
+      )}
+
 
       {packages && packages.length > 0 && (
         <>

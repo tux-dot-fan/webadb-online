@@ -43,6 +43,9 @@
   --tk-text-faint: #8a93a6;
   --tk-accent: #2563eb;
   --tk-accent-strong: #1d4ed8;
+  /* Text that sits ON an accent/danger fill. Not `#fff` hard-coded: in the
+     dark theme the accent is a light blue, and white on it is unreadable. */
+  --tk-on-accent: #ffffff;
   --tk-accent-soft: rgba(37, 99, 235, 0.1);
   --tk-danger: #d92d20;
   --tk-danger-soft: rgba(217, 45, 32, 0.1);
@@ -95,6 +98,7 @@
   --tk-text-faint: #6d7891;
   --tk-accent: #5b9dff;
   --tk-accent-strong: #85b6ff;
+  --tk-on-accent: #0a1220;
   --tk-accent-soft: rgba(91, 157, 255, 0.14);
   --tk-danger: #ff7a70;
   --tk-danger-soft: rgba(255, 122, 112, 0.14);
@@ -144,7 +148,15 @@
   text-decoration: underline;
 }
 
-.tk-root button {
+/*
+ * Element + class (`.tk-root button` = 0,1,1) outranks a single class such
+ * as `.tk-btn-primary` (0,1,0). That is how the Connect button ended up
+ * painting inherited body text on top of a blue fill: near-black on blue in
+ * the light theme, near-white on light blue in the dark one. `:where()`
+ * contributes no specificity, so this reset still applies to every bare
+ * <button> while every .tk-btn* rule wins as intended.
+ */
+:where(.tk-root) button {
   font: inherit;
   color: inherit;
 }
@@ -277,7 +289,7 @@
 .tk-btn-primary {
   background: var(--tk-accent);
   border-color: var(--tk-accent);
-  color: #fff;
+  color: var(--tk-on-accent);
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08),
     0 6px 16px rgba(37, 99, 235, 0.22);
 }
@@ -285,19 +297,19 @@
 .tk-btn-primary:hover:not(:disabled) {
   background: var(--tk-accent-strong);
   border-color: var(--tk-accent-strong);
-  color: #fff;
+  color: var(--tk-on-accent);
 }
 
 .tk-btn-danger {
   background: var(--tk-danger);
   border-color: var(--tk-danger);
-  color: #fff;
+  color: var(--tk-on-accent);
 }
 
 .tk-btn-danger:hover:not(:disabled) {
   background: var(--tk-danger);
   border-color: var(--tk-danger);
-  color: #fff;
+  color: var(--tk-on-accent);
   filter: brightness(1.08);
 }
 
@@ -524,7 +536,7 @@
   margin-bottom: 14px;
   border-radius: 50%;
   background: var(--tk-accent);
-  color: #fff;
+  color: var(--tk-on-accent);
   font-size: 13px;
   font-weight: 700;
 }
@@ -1271,23 +1283,23 @@
 .tk-rowbtn.is-primary {
   background: var(--tk-accent);
   border-color: var(--tk-accent);
-  color: #fff;
+  color: var(--tk-on-accent);
 }
 
 .tk-rowbtn.is-primary:hover {
   filter: brightness(1.08);
-  color: #fff;
+  color: var(--tk-on-accent);
 }
 
 .tk-rowbtn.is-danger {
   background: var(--tk-danger);
   border-color: var(--tk-danger);
-  color: #fff;
+  color: var(--tk-on-accent);
 }
 
 .tk-rowbtn.is-danger:hover {
   filter: brightness(1.08);
-  color: #fff;
+  color: var(--tk-on-accent);
 }
 
 .tk-row-state {
@@ -1430,4 +1442,80 @@
   .tk-rowbtn {
     padding: 8px 14px;
   }
+}
+
+/* ── Connection state ───────────────────────────────────────────────────── */
+/*
+ * The connect button is the one control the whole page depends on, so the
+ * state of the browser's device chooser is spelled out under it: which
+ * device is being connected, or why nothing happened.
+ */
+
+.tk-btn-connect {
+  min-width: 168px;
+}
+
+.tk-hint {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--tk-text-dim);
+}
+
+.tk-hint.is-warn {
+  padding: 10px 13px;
+  border-radius: 11px;
+  border: 1px solid var(--tk-warning-soft);
+  background: var(--tk-warning-soft);
+  color: var(--tk-text);
+}
+
+.tk-check {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-surface-2);
+}
+
+.tk-check-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--tk-text);
+}
+
+/* Two classes, because the `.tk-root ul` reset above (0,1,1) would
+   otherwise flatten this list's bullets and indent. */
+.tk-root .tk-check-list {
+  margin: 10px 0 14px;
+  padding-left: 20px;
+  list-style: disc;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--tk-text-dim);
+}
+
+.tk-root .tk-check-list li {
+  list-style: disc;
+}
+
+.tk-check-list li {
+  margin-bottom: 7px;
+}
+
+.tk-check-list li + li {
+  margin-top: 0;
+}
+
+/* The spinner sits on a filled button, so it takes the fill's own text
+   colour rather than the page accent. */
+.tk-btn-primary .tk-spinner,
+.tk-rowbtn.is-primary .tk-spinner,
+.tk-rowbtn.is-danger .tk-spinner,
+.tk-btn-danger .tk-spinner {
+  border-color: color-mix(in srgb, var(--tk-on-accent) 32%, transparent);
+  border-top-color: var(--tk-on-accent);
 }

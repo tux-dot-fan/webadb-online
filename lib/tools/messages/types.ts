@@ -169,6 +169,18 @@ export interface ScannerMessages {
   changedSummary: string;
   /** The honest note about what a user-scope uninstall actually frees. */
   honestNote: string;
+  /** Shown while the WebUSB chooser is open. */
+  choosing: string;
+  /** Shown after the chooser has been open for a while without a pick. */
+  choosingSlow: string;
+  /** Heading of the "the phone does not appear" checklist. */
+  checklistTitle: string;
+  /** The checklist itself, one line per thing to check. */
+  checklist: string[];
+  /** Button that reopens the chooser. */
+  retry: string;
+  /** Shown while reconnecting to a phone this site already knows. */
+  reconnecting: string;
 }
 
 export interface UninstallMessages {

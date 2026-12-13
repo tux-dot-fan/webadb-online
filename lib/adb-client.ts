@@ -34,6 +34,19 @@ import {
   isDirectSocketsSupported,
 } from "@/lib/adb-daemon-tcp";
 
+/**
+ * Thrown when the WebUSB chooser closed without a device being picked —
+ * the user cancelled, or nothing matched. Distinct from a transport
+ * failure so the UI can show a checklist instead of a stack-trace-ish
+ * message.
+ */
+export class NoDeviceSelectedError extends Error {
+  constructor() {
+    super("No device was selected.");
+    this.name = "NoDeviceSelectedError";
+  }
+}
+
 export type ConnectionState =
   | { kind: "disconnected" }
   | { kind: "requesting" }
@@ -300,6 +313,33 @@ export class AdbClient {
     };
   }
 
+  /**
+   * Reconnect to a device the user has already granted this site access
+   * to, without opening the chooser.
+   *
+   * WebUSB remembers a grant per origin. When the phone is plugged in and
+   * already authorised, this connects silently — which is what a returning
+   * user expects: they open the tool with the phone on the desk and it is
+   * simply there. Returns false when nothing is granted yet, so the caller
+   * can fall back to the chooser.
+   */
+  async tryReconnect(): Promise<boolean> {
+    if (!this.isSupported() || this.session) return false;
+    this.manager ??= new AdbDaemonWebUsbDeviceManager(navigator.usb);
+    try {
+      const devices = await this.manager.getDevices({
+        filters: ADB_DEFAULT_FILTERS,
+      });
+      if (devices.length === 0) return false;
+      await this.connectToDevice(devices[0]);
+      return true;
+    } catch {
+      this.session = null;
+      this.setState({ kind: "disconnected" });
+      return false;
+    }
+  }
+
   async connect(): Promise<void> {
     if (!this.isSupported()) {
       throw new Error(
@@ -311,49 +351,30 @@ export class AdbClient {
     this.setState({ kind: "requesting" });
     try {
       this.manager ??= new AdbDaemonWebUsbDeviceManager(navigator.usb);
-      let device = await this.manager.requestDevice({
+      // Exactly ONE chooser per press.
+      //
+      // This used to re-prompt without filters when the first one came back
+      // empty. That looked like a hang rather than a retry: the second
+      // dialog is identical to the first, the button still says "waiting for
+      // device", and a user who dismissed the first one sees no change at
+      // all. If the chooser returns nothing we now stop, and the caller
+      // explains what to check.
+      const device = await this.manager.requestDevice({
         filters: ADB_DEFAULT_FILTERS,
       });
       if (!device) {
-        // The chooser dialog reported no matching devices. This can mean
-        // three things and the user can't tell which:
-        //   1. They cancelled the chooser before picking anything.
-        //   2. The device is not yet plugged in.
-        //   3. The device is plugged in but USB debugging is off, the cable
-        //      is charge-only, or the device is in "PTP / charging" mode
-        //      instead of "File transfer / MTP".
-        // Try ONE more time WITHOUT filters to see if the device is even
-        // answering WebUSB — if it still doesn't show up, it's hardware,
-        // not our filter list, and we tell the user exactly what to check.
-        device = await this.manager.requestDevice();
-        if (!device) {
-          this.setState({
-            kind: "error",
-            message:
-              "No compatible devices found. Check:\n" +
-              "  • USB debugging enabled (Settings → About → tap Build 7× →\n" +
-              "    Developer options → USB debugging)\n" +
-              "  • MIUI/HyperOS: also enable 'USB debugging (Security settings)'\n" +
-              "    in Developer options (NOT just the regular USB debugging)\n" +
-              "  • Phone is unlocked and shows the 'Allow USB debugging'\n" +
-              "    prompt — tap Allow, then check 'Always allow from this computer'\n" +
-              "  • USB mode is 'File transfer / MTP', not just charging\n" +
-              "  • Cable supports data, not charge-only (many cables are charge-only)\n" +
-              "  • Device is plugged in BEFORE clicking Connect\n" +
-              "  • Try a different USB port on the computer (some hubs don't pass USB 2.0 well)\n" +
-              "  • If the device shows up but adb auth fails, unplug, wait 5s, replug —\n" +
-              "    MIUI sometimes caches a denied authorization state",
-          });
-          return;
-        }
+        this.setState({ kind: "disconnected" });
+        throw new NoDeviceSelectedError();
       }
 
       await this.connectToDevice(device);
     } catch (err) {
       this.session = null;
-      const msg = err instanceof Error ? err.message : String(err);
       this.setState({ kind: "disconnected" });
-      throw new Error(msg);
+      // Keep the "nothing was picked" case distinguishable — the tool
+      // renders a checklist for it instead of a raw error line.
+      if (err instanceof NoDeviceSelectedError) throw err;
+      throw new Error(err instanceof Error ? err.message : String(err));
     }
   }
 

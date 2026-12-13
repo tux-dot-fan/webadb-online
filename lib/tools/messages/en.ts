@@ -121,6 +121,21 @@ export const en: ToolsMessages = {
       progress: "Working: {done} of {total}",
       bulkRemove: "Remove all safe ones",
       changedSummary: "Changed {count} · APK size {size}",
+      choosing:
+        "Chrome is showing a list of USB devices. Pick your phone there.",
+      choosingSlow:
+        "No list? The dialog may be behind this window, or Chrome blocked it. Press Esc to close it, then click the button again.",
+      checklistTitle: "If the phone does not appear in that list",
+      checklist: [
+        "Turn on USB debugging: Settings → About phone → tap Build number seven times, then Developer options → USB debugging.",
+        "Xiaomi / HyperOS: also turn on “USB debugging (Security settings)” — the normal one alone is not enough.",
+        "Change the USB mode on the phone from “Charging only” to “File transfer / MTP”.",
+        "Unlock the phone and tap “Allow” on the “Allow USB debugging?” prompt; tick “Always allow from this computer”.",
+        "Use a data cable, in a port on the computer itself rather than a hub. A charge-only cable looks identical and never works.",
+        "If the phone is already open in another tab, close that tab — the USB interface can only be held by one page.",
+      ],
+      retry: "Try again",
+      reconnecting: "Reconnecting to the phone…",
       honestNote:
         "The figure above is the APK size. Removing for the current user frees the app's data and any update downloaded since it shipped; the original APK stays on the read-only system partition — which is exactly what makes the one-click restore work.",
     },
