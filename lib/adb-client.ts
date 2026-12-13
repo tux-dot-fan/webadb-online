@@ -768,6 +768,46 @@ export class AdbClient {
   }
 
   /**
+   * APK sizes for many packages in **one** round trip.
+   *
+   * `stat -c '%s %n' a.apk b.apk …` prints "<bytes> <path>" per file, so a
+   * device with 100 preinstalled packages costs one shell call instead of
+   * 100. The paths are batched so the command line stays well under the
+   * kernel's argument limit (a few hundred system APKs would overflow it
+   * in one go, and the failure is a silent empty result).
+   *
+   * Packages whose APK is missing (disabled stubs, split-only installs)
+   * simply have no entry in the returned map.
+   */
+  async getPackageSizes(apkPaths: string[]): Promise<Map<string, number>> {
+    const s = this.requireSession();
+    const sizes = new Map<string, number>();
+    const CHUNK = 40;
+    for (let i = 0; i < apkPaths.length; i += CHUNK) {
+      const chunk = apkPaths.slice(i, i + CHUNK);
+      const quoted = chunk
+        .map((p) => `'${p.replace(/'/g, "'\\''")}'`)
+        .join(" ");
+      try {
+        const out = await spawnText(s.adb, [
+          "sh",
+          "-c",
+          `stat -c '%s %n' ${quoted} 2>/dev/null`,
+        ]);
+        for (const line of out.split("\n")) {
+          const m = /^(\d+)\s+(.+)$/.exec(line.trim());
+          if (!m) continue;
+          const n = Number.parseInt(m[1], 10);
+          if (Number.isFinite(n)) sizes.set(m[2], n);
+        }
+      } catch {
+        // One missing path must not lose the rest of the chunk.
+      }
+    }
+    return sizes;
+  }
+
+  /**
    * Clear all data for a package (`pm clear`). Returns true on success.
    */
   async clearAppData(packageName: string): Promise<boolean> {

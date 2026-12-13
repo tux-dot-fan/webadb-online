@@ -84,7 +84,7 @@ export function PackageCatalog({
       {rows.length === 0 ? (
         <p className="tk-body">{table.empty}</p>
       ) : (
-        <div className="tk-tablewrap">
+        <div className="tk-tablewrap is-scroll" tabIndex={0}>
           <table className="tk-table">
             <thead>
               <tr>

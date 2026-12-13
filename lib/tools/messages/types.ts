@@ -135,6 +135,40 @@ export interface ScannerMessages {
   connectFailed: string;
   /** Note about what the operation touches. */
   privacyNote: string;
+  /** Per-row button that removes one package. */
+  removeOne: string;
+  /** Per-row button that disables one package. */
+  disableOne: string;
+  /** Inline question before removing a package outside the safest tier. */
+  confirmRemove: string;
+  /** Inline question before disabling a package outside the safest tier. */
+  confirmDisable: string;
+  /** Cancels the inline confirmation. */
+  cancel: string;
+  /** Row state while its command runs. */
+  working: string;
+  /** Column header above the size column. */
+  sizeLabel: string;
+  /** Total-APK-size line; `{size}` is filled in. */
+  totalSize: string;
+  /** Shown per row while the sizes are still being read. */
+  sizeLoading: string;
+  /** Shown per row when the APK size could not be read. */
+  sizeUnknown: string;
+  /** Placeholder of the in-panel package search. */
+  searchPlaceholder: string;
+  /** Tier filter option meaning "every tier". */
+  filterAll: string;
+  /** Shown when the search/filter matches no package. */
+  noMatch: string;
+  /** Progress line; `{done}` and `{total}` are filled in. */
+  progress: string;
+  /** Button that removes every package in the safest tier. */
+  bulkRemove: string;
+  /** Summary after changes; `{count}` and `{size}` are filled in. */
+  changedSummary: string;
+  /** The honest note about what a user-scope uninstall actually frees. */
+  honestNote: string;
 }
 
 export interface UninstallMessages {

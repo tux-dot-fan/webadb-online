@@ -179,6 +179,9 @@
   font-size: 15px;
   letter-spacing: -0.01em;
   color: var(--tk-text);
+  /* Never let the wordmark wrap onto a second line on a narrow phone:
+     the header is the only fixed point on the page. */
+  white-space: nowrap;
 }
 
 .tk-chrome-brand:hover {
@@ -1123,5 +1126,308 @@
   .tk-pkg > .tk-tier {
     grid-column: 2;
     justify-self: start;
+  }
+}
+
+/* ── The scanned-package window ─────────────────────────────────────────── */
+/*
+ * A phone ships with roughly a hundred packages. Stacked as cards that is
+ * several screens of scrolling, and the connect/scan controls end up far
+ * above the list they act on. So the list is a fixed-height window with its
+ * own scrollbar: the tool stays on screen while the list scrolls under it,
+ * and each row carries its own buttons so there is never a "now find the
+ * Apply button" step.
+ */
+
+.tk-listwindow {
+  margin-top: 14px;
+  max-height: min(56vh, 520px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 16px;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-surface-2);
+  scrollbar-width: thin;
+  scrollbar-color: var(--tk-border-strong) transparent;
+}
+
+.tk-listwindow:focus-visible {
+  outline: 2px solid var(--tk-accent);
+  outline-offset: 2px;
+}
+
+.tk-listempty {
+  padding: 30px 18px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--tk-text-faint);
+}
+
+.tk-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--tk-border);
+  transition: background 0.15s ease;
+}
+
+.tk-row:last-child {
+  border-bottom: none;
+}
+
+.tk-row:hover {
+  background: var(--tk-surface);
+}
+
+.tk-row-done {
+  background: rgba(52, 199, 89, 0.06);
+}
+
+.tk-row-failed {
+  background: rgba(217, 45, 32, 0.06);
+}
+
+.tk-row-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tk-row-name {
+  font-size: 14px;
+  font-weight: 560;
+  color: var(--tk-text);
+}
+
+.tk-row-id {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--tk-text-faint);
+  /* Package ids have no spaces, so they must be allowed to break — but
+     only as a last resort, or "virtualization" splits mid-word on a
+     narrow screen. */
+  overflow-wrap: anywhere;
+}
+
+.tk-row-note {
+  margin-top: 5px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--tk-text-dim);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.tk-row-size {
+  padding-top: 3px;
+  min-width: 64px;
+  text-align: right;
+  font-size: 12px;
+  color: var(--tk-text-dim);
+  white-space: nowrap;
+}
+
+.tk-row-act {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 128px;
+}
+
+.tk-rowbtn {
+  appearance: none;
+  border: 1px solid var(--tk-border-strong);
+  background: var(--tk-surface);
+  color: var(--tk-text-dim);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 560;
+  padding: 6px 12px;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease,
+    color 0.15s ease, filter 0.15s ease;
+}
+
+.tk-rowbtn:hover {
+  border-color: var(--tk-accent);
+  color: var(--tk-text);
+  background: var(--tk-surface-2);
+}
+
+.tk-rowbtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tk-rowbtn.is-primary {
+  background: var(--tk-accent);
+  border-color: var(--tk-accent);
+  color: #fff;
+}
+
+.tk-rowbtn.is-primary:hover {
+  filter: brightness(1.08);
+  color: #fff;
+}
+
+.tk-rowbtn.is-danger {
+  background: var(--tk-danger);
+  border-color: var(--tk-danger);
+  color: #fff;
+}
+
+.tk-rowbtn.is-danger:hover {
+  filter: brightness(1.08);
+  color: #fff;
+}
+
+.tk-row-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 560;
+  white-space: nowrap;
+}
+
+.tk-row-state.is-busy {
+  color: var(--tk-accent);
+}
+
+.tk-row-state.is-ok {
+  color: var(--tk-success);
+}
+
+.tk-row-state.is-error {
+  color: var(--tk-danger);
+  max-width: 18ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tk-row-state.is-locked {
+  color: var(--tk-text-faint);
+  font-weight: 500;
+}
+
+.tk-spinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--tk-accent-soft);
+  border-top-color: var(--tk-accent);
+  animation: tk-spin 0.7s linear infinite;
+  flex: none;
+}
+
+@keyframes tk-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Batch progress ─────────────────────────────────────────────────────── */
+
+.tk-progress {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-surface-2);
+}
+
+.tk-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--tk-text-dim);
+}
+
+.tk-progress-what {
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tk-text-faint);
+}
+
+.tk-progress-track {
+  margin-top: 9px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--tk-neutral-soft);
+  overflow: hidden;
+}
+
+.tk-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--tk-accent);
+  transition: width 0.25s ease;
+}
+
+.tk-changed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-accent-soft);
+  font-size: 13px;
+  color: var(--tk-text);
+}
+
+/* ── The catalogue table, now a window rather than the page ─────────────── */
+
+.tk-tablewrap.is-scroll {
+  max-height: min(64vh, 560px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--tk-border-strong) transparent;
+}
+
+.tk-tablewrap.is-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.tk-tablewrap:focus-visible {
+  outline: 2px solid var(--tk-accent);
+  outline-offset: -2px;
+}
+
+@media (max-width: 720px) {
+  .tk-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .tk-row-act {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    padding-top: 8px;
+  }
+
+  .tk-listwindow {
+    max-height: 62vh;
+  }
+
+  .tk-rowbtn {
+    padding: 8px 14px;
   }
 }

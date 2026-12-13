@@ -2,8 +2,7 @@
 
 /**
  * The interactive part of the uninstall tool: connect a phone over
- * WebUSB, read its package list, and remove the packages the user
- * picked.
+ * WebUSB, read its package list, and remove or disable single packages.
  *
  * Why this is a client component with its own ADB session, rather than
  * reusing the app's workspace: the tools section is a standalone
@@ -12,6 +11,17 @@
  * second workspace. The ADB *client* is shared (`lib/adb-client.ts`),
  * because the protocol implementation is the same either way; the
  * chrome around it is not.
+ *
+ * Interaction model
+ * -----------------
+ * Every row carries its own buttons. There is no "tick these boxes, then
+ * find the Apply button at the top" step: a device with 96 preinstalled
+ * packages makes the selection list longer than the screen, and the
+ * button you then need is off it. One row, one action, and the row shows
+ * its own progress, its own result and its own undo.
+ *
+ * The list is a fixed-height window rather than 96 stacked cards, so the
+ * connect/scan controls never scroll away.
  *
  * Safety model
  * ------------
@@ -28,6 +38,8 @@
  * all — the tool refuses to remove them, because they are what the
  * phone needs to boot and to make calls.
  *
+ * Anything outside the safest tier asks once, inline, in the row.
+ *
  * Privacy
  * -------
  * The tool learns the package list and nothing else. No package name,
@@ -36,12 +48,13 @@
  * only counts and the name of the action.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getAdbClient, type ConnectionState } from "@/lib/adb-client";
 import { isSystemPackage } from "@/lib/system-packages";
 import {
   CATALOG_BY_ID,
+  TIER_ORDER,
   type CatalogEntry,
   type PackageTier,
 } from "@/lib/tools/catalog";
@@ -69,6 +82,54 @@ export interface PackageScannerProps {
 /** The tier shown for a package that is not in the catalogue. */
 const UNKNOWN_TIER = "unknown" as const;
 
+type Mode = "remove" | "disable";
+
+interface RowState {
+  status: "idle" | "working" | "done" | "failed";
+  /** Which operation produced the current state. */
+  mode?: Mode;
+  /** The device's reply, when the operation failed. */
+  message?: string;
+}
+
+/** Bytes → "12.4 MB". Kept dumb on purpose: no locale-specific units. */
+function formatBytes(bytes: number | undefined): string | null {
+  if (bytes === undefined || !Number.isFinite(bytes)) return null;
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+}
+
+/** The first non-empty line of a shell reply, trimmed for a chip. */
+function firstLine(output: string): string {
+  const line = output
+    .split("\n")
+    .map((l) => l.trim())
+    .find((l) => l.length > 0);
+  if (!line) return "";
+  return line.length > 120 ? `${line.slice(0, 117)}…` : line;
+}
+
+/**
+ * Rank used to order the list: safest first, so the packages a user is
+ * most likely to want are at the top instead of scattered through a
+ * hundred alphabetically-sorted entries.
+ *
+ * Unclassified packages sit above `never`, because they are only
+ * unknown to this page, not necessarily dangerous — the `never` ones
+ * are the ones we know will break the phone.
+ */
+function tierRank(entry: CatalogEntry | null): number {
+  if (!entry) return 3;
+  return entry.tier === "never" ? 4 : TIER_ORDER.indexOf(entry.tier);
+}
+
 export function PackageScanner({
   locale,
   messages: m,
@@ -78,18 +139,21 @@ export function PackageScanner({
     kind: "disconnected",
   });
   const [packages, setPackages] = useState<ScannedPackage[] | null>(null);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [mode, setMode] = useState<"remove" | "disable">("remove");
-  const [busy, setBusy] = useState(false);
-  const [results, setResults] = useState<
-    { id: string; ok: boolean; output: string }[]
-  >([]);
-  const [changed, setChanged] = useState<
-    { id: string; mode: "remove" | "disable" }[]
-  >([]);
+  const [rows, setRows] = useState<Record<string, RowState>>({});
+  const [confirming, setConfirming] = useState<{ id: string; mode: Mode } | null>(
+    null,
+  );
+  const [progress, setProgress] = useState<{
+    done: number;
+    total: number;
+    label: string;
+  } | null>(null);
+  const [sizes, setSizes] = useState<Map<string, number> | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [query, setQuery] = useState("");
+  const [tierFilter, setTierFilter] = useState<PackageTier | "all">("all");
   const [error, setError] = useState<string | null>(null);
   const [supported, setSupported] = useState(true);
-  const restoredRef = useRef(false);
 
   // Subscribe to the ADB client's connection state.
   useEffect(() => {
@@ -101,13 +165,16 @@ export function PackageScanner({
       // belongs to the device we were just talking to.
       if (next.kind !== "connected") {
         setPackages(null);
-        setSelected(new Set());
-        setResults([]);
+        setRows({});
+        setSizes(null);
+        setConfirming(null);
+        setProgress(null);
       }
     });
   }, []);
 
   const connected = state.kind === "connected";
+  const busy = scanning || progress !== null;
 
   const connect = useCallback(async () => {
     setError(null);
@@ -129,8 +196,10 @@ export function PackageScanner({
 
   const scan = useCallback(async () => {
     setError(null);
-    setBusy(true);
-    setResults([]);
+    setScanning(true);
+    setRows({});
+    setConfirming(null);
+    setSizes(null);
     try {
       const client = getAdbClient();
       const all = await client.listInstalledPackages();
@@ -152,125 +221,198 @@ export function PackageScanner({
           CATALOG_BY_ID.has(p.packageName),
         ).length,
       });
+      // Sizes are a second round trip and must not delay the list: the
+      // rows render at once and fill their size column when it lands.
+      const measured = await client.getPackageSizes(
+        preinstalled.map((p) => p.apkPath),
+      );
+      setSizes(measured);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      setSizes(new Map());
     } finally {
-      setBusy(false);
+      setScanning(false);
     }
   }, []);
 
-  const toggle = useCallback((id: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
-
-  const selectSafe = useCallback(() => {
-    if (!packages) return;
-    setSelected(
-      new Set(
-        packages
-          .filter((p) => p.entry?.tier === "recommended")
-          .map((p) => p.id),
-      ),
-    );
-  }, [packages]);
-
-  const apply = useCallback(async () => {
-    if (!packages || selected.size === 0) return;
-    setError(null);
-    setBusy(true);
-    const client = getAdbClient();
-    const out: { id: string; ok: boolean; output: string }[] = [];
-    const touched: { id: string; mode: "remove" | "disable" }[] = [];
-
-    for (const p of packages) {
-      if (!selected.has(p.id)) continue;
-      // The `never` tier is refused even if it somehow got selected.
-      if (p.entry?.tier === "never") continue;
+  /** Run one operation against one package and record the outcome. */
+  const act = useCallback(
+    async (p: ScannedPackage, mode: Mode): Promise<boolean> => {
+      setConfirming(null);
+      setRows((prev) => ({ ...prev, [p.id]: { status: "working", mode } }));
+      const client = getAdbClient();
       const res =
         mode === "remove"
           ? await client.uninstallPackageForUser(p.id, 0)
           : await client.disablePackageForUser(p.id, 0);
-      out.push({ id: p.id, ok: res.ok, output: res.output });
-      if (res.ok) touched.push({ id: p.id, mode });
-    }
-
-    setResults(out);
-    setChanged((prev) => [...prev, ...touched]);
-    setSelected(new Set());
-    trackToolEvent("tool_apply", {
-      tool: "uninstall-preinstalled-apps",
-      mode,
-      count: out.length,
-      failed: out.filter((r) => !r.ok).length,
-    });
-    setBusy(false);
-  }, [packages, selected, mode]);
-
-  const restore = useCallback(
-    async (id: string, restoreMode: "remove" | "disable") => {
-      setBusy(true);
-      const client = getAdbClient();
-      const res =
-        restoreMode === "remove"
-          ? await client.restorePackageForUser(id, 0)
-          : await client.enablePackage(id);
-      setResults((prev) => [...prev, { id, ok: res.ok, output: res.output }]);
-      if (res.ok) {
-        setChanged((prev) => prev.filter((c) => c.id !== id));
-      }
-      trackToolEvent("tool_restore", {
+      setRows((prev) => ({
+        ...prev,
+        [p.id]: res.ok
+          ? { status: "done", mode }
+          : { status: "failed", mode, message: firstLine(res.output) },
+      }));
+      trackToolEvent("tool_apply", {
         tool: "uninstall-preinstalled-apps",
-        mode: restoreMode,
+        mode,
         count: 1,
+        failed: res.ok ? 0 : 1,
+        tier: p.entry?.tier ?? "unknown",
       });
-      setBusy(false);
+      return res.ok;
     },
     [],
   );
 
-  const restoreAll = useCallback(async () => {
-    if (changed.length === 0) return;
-    setBusy(true);
+  /** Undo a finished operation on one package. */
+  const undo = useCallback(async (p: ScannedPackage, mode: Mode) => {
+    setRows((prev) => ({ ...prev, [p.id]: { status: "working", mode } }));
     const client = getAdbClient();
-    const out: { id: string; ok: boolean; output: string }[] = [];
-    const left = [...changed];
-    for (const c of left) {
-      const res =
-        c.mode === "remove"
-          ? await client.restorePackageForUser(c.id, 0)
-          : await client.enablePackage(c.id);
-      out.push({ id: c.id, ok: res.ok, output: res.output });
+    const res =
+      mode === "remove"
+        ? await client.restorePackageForUser(p.id, 0)
+        : await client.enablePackage(p.id);
+    setRows((prev) => ({
+      ...prev,
+      [p.id]: res.ok
+        ? { status: "idle" }
+        : { status: "failed", mode, message: firstLine(res.output) },
+    }));
+    trackToolEvent("tool_restore", {
+      tool: "uninstall-preinstalled-apps",
+      mode,
+      count: 1,
+    });
+  }, []);
+
+  /** A button press: act now for safe tiers, ask first for the rest. */
+  const press = useCallback(
+    (p: ScannedPackage, mode: Mode) => {
+      const tier = p.entry?.tier;
+      if (tier === "recommended" || !tier) {
+        void act(p, mode);
+      } else {
+        setConfirming({ id: p.id, mode });
+      }
+    },
+    [act],
+  );
+
+  /** Remove every package in the safest tier, one at a time, with progress. */
+  const bulkRemove = useCallback(async () => {
+    if (!packages || progress) return;
+    const targets = packages.filter(
+      (p) =>
+        p.entry?.tier === "recommended" &&
+        (rows[p.id]?.status ?? "idle") === "idle",
+    );
+    if (targets.length === 0) return;
+    setProgress({ done: 0, total: targets.length, label: "" });
+    let done = 0;
+    for (const p of targets) {
+      setProgress({
+        done,
+        total: targets.length,
+        label: p.entry?.label ?? p.id,
+      });
+      await act(p, "remove");
+      done += 1;
+      setProgress({ done, total: targets.length, label: "" });
     }
-    setResults((prev) => [...prev, ...out]);
-    setChanged((prev) => prev.filter((c) => !out.some((o) => o.id === c.id && o.ok)));
+    setProgress(null);
+    trackToolEvent("tool_apply", {
+      tool: "uninstall-preinstalled-apps",
+      mode: "remove",
+      count: targets.length,
+      failed: 0,
+      bulk: true,
+    });
+  }, [packages, rows, progress, act]);
+
+  const restoreAll = useCallback(async () => {
+    if (!packages || progress) return;
+    const done = packages.filter((p) => rows[p.id]?.status === "done");
+    if (done.length === 0) return;
+    setProgress({ done: 0, total: done.length, label: "" });
+    let i = 0;
+    for (const p of done) {
+      const mode = rows[p.id]?.mode ?? "remove";
+      setProgress({
+        done: i,
+        total: done.length,
+        label: p.entry?.label ?? p.id,
+      });
+      await undo(p, mode);
+      i += 1;
+      setProgress({ done: i, total: done.length, label: "" });
+    }
+    setProgress(null);
     trackToolEvent("tool_restore_all", {
       tool: "uninstall-preinstalled-apps",
-      count: out.length,
+      count: done.length,
     });
-    setBusy(false);
-  }, [changed]);
+  }, [packages, rows, progress, undo]);
 
   const label = useCallback(
-    (id: string) => CATALOG_BY_ID.get(id)?.label ?? id,
+    (p: ScannedPackage) => p.entry?.label ?? p.id,
     [],
   );
 
-  const tierOf = useCallback(
-    (p: ScannedPackage): PackageTier | typeof UNKNOWN_TIER =>
-      p.entry?.tier ?? UNKNOWN_TIER,
-    [],
+  const visible = useMemo(() => {
+    if (!packages) return [];
+    const q = query.trim().toLowerCase();
+    return packages
+      .filter((p) => {
+        if (tierFilter !== "all") {
+          const tier = p.entry?.tier ?? UNKNOWN_TIER;
+          if (tier !== tierFilter) return false;
+        }
+        if (!q) return true;
+        const note = p.entry ? noteFor(locale, p.id) : "";
+        return (
+          p.id.toLowerCase().includes(q) ||
+          label(p).toLowerCase().includes(q) ||
+          note.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const byTier = tierRank(a.entry) - tierRank(b.entry);
+        if (byTier !== 0) return byTier;
+        return label(a).localeCompare(label(b), locale);
+      });
+  }, [packages, query, tierFilter, locale, label]);
+
+  const totalSize = useMemo(() => {
+    if (!packages || !sizes) return null;
+    let sum = 0;
+    let known = false;
+    for (const p of packages) {
+      const n = sizes.get(p.apkPath);
+      if (n !== undefined) {
+        sum += n;
+        known = true;
+      }
+    }
+    return known ? sum : null;
+  }, [packages, sizes]);
+
+  const changed = useMemo(
+    () => (packages ?? []).filter((p) => rows[p.id]?.status === "done"),
+    [packages, rows],
   );
 
-  const selectableCount = useMemo(
-    () =>
-      packages?.filter((p) => p.entry?.tier !== "never").length ?? 0,
-    [packages],
-  );
+  const changedSize = useMemo(() => {
+    if (!sizes) return null;
+    let sum = 0;
+    let known = false;
+    for (const p of changed) {
+      const n = sizes.get(p.apkPath);
+      if (n !== undefined) {
+        sum += n;
+        known = true;
+      }
+    }
+    return known ? sum : null;
+  }, [changed, sizes]);
 
   if (!supported) {
     return (
@@ -308,7 +450,7 @@ export function PackageScanner({
               onClick={scan}
               disabled={busy}
             >
-              {busy && !packages ? m.scanning : m.scan}
+              {scanning ? m.scanning : m.scan}
             </button>
             <button
               type="button"
@@ -318,6 +460,17 @@ export function PackageScanner({
             >
               {m.disconnect}
             </button>
+            {packages && (
+              <span className="tk-count">
+                {interpolate(m.found, { count: packages.length })}
+                {sizes
+                  ? ` · ${interpolate(m.totalSize, {
+                      count: packages.length,
+                      size: formatBytes(totalSize ?? undefined) ?? m.sizeUnknown,
+                    })}`
+                  : ` · ${m.sizeLoading}`}
+              </span>
+            )}
           </>
         )}
       </div>
@@ -329,185 +482,231 @@ export function PackageScanner({
 
       {packages && packages.length > 0 && (
         <>
-          <div className="tk-modes" role="group" aria-label={m.modeLabel}>
+          <div className="tk-filters" style={{ marginTop: 18 }}>
+            <input
+              type="search"
+              className="tk-input"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={m.searchPlaceholder}
+              aria-label={m.searchPlaceholder}
+            />
+            <select
+              className="tk-select"
+              value={tierFilter}
+              onChange={(e) =>
+                setTierFilter(e.target.value as PackageTier | "all")
+              }
+              aria-label={m.filterAll}
+            >
+              <option value="all">{m.filterAll}</option>
+              {TIER_ORDER.map((t) => (
+                <option key={t} value={t}>
+                  {tierLabels[t]}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
-              className={
-                mode === "remove" ? "tk-mode is-active" : "tk-mode"
+              className="tk-btn tk-btn-sm"
+              onClick={() => void bulkRemove()}
+              disabled={
+                busy ||
+                !packages.some(
+                  (p) =>
+                    p.entry?.tier === "recommended" &&
+                    (rows[p.id]?.status ?? "idle") === "idle",
+                )
               }
-              onClick={() => setMode("remove")}
             >
-              {m.modeRemove}
-            </button>
-            <button
-              type="button"
-              className={
-                mode === "disable" ? "tk-mode is-active" : "tk-mode"
-              }
-              onClick={() => setMode("disable")}
-            >
-              {m.modeDisable}
+              {m.bulkRemove}
             </button>
           </div>
-          <p className="tk-mode-hint">{m.modeHint}</p>
 
-          <div className="tk-scanner-bar">
-            <button
-              type="button"
-              className="tk-btn tk-btn-primary"
-              onClick={apply}
-              disabled={busy || selected.size === 0}
+          {progress && (
+            <div
+              className="tk-progress"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={progress.total}
+              aria-valuenow={progress.done}
             >
-              {m.apply}
-            </button>
-            <button
-              type="button"
-              className="tk-btn"
-              onClick={selectSafe}
-              disabled={busy || !packages.some((p) => p.entry?.tier === "recommended")}
-            >
-              {m.selectSafe}
-            </button>
-            <button
-              type="button"
-              className="tk-btn tk-btn-ghost"
-              onClick={() => setSelected(new Set())}
-              disabled={busy || selected.size === 0}
-            >
-              {m.clear}
-            </button>
-            <span className="tk-count">
-              {interpolate(m.selected, { count: selected.size })}
-            </span>
-          </div>
-
-          <h3 className="tk-h3" style={{ marginTop: 26 }}>
-            {m.listHeading}
-          </h3>
-          <p className="tk-count" style={{ marginTop: 4 }}>
-            {interpolate(m.found, { count: packages.length })}
-          </p>
-
-          <div className="tk-pkglist">
-            {packages.map((p) => {
-              const tier = tierOf(p);
-              const locked = tier === "never";
-              const isSelected = selected.has(p.id);
-              const note = p.entry ? noteFor(locale, p.id) : "";
-              return (
+              <div className="tk-progress-head">
+                <span>
+                  {interpolate(m.progress, {
+                    done: progress.done,
+                    total: progress.total,
+                  })}
+                </span>
+                {progress.label ? (
+                  <span className="tk-progress-what">{progress.label}</span>
+                ) : null}
+              </div>
+              <div className="tk-progress-track">
                 <div
-                  key={p.id}
-                  className={
-                    isSelected
-                      ? "tk-pkg is-selected"
-                      : locked
-                        ? "tk-pkg is-locked"
-                        : "tk-pkg"
-                  }
-                >
-                  <input
-                    type="checkbox"
-                    className="tk-pkg-check"
-                    checked={isSelected}
-                    disabled={locked || busy}
-                    onChange={() => toggle(p.id)}
-                    aria-label={label(p.id)}
-                  />
-                  <div>
-                    <div className="tk-pkg-name">{label(p.id)}</div>
-                    <div className="tk-pkg-id tk-mono">{p.id}</div>
-                    {note ? <p className="tk-pkg-note">{note}</p> : null}
-                    {!p.entry ? (
-                      <p className="tk-pkg-note">{m.unknownPackage}</p>
-                    ) : null}
-                  </div>
-                  <span
-                    className={
-                      tier === UNKNOWN_TIER
-                        ? "tk-tier tk-tier-unknown"
-                        : `tk-tier tk-tier-${tier}`
-                    }
+                  className="tk-progress-fill"
+                  style={{
+                    width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%`,
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {changed.length > 0 && (
+            <div className="tk-changed">
+              <span>
+                {interpolate(m.changedSummary, {
+                  count: changed.length,
+                  size: formatBytes(changedSize ?? undefined) ?? m.sizeUnknown,
+                })}
+              </span>
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => void restoreAll()}
+                disabled={busy}
+              >
+                {m.restoreAll}
+              </button>
+            </div>
+          )}
+
+          <div className="tk-listwindow" tabIndex={0}>
+            {visible.length === 0 ? (
+              <p className="tk-listempty">{m.noMatch}</p>
+            ) : (
+              visible.map((p) => {
+                const tier = p.entry?.tier ?? UNKNOWN_TIER;
+                const locked = tier === "never";
+                const sh =
+                  rows[p.id] ??
+                  ({ status: "idle" } as RowState);
+                const note = p.entry ? noteFor(locale, p.id) : "";
+                const size = sizes?.get(p.apkPath);
+                const asking = confirming?.id === p.id;
+                return (
+                  <div
+                    key={p.id}
+                    className={`tk-row tk-row-${sh.status}`}
+                    data-pkg={p.id}
                   >
-                    {tier === UNKNOWN_TIER
-                      ? "?"
-                      : tierLabels[tier as PackageTier]}
-                    {locked ? ` · ${m.notOffered}` : ""}
-                  </span>
-                </div>
-              );
-            })}
+                    <div className="tk-row-main">
+                      <div className="tk-row-title">
+                        <span className="tk-row-name">{label(p)}</span>
+                        <span
+                          className={
+                            tier === UNKNOWN_TIER
+                              ? "tk-tier tk-tier-unknown"
+                              : `tk-tier tk-tier-${tier}`
+                          }
+                        >
+                          {tier === UNKNOWN_TIER ? "?" : tierLabels[tier]}
+                        </span>
+                      </div>
+                      <div className="tk-row-id tk-mono">{p.id}</div>
+                      {note ? <p className="tk-row-note">{note}</p> : null}
+                      {!p.entry ? (
+                        <p className="tk-row-note">{m.unknownPackage}</p>
+                      ) : null}
+                    </div>
+
+                    <div className="tk-row-size tk-mono">
+                      {sizes
+                        ? (formatBytes(size) ?? m.sizeUnknown)
+                        : m.sizeLoading}
+                    </div>
+
+                    <div className="tk-row-act">
+                      {locked ? (
+                        <span className="tk-row-state is-locked">
+                          {m.notOffered}
+                        </span>
+                      ) : sh.status === "working" ? (
+                        <span className="tk-row-state is-busy">
+                          <span className="tk-spinner" aria-hidden="true" />
+                          {m.working}
+                        </span>
+                      ) : sh.status === "failed" ? (
+                        <>
+                          <span
+                            className="tk-row-state is-error"
+                            title={sh.message || m.failed}
+                          >
+                            {m.failed}
+                          </span>
+                          <button
+                            type="button"
+                            className="tk-rowbtn"
+                            onClick={() => press(p, sh.mode ?? "remove")}
+                          >
+                            {sh.mode === "disable" ? m.disableOne : m.removeOne}
+                          </button>
+                        </>
+                      ) : sh.status === "done" ? (
+                        <>
+                          <span className="tk-row-state is-ok">{m.ok}</span>
+                          <button
+                            type="button"
+                            className="tk-rowbtn"
+                            onClick={() => void undo(p, sh.mode ?? "remove")}
+                          >
+                            {m.restore}
+                          </button>
+                        </>
+                      ) : asking && confirming ? (
+                        <>
+                          <button
+                            type="button"
+                            className="tk-rowbtn is-danger"
+                            onClick={() => void act(p, confirming.mode)}
+                          >
+                            {confirming.mode === "disable"
+                              ? m.confirmDisable
+                              : m.confirmRemove}
+                          </button>
+                          <button
+                            type="button"
+                            className="tk-rowbtn"
+                            onClick={() => setConfirming(null)}
+                          >
+                            {m.cancel}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="tk-rowbtn"
+                            onClick={() => press(p, "disable")}
+                          >
+                            {m.disableOne}
+                          </button>
+                          <button
+                            type="button"
+                            className="tk-rowbtn is-primary"
+                            onClick={() => press(p, "remove")}
+                          >
+                            {m.removeOne}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
 
-          <p className="tk-scanner-note">{m.privacyNote}</p>
+          <p className="tk-scanner-note">{m.honestNote}</p>
+          <p className="tk-scanner-note" style={{ marginTop: 4 }}>
+            {m.privacyNote}
+          </p>
         </>
       )}
 
       {packages && packages.length === 0 && (
         <p className="tk-scanner-status">{m.emptyDevice}</p>
-      )}
-
-      {results.length > 0 && (
-        <>
-          <h3 className="tk-h3" style={{ marginTop: 26 }}>
-            {m.resultsHeading}
-          </h3>
-          <div className="tk-pkglist">
-            {results.map((r, i) => (
-              <div key={`${r.id}-${i}`} className="tk-pkg">
-                <span
-                  className={
-                    r.ok ? "tk-tier tk-tier-recommended" : "tk-tier tk-tier-expert"
-                  }
-                >
-                  {r.ok ? m.ok : m.failed}
-                </span>
-                <div>
-                  <div className="tk-pkg-name">{r.id}</div>
-                  {r.output ? (
-                    <div className="tk-pkg-id tk-mono">{r.output}</div>
-                  ) : null}
-                </div>
-                <span />
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-
-      {changed.length > 0 && (
-        <>
-          <h3 className="tk-h3" style={{ marginTop: 26 }}>
-            {m.undoHeading}
-          </h3>
-          <div className="tk-pkglist">
-            {changed.map((c) => (
-              <div key={c.id} className="tk-pkg">
-                <span />
-                <div>
-                  <div className="tk-pkg-name">{c.id}</div>
-                </div>
-                <button
-                  type="button"
-                  className="tk-btn tk-btn-sm"
-                  disabled={busy}
-                  onClick={() => restore(c.id, c.mode)}
-                >
-                  {m.restore}
-                </button>
-              </div>
-            ))}
-          </div>
-          <div className="tk-scanner-bar">
-            <button
-              type="button"
-              className="tk-btn tk-btn-sm"
-              disabled={busy}
-              onClick={restoreAll}
-            >
-              {m.restoreAll}
-            </button>
-          </div>
-        </>
       )}
     </div>
   );
