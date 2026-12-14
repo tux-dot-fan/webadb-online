@@ -128,6 +128,9 @@ const LATIN_ALLOWLIST = [
   // Platform vocabulary that has no good translation.
   "SIM",
   "SELinux",
+  // Root is the name of the privilege, not a stray English word.
+  "Root",
+  "root",
   "Magisk",
   // The `ro.` property prefix.
   "ro",

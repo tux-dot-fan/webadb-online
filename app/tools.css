@@ -2028,3 +2028,79 @@
 .tk-editor-backup {
   margin-top: 14px;
 }
+
+/* ── The root-mode switch ─────────────────────────────────────────────── */
+
+/*
+ * The switch is in the chrome, next to the theme toggle, because root
+ * mode belongs to the session rather than to a panel: it changes what
+ * every shell command does, for every tool.
+ */
+.tk-root-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tk-root-toggle.is-plain {
+  flex-wrap: wrap;
+}
+
+.tk-root-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--tk-border-strong);
+  background: var(--tk-surface);
+  color: var(--tk-text-dim);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 560;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.tk-root-btn:hover {
+  color: var(--tk-text);
+  border-color: var(--tk-accent);
+}
+
+.tk-root-btn:disabled,
+.tk-root-btn.is-disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.tk-root-btn.is-disabled:hover {
+  color: var(--tk-text-dim);
+  border-color: var(--tk-border-strong);
+}
+
+.tk-root-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tk-text-faint);
+  flex: none;
+  transition: background 0.15s ease;
+}
+
+.tk-root-btn.is-on {
+  color: var(--tk-on-accent);
+  background: var(--tk-accent);
+  border-color: var(--tk-accent);
+}
+
+.tk-root-btn.is-on .tk-root-dot {
+  background: var(--tk-on-accent);
+}
+
+.tk-root-message {
+  font-size: 12.5px;
+  color: var(--tk-text-faint);
+  max-width: 34ch;
+}

@@ -19,7 +19,9 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
+import type { ToolsMessages } from "@/lib/tools/messages";
 import { applyTheme, resolveTheme, type Theme } from "@/lib/theme";
+import { RootModeToggle } from "@/components/tools/RootModeToggle";
 import {
   localizedToolPath,
   localizedIndexPath,
@@ -36,6 +38,8 @@ export interface ToolsChromeProps {
   themeLightLabel: string;
   /** Tooltip for the theme toggle in dark mode. */
   themeDarkLabel: string;
+  /** The root-mode switch's messages. */
+  rootMessages: ToolsMessages["common"]["root"];
   /** The section's name, shown next to the brand mark. */
   sectionName: string;
   /** Link back to the main WebADB app. */
@@ -55,6 +59,7 @@ export function ToolsChrome({
   languageLabel,
   themeLightLabel,
   themeDarkLabel,
+  rootMessages,
   sectionName,
   backToAppLabel,
   blogLabel,
@@ -127,6 +132,11 @@ export function ToolsChrome({
             </a>
           ))}
         </div>
+
+        {/* Root mode is a property of the session, so it sits in the
+            chrome: it applies to every tool, not just the one on
+            screen. */}
+        <RootModeToggle messages={rootMessages} variant="compact" />
 
         <button
           type="button"

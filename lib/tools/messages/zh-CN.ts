@@ -654,6 +654,13 @@ export const zhCN: ToolsMessages = {
     language: "语言",
     themeDark: "切换到深色主题",
     themeLight: "切换到浅色主题",
+    root: {
+      label: "Root",
+      off: "root 未开启",
+      on: "root 已开启",
+      asking: "正在请求手机授权…",
+      unavailable: "这台手机无法获取 root",
+    },
     sectionName: "WebADB 工具",
   },
 };

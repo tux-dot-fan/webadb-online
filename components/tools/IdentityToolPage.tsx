@@ -176,7 +176,7 @@ export function IdentityToolPage({ locale, messages }: IdentityToolPageProps) {
 
       {/* ── The editor ───────────────────────────────────────────────── */}
       <section className="tk-section" id="edit">
-        <IdentityEditor locale={locale} messages={m} />
+        <IdentityEditor locale={locale} messages={m} common={messages.common} />
       </section>
 
       {/* ── What it can and cannot do ────────────────────────────────── */}

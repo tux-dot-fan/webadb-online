@@ -502,6 +502,19 @@ export interface CommonMessages {
   themeLight: string;
   /** The section's own name, used in the header. */
   sectionName: string;
+  /** The root-mode switch. */
+  root: {
+    /** The name of the switch. */
+    label: string;
+    /** The state when root is off. */
+    off: string;
+    /** The state when root is on. */
+    on: string;
+    /** The state while the phone is being asked. */
+    asking: string;
+    /** Shown when the phone cannot grant root at all. */
+    unavailable: string;
+  };
 }
 
 export interface ToolsMessages {

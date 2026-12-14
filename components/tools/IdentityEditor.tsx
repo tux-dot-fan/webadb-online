@@ -54,10 +54,13 @@ import {
   type IdentityValues,
 } from "@/lib/tools/identity";
 import { trackToolEvent } from "@/lib/tools/posthog";
+import { RootModeToggle } from "@/components/tools/RootModeToggle";
 
 export interface IdentityEditorProps {
   locale: Locale;
   messages: ToolsMessages["identity"];
+  /** The shared messages, for the root-mode switch. */
+  common: ToolsMessages["common"];
 }
 
 /** The state of one field's write. */
@@ -66,7 +69,11 @@ interface FieldState {
   message?: string;
 }
 
-export function IdentityEditor({ locale, messages: m }: IdentityEditorProps) {
+export function IdentityEditor({
+  locale,
+  messages: m,
+  common,
+}: IdentityEditorProps) {
   const [state, setState] = useState<ConnectionState>({ kind: "disconnected" });
   const [current, setCurrent] = useState<IdentityValues | null>(null);
   const [draft, setDraft] = useState<IdentityValues>({});
@@ -463,6 +470,10 @@ export function IdentityEditor({ locale, messages: m }: IdentityEditorProps) {
             <span className="tk-pill tk-pill-ok">{m.editor.resetpropOn}</span>
           )}
           {!isRoot && <span className="tk-pill">{m.editor.rootOff}</span>}
+          {/* The switch is here as well as in the chrome: the message
+              that says "this needs root" is the place the user looks
+              for the thing that turns root on. */}
+          {!isRoot && <RootModeToggle messages={common.root} />}
         </div>
       )}
 

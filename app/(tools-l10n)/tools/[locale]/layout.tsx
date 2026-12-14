@@ -79,6 +79,7 @@ export default async function ToolsLocaleLayout({
           languageLabel={messages.common.language}
           themeLightLabel={messages.common.themeLight}
           themeDarkLabel={messages.common.themeDark}
+          rootMessages={messages.common.root}
           sectionName={messages.common.sectionName}
           backToAppLabel={messages.common.backToApp}
           blogLabel={messages.common.blog}

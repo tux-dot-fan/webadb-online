@@ -662,6 +662,13 @@ export const ja: ToolsMessages = {
     language: "言語",
     themeDark: "ダークテーマに切り替え",
     themeLight: "ライトテーマに切り替え",
+    root: {
+      label: "Root",
+      off: "root オフ",
+      on: "root オン",
+      asking: "端末に確認中…",
+      unavailable: "この端末では root を取得できません",
+    },
     sectionName: "WebADB ツール",
   },
 };

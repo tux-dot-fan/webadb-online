@@ -666,6 +666,13 @@ export const en: ToolsMessages = {
     language: "Language",
     themeDark: "Switch to dark theme",
     themeLight: "Switch to light theme",
+    root: {
+      label: "Root",
+      off: "root off",
+      on: "root on",
+      asking: "asking the phone…",
+      unavailable: "this phone cannot grant root",
+    },
     sectionName: "WebADB Tools",
   },
 };
