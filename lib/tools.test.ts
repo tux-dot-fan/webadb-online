@@ -128,6 +128,22 @@ const LATIN_ALLOWLIST = [
   // Platform vocabulary that has no good translation.
   "SIM",
   "SELinux",
+  // The property service's own vocabulary.
+  "getprop",
+  "setprop",
+  "setenforce",
+  "permissive",
+  "enforcing",
+  "disabled",
+  "bootloader",
+  "read-write",
+  "verified boot",
+  // Phrases before their parts, so the shorter word does not eat half
+  // of the longer one.
+  "Read-only property",
+  "persistent_properties",
+  "persist",
+  "bluetooth",
   // Root is the name of the privilege, not a stray English word.
   "Root",
   "root",
@@ -136,6 +152,21 @@ const LATIN_ALLOWLIST = [
   "ro",
   "build",
   "prop",
+  // Words that only appear inside paths and property names.
+  "system_ext",
+  "system",
+  "product",
+  "vendor",
+  "odm",
+  "ext",
+  "etc",
+  "data",
+  "property",
+  "properties",
+  "persistent",
+  "operator",
+  "alpha",
+  "boot",
   // Paths that appear in the copy, e.g. /data/local/tmp/webadb/.
   "local",
   "tmp",

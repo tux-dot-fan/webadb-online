@@ -29,11 +29,22 @@
  * resolve the `@/` path alias for a file that imports it.
  */
 
+/**
+ * How dangerous a tool is.
+ *
+ * `safe` only reads. `caution` writes to files but not to the system.
+ * `danger` changes how the phone behaves — the system properties, the
+ * security policy — and the pages that use it say so at the top.
+ */
+export type ToolRisk = "safe" | "caution" | "danger";
+
 export interface ToolEntry {
   /** Stable id, used in analytics events and as the React key. */
   id: string;
   /** Site-absolute English path, with a trailing slash. */
   path: string;
+  /** How dangerous the tool is. */
+  risk: ToolRisk;
 }
 
 /** The tools index. */
@@ -54,14 +65,22 @@ export const TOOLS: readonly ToolEntry[] = [
   {
     id: "uninstall-preinstalled-apps",
     path: "/tools/uninstall-preinstalled-apps/",
+    risk: "caution",
   },
   {
     id: "export-messages",
     path: "/tools/export-messages/",
+    risk: "safe",
   },
   {
     id: "identity-editor",
     path: "/tools/identity-editor/",
+    risk: "danger",
+  },
+  {
+    id: "property-lab",
+    path: "/tools/property-lab/",
+    risk: "danger",
   },
 ];
 

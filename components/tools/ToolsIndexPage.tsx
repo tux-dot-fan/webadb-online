@@ -115,7 +115,12 @@ export function ToolsIndexPage({ locale, messages }: ToolsIndexPageProps) {
                     {copy?.name ?? m.toolName}
                   </h3>
                   <p className="tk-tool-summary">{copy?.summary ?? m.toolSummary}</p>
-                  <span className="tk-tool-go">{m.openTool} →</span>
+                  <span className="tk-tool-foot">
+                    <span className={`tk-risk tk-risk-${tool.risk}`}>
+                      {messages.common.risk[tool.risk]}
+                    </span>
+                    <span className="tk-tool-go">{m.openTool} →</span>
+                  </span>
                 </Link>
               </article>
             );

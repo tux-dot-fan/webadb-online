@@ -37,7 +37,12 @@ export const en: ToolsMessages = {
           "Read and change what your phone says it is — model, brand, Android ID, serial number, Bluetooth name and carrier — with a backup taken before anything changes.",
         short: "Identity editor",
       },
-    },
+      "property-lab": {
+        name: "Device property lab",
+        summary:
+          "Browse every system property, search them, edit the ones that can be changed, back up and restore build.prop, and look at the SELinux mode.",
+        short: "Property lab",
+      },    },
     navHeading: "Features",
     openTool: "Open the tool",
     moreHeading: "More tools are on the way",
@@ -660,12 +665,175 @@ export const en: ToolsMessages = {
     },
   },
 
+  props: {
+    metaTitle: "Device property lab",
+    metaDescription:
+      "Browse every Android system property, search them, edit the ones that can be changed, back up and restore build.prop, and look at the SELinux mode — all from the browser.",
+    title: "Every property the phone has",
+    lead: "getprop knows a few hundred things about your phone: the model, the carrier, the radio, the build, the sensors, a dozen settings nobody has a name for. This tool lists them all, lets you search them, and lets you change the ones that can be changed.",
+    badges: {
+      danger: "Dangerous",
+      readOnly: "Read-only ones are marked",
+      backup: "build.prop is backed up first",
+    },
+    warning: {
+      heading: "Changing a system property can break the phone",
+      body: "Some of these properties are what the phone uses to know what it is and what it can do. Read this before you change one.",
+      items: [
+        "The ro.* properties cannot be changed while the phone is running. The property service loads them once, at boot, and then refuses. Trying to set one fails with “Read-only property”.",
+        "The persist.* properties are written to disk, so they survive a reboot. Everything else is gone when the phone restarts.",
+        "The carrier properties are written by the telephony stack, which overwrites them when the SIM registers.",
+        "The SELinux switch turns off the kernel's own security checks. In permissive mode anything that gets hold of the phone can do much more than it should.",
+        "A property that a vendor tool or a bootloader checks can stop the phone booting, or stop an update installing.",
+      ],
+    },
+    how: {
+      heading: "How it works",
+      lead: "Read the properties, search them, change the one you want.",
+      steps: [
+        {
+          title: "Read everything",
+          body: "One getprop call gives every property the phone has. The list is shown in a scrollable window with a search box over both the names and the values.",
+        },
+        {
+          title: "Search for what you need",
+          body: "The search matches anywhere in the name or the value, so “bluetooth” finds the properties that mention it whether they are named after it or hold it.",
+        },
+        {
+          title: "Change it, and check",
+          body: "Editing writes the value and reads it straight back. A write the phone refused is reported as a failure with the phone's own words.",
+        },
+      ],
+    },
+    properties: {
+      heading: "The properties",
+      lead: "Everything getprop knows. The read-only ones are marked, because the phone will not let them be changed while it is running.",
+      connect: "Connect a phone",
+      connectHint: "Connect over USB to read the phone's properties.",
+      readAll: "Read all properties",
+      reading: "Reading…",
+      search: "Search the names and the values",
+      count: "{shown} of {total} properties",
+      keyColumn: "Name",
+      valueColumn: "Value",
+      kindColumn: "Kind",
+      kindLabels: {
+        "read-only": "read-only",
+        persistent: "persistent",
+        volatile: "until reboot",
+      },
+      kindHints: {
+        "read-only": "Loaded once at boot. setprop refuses to change it.",
+        persistent: "Written to disk, so it survives a reboot.",
+        volatile: "Lives in memory only, and is gone after a reboot.",
+      },
+      readOnly: "cannot be set",
+      edit: "Edit",
+      save: "Save",
+      cancel: "Cancel",
+      written: "Changed",
+      failed: "Failed",
+    },
+    buildProp: {
+      heading: "build.prop",
+      lead: "The files the boot properties came from. Backing them up is the only way back if a change goes wrong.",
+      paths:
+        "Checked: /system/build.prop, /system/product/build.prop, /system/vendor/build.prop, /system/odm/etc/build.prop and /system_ext/etc/build.prop. The phone's own partition layout decides which of them exist.",
+      backup: "Back up build.prop",
+      backingUp: "Backing up…",
+      restore: "Restore the backup",
+      restoring: "Restoring…",
+      backupWritten: "Backup written to {path} on the phone.",
+      noBackup: "There is no backup to restore.",
+      readPersistent: "Show the persistent properties",
+      persistentCount: "Properties written to disk:",
+    },
+    selinux: {
+      heading: "SELinux",
+      lead: "The security mode the kernel is running in.",
+      danger:
+        "SELinux is the kernel's own rulebook. Permissive mode keeps enforcing but only logs what it would have stopped; disabled mode stops enforcing entirely. Either way the phone is easier to attack, and some malware looks for exactly this.",
+      read: "Read the mode",
+      toPermissive: "Switch to permissive",
+      toEnforcing: "Switch to enforcing",
+      needsRoot: "Changing the mode needs a root shell. The root switch is at the top of the property panel.",
+      confirmBody:
+        "Turn SELinux to permissive? This is the setting that stops misbehaving apps from doing what they should not. Turn it back on when you are done.",
+      confirmYes: "Yes, turn it off",
+      confirmNo: "No, leave it alone",
+      notApplied: "The phone did not change: it wanted {wanted}, and reports {after}.",
+    },
+    limits: {
+      heading: "What this can and cannot do",
+      lead: "The honest version.",
+      items: [
+        {
+          title: "Read-only properties stay read-only",
+          body: "The ro.* properties are what identify the phone and its hardware. The property service refuses to change them while the phone is running, and this tool does not pretend otherwise. The identity editor changes them the only way they can be changed: in build.prop, with a reboot.",
+        },
+        {
+          title: "A property that is not persistent is gone after a reboot",
+          body: "Only the persist.* properties are written to /data/property/persistent_properties. Everything else lives in memory and is forgotten when the phone restarts.",
+        },
+        {
+          title: "The carrier properties are not yours to keep",
+          body: "The telephony stack writes gsm.operator.alpha whenever the SIM registers, so a change there is usually undone within a minute.",
+        },
+        {
+          title: "The SELinux switch needs root",
+          body: "setenforce is only allowed for root. The phone also has to allow it: some vendors lock the mode down so that it cannot be changed at all, and some need the phone to be rebooted into the mode they want.",
+        },
+        {
+          title: "Restoring build.prop needs a remountable partition",
+          body: "Writing to /system means mounting it read-write, which a phone with a read-only system partition or verified boot refuses. The tool reports the refusal rather than pretending the restore worked.",
+        },
+      ],
+    },
+    faq: {
+      heading: "Questions",
+      lead: "The ones worth reading first.",
+      items: [
+        {
+          q: "Why does a property say it is read-only?",
+          a: "Because the property service loaded it once at boot and now refuses to change it. The ro.* prefix marks those. Changing one means changing the file it came from — build.prop — and rebooting, which is what the identity editor does.",
+        },
+        {
+          q: "How do I know whether a change will survive a reboot?",
+          a: "The persist.* properties are written to /data/property/persistent_properties by the property service, and everything else is forgotten. The tool can show you that file, which is the truth rather than the promise.",
+        },
+        {
+          q: "Is it safe to turn SELinux off?",
+          a: "Not really. Permissive mode is what people use when an app misbehaves and they want to see why. It leaves the phone in a state where anything that gets hold of it can do much more than it should, and it stays that way until you turn it back. Use it to diagnose, then put it back.",
+        },
+        {
+          q: "Can this tool brick my phone?",
+          a: "Changing a property in memory cannot — the phone reboots and forgets it. Restoring build.prop could, if the file is written badly, which is why the backup is taken before anything is touched and the file is patched rather than replaced.",
+        },
+        {
+          q: "What is the difference between this and the identity editor?",
+          a: "The identity editor changes the properties that make up the phone's identity — model, brand, serial — and it does it properly, through build.prop, with a backup and a reboot. This one is the lab: it shows everything, including the hundreds of properties nobody has a name for, and edits the ones that can be edited live.",
+        },
+      ],
+    },
+    closing: {
+      heading: "Read first, change second",
+      body: "Reading the properties changes nothing, and it shows you exactly what is on the phone right now.",
+      primary: "Open the lab",
+      secondary: "Back to the tools list",
+    },
+  },
+
   common: {
     backToApp: "Back to WebADB",
     blog: "Blog",
     language: "Language",
     themeDark: "Switch to dark theme",
     themeLight: "Switch to light theme",
+    risk: {
+      safe: "Safe",
+      caution: "Careful",
+      danger: "Dangerous",
+    },
     root: {
       label: "Root",
       off: "root off",

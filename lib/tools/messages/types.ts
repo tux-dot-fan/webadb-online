@@ -489,6 +489,70 @@ export interface IdentityMessages {
   closing: { heading: string; body: string; primary: string; secondary: string };
 }
 
+/** The device property lab. */
+export interface PropsMessages {
+  metaTitle: string;
+  metaDescription: string;
+  title: string;
+  lead: string;
+  badges: { danger: string; readOnly: string; backup: string };
+  warning: { heading: string; body: string; items: string[] };
+  how: { heading: string; lead: string; steps: { title: string; body: string }[] };
+  /** The property browser. */
+  properties: {
+    heading: string;
+    lead: string;
+    connect: string;
+    connectHint: string;
+    readAll: string;
+    reading: string;
+    search: string;
+    count: string;
+    keyColumn: string;
+    valueColumn: string;
+    kindColumn: string;
+    kindLabels: Record<"read-only" | "persistent" | "volatile", string>;
+    kindHints: Record<"read-only" | "persistent" | "volatile", string>;
+    readOnly: string;
+    edit: string;
+    save: string;
+    cancel: string;
+    written: string;
+    failed: string;
+  };
+  /** The build.prop backup. */
+  buildProp: {
+    heading: string;
+    lead: string;
+    paths: string;
+    backup: string;
+    backingUp: string;
+    restore: string;
+    restoring: string;
+    backupWritten: string;
+    noBackup: string;
+    readPersistent: string;
+    persistentCount: string;
+  };
+  /** The SELinux panel. */
+  selinux: {
+    heading: string;
+    lead: string;
+    danger: string;
+    read: string;
+    toPermissive: string;
+    toEnforcing: string;
+    needsRoot: string;
+    confirmBody: string;
+    confirmYes: string;
+    confirmNo: string;
+    notApplied: string;
+  };
+  limits: { heading: string; lead: string; items: { title: string; body: string }[] };
+  faq: { heading: string; lead: string; items: { q: string; a: string }[] };
+  closing: { heading: string; body: string; primary: string; secondary: string };
+}
+
 export interface CommonMessages {
   /** Link back to the main app. */
   backToApp: string;
@@ -502,6 +566,8 @@ export interface CommonMessages {
   themeLight: string;
   /** The section's own name, used in the header. */
   sectionName: string;
+  /** How dangerous each tool is. */
+  risk: { safe: string; caution: string; danger: string };
   /** The root-mode switch. */
   root: {
     /** The name of the switch. */
@@ -522,5 +588,6 @@ export interface ToolsMessages {
   uninstall: UninstallMessages;
   export: ExportMessages;
   identity: IdentityMessages;
+  props: PropsMessages;
   common: CommonMessages;
 }

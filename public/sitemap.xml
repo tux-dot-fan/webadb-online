@@ -394,6 +394,11 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://webadb.online/tools/property-lab/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://webadb.online/tools/zh-CN/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
@@ -414,6 +419,11 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://webadb.online/tools/zh-CN/property-lab/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
     <loc>https://webadb.online/tools/ja/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
@@ -430,6 +440,11 @@
   </url>
   <url>
     <loc>https://webadb.online/tools/ja/identity-editor/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://webadb.online/tools/ja/property-lab/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>

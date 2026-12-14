@@ -63,6 +63,7 @@ export function ToolsShell({ locale, messages, children }: ToolsShellProps) {
       id: tool.id,
       href: localizedToolPath(tool.path, locale),
       label: copy?.short ?? copy?.name ?? tool.id,
+      risk: tool.risk,
       active: tool.id === activeId,
     };
   });
@@ -80,6 +81,13 @@ export function ToolsShell({ locale, messages, children }: ToolsShellProps) {
                 className={`tk-nav-item${item.active ? " is-active" : ""}`}
                 aria-current={item.active ? "page" : undefined}
               >
+                {item.risk !== "safe" && (
+                  <span
+                    className={`tk-nav-risk tk-risk-${item.risk}`}
+                    aria-hidden="true"
+                    title={messages.common.risk[item.risk]}
+                  />
+                )}
                 {item.label}
               </Link>
             </li>

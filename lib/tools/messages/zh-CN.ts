@@ -37,7 +37,12 @@ export const zhCN: ToolsMessages = {
           "读取并修改手机对外声称的身份——机型、品牌、Android ID、序列号、蓝牙名和运营商——改之前自动备份原值。",
         short: "身份编辑器",
       },
-    },
+      "property-lab": {
+        name: "设备属性实验室",
+        summary:
+          "浏览全部系统属性，搜索、编辑其中改得了的，备份与还原 build.prop，查看 SELinux 模式。",
+        short: "属性实验室",
+      },    },
     navHeading: "功能",
     openTool: "打开工具",
     moreHeading: "后面还会有更多工具",
@@ -648,12 +653,175 @@ export const zhCN: ToolsMessages = {
     },
   },
 
+  props: {
+    metaTitle: "设备属性实验室",
+    metaDescription:
+      "浏览手机上的全部安卓系统属性，搜索、编辑其中可以改的，备份与还原 build.prop，查看 SELinux 模式——全部在浏览器里完成。",
+    title: "手机身上所有的属性",
+    lead: "getprop 知道关于你手机的几百件事：型号、运营商、无线电、版本、传感器，还有一堆没人起得出名字的设置。这个工具把它们全列出来，可以搜索，也可以改那些改得了的。",
+    badges: {
+      danger: "危险",
+      readOnly: "只读的会标出来",
+      backup: "build.prop 先备份",
+    },
+    warning: {
+      heading: "改系统属性可能弄坏手机",
+      body: "这些属性里有一部分，是手机用来知道自己是什么、能做什么的。动手之前请先读完这段。",
+      items: [
+        "ro.* 属性在手机运行时根本改不了。属性服务开机时读一次之后就锁死了，setprop 会直接报 “Read-only property”。",
+        "persist.* 属性会写到磁盘，重启后还在。其他属性手机一重启就没了。",
+        "运营商相关的属性是通信栈写的，SIM 卡一注册就会覆盖掉。",
+        "SELinux 开关关掉的是内核自己的安全检查。设成宽松模式之后，任何拿到手机的东西能做的远不止它该做的。",
+        "有些厂商工具或 bootloader 会检查特定属性，值不对可能让手机开不了机，或者系统更新装不上。",
+      ],
+    },
+    how: {
+      heading: "怎么用",
+      lead: "读取属性、搜索、改掉你要改的那一个。",
+      steps: [
+        {
+          title: "一次读完",
+          body: "一条 getprop 命令就能拿到手机所有的属性。列表放在一个可滚动的窗口里，搜索框同时搜名字和值。",
+        },
+        {
+          title: "搜你需要的那个",
+          body: "搜索匹配名字或值里的任意一段，所以搜 “bluetooth” 既能找到名字里带它的，也能找到值里写着它的。",
+        },
+        {
+          title: "改完立刻核对",
+          body: "写入之后立刻读回来核对。手机拒绝的写入会带着手机自己的原话报成失败。",
+        },
+      ],
+    },
+    properties: {
+      heading: "属性列表",
+      lead: "getprop 知道的一切。只读的那些会标出来，因为手机运行时不会让改它们。",
+      connect: "连接手机",
+      connectHint: "通过 USB 连接，读取手机上的属性。",
+      readAll: "读取全部属性",
+      reading: "正在读取…",
+      search: "搜索名字和值",
+      count: "共 {total} 个，显示 {shown} 个",
+      keyColumn: "名字",
+      valueColumn: "值",
+      kindColumn: "类型",
+      kindLabels: {
+        "read-only": "只读",
+        persistent: "持久",
+        volatile: "重启前有效",
+      },
+      kindHints: {
+        "read-only": "开机时读一次就锁死，setprop 改不了。",
+        persistent: "会写到磁盘，重启后还在。",
+        volatile: "只存在内存里，重启就没了。",
+      },
+      readOnly: "改不了",
+      edit: "编辑",
+      save: "保存",
+      cancel: "取消",
+      written: "已修改",
+      failed: "失败",
+    },
+    buildProp: {
+      heading: "build.prop",
+      lead: "开机属性来自的那些文件。备份它们是出问题时唯一的退路。",
+      paths:
+        "会检查：/system/build.prop、/system/product/build.prop、/system/vendor/build.prop、/system/odm/etc/build.prop 和 /system_ext/etc/build.prop。手机自己的分区结构决定哪些存在。",
+      backup: "备份 build.prop",
+      backingUp: "正在备份…",
+      restore: "还原备份",
+      restoring: "正在还原…",
+      backupWritten: "备份已写入手机的 {path}。",
+      noBackup: "没有可以还原的备份。",
+      readPersistent: "查看持久属性",
+      persistentCount: "已写入磁盘的属性：",
+    },
+    selinux: {
+      heading: "SELinux",
+      lead: "内核当前运行的安全模式。",
+      danger:
+        "SELinux 是内核自己的规矩。宽松模式照样会拦，但只记录不拦截；完全关闭则一点都不拦。无论哪种，手机都更容易被攻击，而且有些专门干坏事的程序就是冲着这个来的。",
+      read: "读取模式",
+      toPermissive: "切到宽松",
+      toEnforcing: "切到强制",
+      needsRoot: "切换模式需要 root shell。root 开关在属性面板的上方。",
+      confirmBody:
+        "要把 SELinux 切成宽松吗？这正是拦住那些行为不正常的应用的开关。用完记得切回去。",
+      confirmYes: "是，关掉它",
+      confirmNo: "不，别动",
+      notApplied: "手机没有改：想要 {wanted}，现在报的是 {after}。",
+    },
+    limits: {
+      heading: "这个工具能做什么，不能做什么",
+      lead: "先说清楚。",
+      items: [
+        {
+          title: "只读属性就是只读",
+          body: "ro.* 属性是手机和硬件的身份标识。属性服务在运行时拒绝修改，这个工具不会假装能改。身份编辑器改它们用的是唯一可行的办法：改 build.prop，然后重启。",
+        },
+        {
+          title: "不是持久属性，重启就没",
+          body: "只有 persist.* 属性会写进 /data/property/persistent_properties。其他属性只在内存里，手机一重启就忘了。",
+        },
+        {
+          title: "运营商属性不归你保管",
+          body: "通信栈每次 SIM 卡注册都会写 gsm.operator.alpha，这里的改动通常一分钟内就被冲掉。",
+        },
+        {
+          title: "SELinux 开关需要 root",
+          body: "setenforce 只允许 root 执行。手机本身也可能不让改：有些厂商把它锁死，有些则要求先重启到某个模式。",
+        },
+        {
+          title: "还原 build.prop 需要能重新挂载的分区",
+          body: "写 /system 意味着把它挂成可写，只读系统分区或者带验证启动的手机会拒绝。工具会如实报告拒绝，不会假装还原成功。",
+        },
+      ],
+    },
+    faq: {
+      heading: "常见问题",
+      lead: "动手之前值得先读的几条。",
+      items: [
+        {
+          q: "为什么有的属性标着只读？",
+          a: "因为属性服务开机时读了一次之后就锁死了，ro.* 前缀就是标记。要改只能改它来自的文件——build.prop——然后重启，身份编辑器走的就是这条路。",
+        },
+        {
+          q: "怎么知道一个改动能不能撑过重启？",
+          a: "persist.* 属性会由属性服务写进 /data/property/persistent_properties，其他都会被忘掉。工具可以把那个文件显示出来，那是事实，不是承诺。",
+        },
+        {
+          q: "关掉 SELinux 安全吗？",
+          a: "不太安全。宽松模式通常是在某个应用行为异常时用来查原因的。它会让手机处于一种任何拿到它的东西都能做更多事的状态，而且会一直这样直到你切回去。当诊断用可以，用完记得切回。",
+        },
+        {
+          q: "这个工具能把手机变砖吗？",
+          a: "改内存里的属性不会，手机一重启就忘了。还原 build.prop 可能会，如果文件写坏了，所以备份一定在动手之前做，而且文件是打补丁而不是整份替换。",
+        },
+        {
+          q: "这和身份编辑器有什么区别？",
+          a: "身份编辑器改的是构成手机身份的那几个属性——机型、品牌、序列号——而且改得彻底，走 build.prop，带备份和重启。这个是实验室：几百个属性全给你看，包括那些没人起得出名字的，并且能改那些当场就能改的。",
+        },
+      ],
+    },
+    closing: {
+      heading: "先读，再改",
+      body: "读取属性不会改任何东西，只是让你看清楚手机上现在到底是什么样。",
+      primary: "打开实验室",
+      secondary: "回到工具列表",
+    },
+  },
+
   common: {
     backToApp: "返回 WebADB",
     blog: "博客",
     language: "语言",
     themeDark: "切换到深色主题",
     themeLight: "切换到浅色主题",
+    risk: {
+      safe: "安全",
+      caution: "谨慎",
+      danger: "危险",
+    },
     root: {
       label: "Root",
       off: "root 未开启",
