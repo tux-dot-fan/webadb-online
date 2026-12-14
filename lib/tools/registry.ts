@@ -59,6 +59,10 @@ export const TOOLS: readonly ToolEntry[] = [
     id: "export-messages",
     path: "/tools/export-messages/",
   },
+  {
+    id: "identity-editor",
+    path: "/tools/identity-editor/",
+  },
 ];
 
 /**

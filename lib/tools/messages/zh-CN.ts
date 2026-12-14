@@ -31,6 +31,12 @@ export const zhCN: ToolsMessages = {
           "把微信聊天、短信和通话记录从手机导出成 CSV、JSON 或文本——读取和解密都在你自己的浏览器里完成。",
         short: "导出消息",
       },
+      "identity-editor": {
+        name: "设备身份编辑器",
+        summary:
+          "读取并修改手机对外声称的身份——机型、品牌、Android ID、序列号、蓝牙名和运营商——改之前自动备份原值。",
+        short: "身份编辑器",
+      },
     },
     navHeading: "功能",
     openTool: "打开工具",
@@ -463,6 +469,181 @@ export const zhCN: ToolsMessages = {
       heading: "插上手机，看看里面到底有什么",
       body: "只要点一下，而且第一次导出通常比你以为的多得多。",
       primary: "打开工具",
+      secondary: "回到工具列表",
+    },
+  },
+
+  identity: {
+    metaTitle: "设备身份编辑器",
+    metaDescription:
+      "读取并修改安卓手机对外声称的身份信息——机型、品牌、厂商、Android ID、序列号、蓝牙名和运营商——修改前自动备份原值与 build.prop。",
+    title: "改掉手机对外的身份",
+    lead: "型号、品牌、Android ID、序列号——这些信息手机都存着，也都能改。这个工具把它们读出来让你改，改错了还能一键还原。",
+    promise:
+      "每次修改前都会先备份，每写一次都会读回来确认。不会在没有备份的情况下改动任何东西，也不会把没生效的改动报告成成功。",
+    badges: {
+      backup: "先备份再修改",
+      verifiable: "每次写入都校验",
+      reversible: "一键还原",
+    },
+    warning: {
+      heading: "这可能导致手机上的应用出问题",
+      body: "这一页上的值就是手机用来标识自己的方式，有些软件靠它决定要不要正常工作。动手之前请先读完这段。",
+      items: [
+        "Google Play 服务会核对机型和版本指纹。改了之后，Play 服务可能无法工作、无法登录，甚至无法安装任何应用。",
+        "银行和支付类应用会核对机型、指纹和 Android ID。机型对不上，它们可能直接拒绝启动。",
+        "有些应用靠序列号找授权或已保存的状态。序列号一变，手机就被当成新设备，可能要求重新登录。",
+        "有些运营商会根据机型决定启用哪些频段和功能。机型写错可能直接没有信号。",
+        "和真实硬件对不上的指纹可能触发安全检查，导致手机开不了机，或者系统更新装不上。",
+      ],
+    },
+    how: {
+      heading: "怎么用",
+      lead: "读取、修改、应用。备份在中间，改任何东西之前就完成。",
+      steps: [
+        {
+          title: "读取手机",
+          body: "工具会把八个值和 build.prop 文件都读出来。这一步不写入任何东西，也不需要 root。",
+        },
+        {
+          title: "改你想要的字段",
+          body: "改你关心的字段。需要 root 的字段会标出来，手机不给 root 的时候工具会明确告诉你。",
+        },
+        {
+          title: "应用前先备份",
+          body: "当前的值和 build.prop 文件会先复制到 /data/local/tmp/webadb/，然后才开始改，改完再读回来核对。",
+        },
+      ],
+    },
+    editor: {
+      heading: "身份字段",
+      lead: "读取手机、修改字段、应用。读到之前表单是空的。",
+      connect: "连接手机",
+      connectHint: "通过 USB 连接，读取手机当前的身份信息。",
+      read: "读取手机",
+      reading: "正在读取…",
+      rootOn: "root shell",
+      rootOff: "无 root",
+      resetpropOn: "可用 resetprop",
+      apply: "应用修改",
+      applying: "正在应用…",
+      restore: "还原备份",
+      restoring: "正在还原…",
+      restored: "原值已经恢复。",
+      downloadBackup: "下载备份文件",
+      backupWritten: "备份已写入手机的 {path}。",
+      rebootNeeded: "有些改动要重启后才生效。在那之前手机里的还是旧值。",
+      unchanged: "没有改动",
+      emptyValue: "留空了，所以没有改动。",
+      needsRoot: "这个值需要 root shell。请打开 root 模式后重新读取手机。",
+      needsRootTag: "需要 root",
+      notApplied: "手机接受了写入，但没有回报新的值。",
+      notInBuildProp: "手机的 build.prop 里没有这个属性，没有可以改的地方。",
+      noBackup: "没有可以还原的备份。",
+      fields: {
+        device: {
+          name: "机型代号",
+          placeholder: "例如 raven",
+          hint: "内部代号，有些应用会按它匹配。",
+        },
+        brand: {
+          name: "品牌",
+          placeholder: "例如 google",
+          hint: "桌面和设置里显示的品牌。",
+        },
+        manufacturer: {
+          name: "厂商",
+          placeholder: "例如 Google",
+          hint: "",
+        },
+        model: {
+          name: "型号",
+          placeholder: "例如 Pixel 6 Pro",
+          hint: "盒子上印的名字，也是蓝牙名的兜底。",
+        },
+        androidId: {
+          name: "Android ID",
+          placeholder: "16 位十六进制",
+          hint: "按应用和用户唯一。很多应用要重启后才读到新值。",
+        },
+        serial: {
+          name: "序列号",
+          placeholder: "例如 1A231FDEB0031",
+          hint: "硬件序列号。改了会让应用把手机当成新设备。",
+        },
+        bluetoothName: {
+          name: "蓝牙名",
+          placeholder: "例如 Pixel 6 Pro",
+          hint: "别的设备扫描时看到的名字。",
+        },
+        operator: {
+          name: "运营商",
+          placeholder: "例如 三星",
+          hint: "SIM 卡注册时通信栈会把自己的值写回来。",
+        },
+      },
+      results: {
+        ok: "已修改",
+        failed: "失败",
+        skipped: "已跳过",
+      },
+    },
+    limits: {
+      heading: "这个工具能做什么，不能做什么",
+      lead: "先把话说清楚，免得做到一半才发现。",
+      items: [
+        {
+          title: "设置里的值不需要 root",
+          body: "Android ID 和蓝牙名存在设置数据库里，shell 用户有权写入。运营商名是运行时属性，SELinux 可能拒绝。",
+        },
+        {
+          title: "机型、品牌和序列号需要 root",
+          body: "ro.* 属性在开机后就是只读的。要改只能重写 build.prop 后重启，或者用 Magisk 的 resetprop 在内存里覆盖。",
+        },
+        {
+          title: "resetprop 撑不过重启",
+          body: "resetprop 只对当前运行的系统有效。手机一重启就恢复成 build.prop 里的值，除非把这个覆盖做成 Magisk 模块。",
+        },
+        {
+          title: "新手机可能拒绝重新挂载",
+          body: "改 build.prop 需要把分区挂成可写。系统分区只读或者带验证启动的手机会拒绝，工具会如实报告，不会假装成功。",
+        },
+        {
+          title: "运营商名是移动的目标",
+          body: "通信栈每次 SIM 卡注册都会自己写 gsm.operator.alpha，这里的改动常常一分钟内就被覆盖。",
+        },
+      ],
+    },
+    faq: {
+      heading: "常见问题",
+      lead: "动手之前值得先读的几条。",
+      items: [
+        {
+          q: "能撤销吗？",
+          a: "能。每次应用修改都会把原来的值和 build.prop 文件备份到手机的 /data/local/tmp/webadb/，同时提供下载。还原按钮会把原值写回去，下载下来的文件在任何电脑上都能用。",
+        },
+        {
+          q: "会不会弄坏 Google 账号？",
+          a: "有可能。Play 服务会拿机型和版本指纹去核对，已经有报告说对不上之后 Play 服务无法工作或者不让装应用。如果出现这种情况，先还原备份再重启。",
+        },
+        {
+          q: "为什么机型要 root，Android ID 不用？",
+          a: "Android ID 是设置数据库里的一行，shell 用户能写。机型是 ro.* 属性，属性服务开机时读一次之后就不再允许改。",
+        },
+        {
+          q: "我该改哪个值？",
+          a: "如果想让某个应用把手机当成另一台设备，它看的是机型和指纹。如果只想改手机自称的名字，改机型和蓝牙名就够了。",
+        },
+        {
+          q: "备份真的在改动之前写好了吗？",
+          a: "是的。备份写好并确认之后才会改第一个值。备份写不进去的话，工具会直接停下，什么都不改。",
+        },
+      ],
+    },
+    closing: {
+      heading: "先读一遍手机",
+      body: "读取这一步不会改任何东西，只是让你看清楚即将被覆盖的到底是什么。",
+      primary: "打开编辑器",
       secondary: "回到工具列表",
     },
   },

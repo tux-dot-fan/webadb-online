@@ -31,6 +31,12 @@ export const en: ToolsMessages = {
           "Get WeChat conversations, text messages and call records off your phone as CSV, JSON or text — read and decrypted entirely in your own browser.",
         short: "Export messages",
       },
+      "identity-editor": {
+        name: "Device identity editor",
+        summary:
+          "Read and change what your phone says it is — model, brand, Android ID, serial number, Bluetooth name and carrier — with a backup taken before anything changes.",
+        short: "Identity editor",
+      },
     },
     navHeading: "Features",
     openTool: "Open the tool",
@@ -471,6 +477,185 @@ export const en: ToolsMessages = {
       heading: "Plug in a phone and see what is on it",
       body: "It takes one click, and the first export is usually more history than you expected.",
       primary: "Open the tool",
+      secondary: "Back to the tools list",
+    },
+  },
+
+  identity: {
+    metaTitle: "Device identity editor",
+    metaDescription:
+      "Read and change what your Android phone says it is — model, brand, manufacturer, Android ID, serial number, Bluetooth name and carrier — with an automatic backup before anything changes.",
+    title: "Change what your phone says it is",
+    lead: "The model name, the brand, the Android ID, the serial number: the phone carries all of them, and any of them can be rewritten. This tool reads them, lets you change them, and puts the original values back if that was a mistake.",
+    promise:
+      "Every change is backed up to the phone first, and every write is read back to confirm it worked. Nothing is changed without a backup, and nothing is reported as done unless it really was.",
+    badges: {
+      backup: "Backed up first",
+      verifiable: "Every write is verified",
+      reversible: "One click to restore",
+    },
+    warning: {
+      heading: "This can break apps on your phone",
+      body: "The values on this page are how the phone identifies itself, and some software uses them to decide whether to work at all. Read this before you change anything.",
+      items: [
+        "Google Play Services checks the device model and build fingerprint. Change them and Play Services may stop working, refuse to sign in, or refuse to install anything.",
+        "Banking and payment apps check the model, the fingerprint and the Android ID. A changed model can make them refuse to start.",
+        "Apps that find their licence or their saved state by serial number will treat the phone as a different device and may ask you to sign in again.",
+        "Some carriers read the model to decide which bands and features to enable. A wrong model can mean no signal at all.",
+        "A fingerprint that does not match the real hardware can trip safety checks that stop the phone booting, or stop updates installing.",
+      ],
+    },
+    how: {
+      heading: "How it works",
+      lead: "Read, edit, apply. The backup happens in the middle, before anything changes.",
+      steps: [
+        {
+          title: "Read the phone",
+          body: "The tool reads all eight values and the build.prop files. Nothing is written. This part needs no root.",
+        },
+        {
+          title: "Edit what you want",
+          body: "Change the fields you care about. The ones that need a root shell are marked, and the tool tells you when the phone is not giving it one.",
+        },
+        {
+          title: "Apply, with a backup first",
+          body: "The current values and the build.prop files are copied to /data/local/tmp/webadb/ before the first write. Then each change is made and read back.",
+        },
+      ],
+    },
+    editor: {
+      heading: "The identity fields",
+      lead: "Read the phone, edit the fields, and apply. The form is empty until the phone has been read.",
+      connect: "Connect a phone",
+      connectHint: "Connect over USB to read what the phone says it is.",
+      read: "Read the phone",
+      reading: "Reading…",
+      rootOn: "Root shell",
+      rootOff: "No root",
+      resetpropOn: "resetprop available",
+      apply: "Apply the changes",
+      applying: "Applying…",
+      restore: "Restore the backup",
+      restoring: "Restoring…",
+      restored: "The original values are back.",
+      downloadBackup: "Download the backup",
+      backupWritten: "Backup written to {path} on the phone.",
+      rebootNeeded:
+        "Some changes only take effect after a reboot. The phone will keep the old values until then.",
+      unchanged: "Not changed",
+      emptyValue: "Left empty, so it was not changed.",
+      needsRoot:
+        "This value needs a root shell. Enable root mode and read the phone again.",
+      needsRootTag: "needs root",
+      notApplied:
+        "The phone accepted the write but did not report the new value back.",
+      notInBuildProp:
+        "This property is not in any build.prop on the phone, so there was nothing to edit.",
+      noBackup: "There is no backup to restore.",
+      fields: {
+        device: {
+          name: "Device",
+          placeholder: "e.g. raven",
+          hint: "The codename. Some apps match on it.",
+        },
+        brand: {
+          name: "Brand",
+          placeholder: "e.g. google",
+          hint: "The brand shown in the launcher and in the settings.",
+        },
+        manufacturer: {
+          name: "Manufacturer",
+          placeholder: "e.g. Google",
+          hint: "",
+        },
+        model: {
+          name: "Model",
+          placeholder: "e.g. Pixel 6 Pro",
+          hint: "The name on the box. Also the fallback Bluetooth name.",
+        },
+        androidId: {
+          name: "Android ID",
+          placeholder: "16 hex characters",
+          hint: "Unique per app and user. Apps often read it after a reboot.",
+        },
+        serial: {
+          name: "Serial number",
+          placeholder: "e.g. 1A231FDEB0031",
+          hint: "The hardware serial. Changing it can make an app treat the phone as new.",
+        },
+        bluetoothName: {
+          name: "Bluetooth name",
+          placeholder: "e.g. Pixel 6 Pro",
+          hint: "What other devices see when they scan for this phone.",
+        },
+        operator: {
+          name: "Carrier",
+          placeholder: "e.g. Three",
+          hint: "The telephony stack may put its own value back when the SIM registers.",
+        },
+      },
+      results: {
+        ok: "Changed",
+        failed: "Failed",
+        skipped: "Skipped",
+      },
+    },
+    limits: {
+      heading: "What this can and cannot do",
+      lead: "The honest version, so nothing surprises you halfway through.",
+      items: [
+        {
+          title: "The settings-backed values need no root",
+          body: "The Android ID and the Bluetooth name live in the settings database, and the shell user is allowed to write there. The carrier name is a runtime property, which SELinux may refuse.",
+        },
+        {
+          title: "The model, brand and serial need root",
+          body: "ro.* properties are read-only once the phone has booted. Changing them means rewriting build.prop and rebooting, or using resetprop from Magisk to override them in memory.",
+        },
+        {
+          title: "resetprop does not survive a reboot",
+          body: "resetprop changes the value for the running system only. A phone that is rebooted goes back to what build.prop says, unless the override is made into a Magisk module.",
+        },
+        {
+          title: "A modern phone may refuse the remount",
+          body: "Editing build.prop needs the partition mounted read-write. Phones with a read-only system partition or verified boot refuse, and the tool reports that rather than pretending it worked.",
+        },
+        {
+          title: "The carrier name is a moving target",
+          body: "The telephony stack writes gsm.operator.alpha itself whenever the SIM registers. A change there is often overwritten within a minute.",
+        },
+      ],
+    },
+    faq: {
+      heading: "Questions",
+      lead: "The ones worth reading before you change anything.",
+      items: [
+        {
+          q: "Can I undo this?",
+          a: "Yes. Every apply writes a backup of the values and of the build.prop files to /data/local/tmp/webadb/ on the phone, and offers the same file as a download. The Restore button puts the original values back, and the downloaded file works on any machine.",
+        },
+        {
+          q: "Will it break my Google account?",
+          a: "It can. Play Services checks the model and the build fingerprint against what it expects, and a mismatch has been reported to stop Play Services from working or from letting apps install. If that happens, restore the backup and reboot.",
+        },
+        {
+          q: "Why does the model need root but the Android ID does not?",
+          a: "The Android ID is a row in the settings database, and the shell user is allowed to write there. The model is a ro.* property, which the property service loads once at boot and then refuses to change.",
+        },
+        {
+          q: "Which value should I change?",
+          a: "If the goal is to make an app treat the phone as a different device, the model and the fingerprint are what it looks at. If the goal is to change what the phone calls itself, the model and the Bluetooth name are enough.",
+        },
+        {
+          q: "Is the backup really written before the change?",
+          a: "Yes. The backup is written and confirmed before the first value is changed. If the backup cannot be written, the tool stops and changes nothing.",
+        },
+      ],
+    },
+    closing: {
+      heading: "Read the phone first",
+      body: "The read step changes nothing, and it shows you exactly what you would be overwriting.",
+      primary: "Open the editor",
       secondary: "Back to the tools list",
     },
   },

@@ -425,6 +425,70 @@ export interface ExportMessages {
   };
 }
 
+/** The identity editor. */
+export interface IdentityMessages {
+  /** Browser tab title. */
+  metaTitle: string;
+  /** Meta description for search engines. */
+  metaDescription: string;
+  /** Headline. */
+  title: string;
+  /** Lead paragraph. */
+  lead: string;
+  /** The short promise under the headline. */
+  promise: string;
+  /** Trust badges. */
+  badges: { backup: string; verifiable: string; reversible: string };
+  /** The warning at the top of the page. */
+  warning: {
+    heading: string;
+    body: string;
+    items: string[];
+  };
+  /** "How it works" section. */
+  how: { heading: string; lead: string; steps: { title: string; body: string }[] };
+  /** The interactive editor. */
+  editor: {
+    heading: string;
+    lead: string;
+    connect: string;
+    connectHint: string;
+    read: string;
+    reading: string;
+    rootOn: string;
+    rootOff: string;
+    resetpropOn: string;
+    apply: string;
+    applying: string;
+    restore: string;
+    restoring: string;
+    restored: string;
+    downloadBackup: string;
+    backupWritten: string;
+    rebootNeeded: string;
+    unchanged: string;
+    emptyValue: string;
+    needsRoot: string;
+    needsRootTag: string;
+    notApplied: string;
+    notInBuildProp: string;
+    noBackup: string;
+    /** One entry per field, keyed by the field id. */
+    fields: Record<
+      string,
+      { name: string; placeholder: string; hint: string }
+    >;
+    /** The per-field outcome. */
+    results: { ok: string; failed: string; skipped: string };
+  };
+  /** The "what it can and cannot do" section. */
+  limits: { heading: string; lead: string; items: { title: string; body: string }[] };
+  /** The FAQ. */
+  faq: { heading: string; lead: string; items: { q: string; a: string }[] };
+  /** The closing call to action. */
+  closing: { heading: string; body: string; primary: string; secondary: string };
+}
+
 export interface CommonMessages {
   /** Link back to the main app. */
   backToApp: string;
@@ -444,5 +508,6 @@ export interface ToolsMessages {
   index: IndexMessages;
   uninstall: UninstallMessages;
   export: ExportMessages;
+  identity: IdentityMessages;
   common: CommonMessages;
 }

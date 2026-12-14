@@ -115,6 +115,27 @@ const LATIN_ALLOWLIST = [
   "SMS",
   "App",
   "Web",
+  "ID",
+  "Google",
+  "Play",
+  // Longer tokens first: the check removes each allowlisted word from
+  // the string in order, so "resetprop" has to go before "prop" or the
+  // shorter word eats half of it.
+  "build.prop",
+  "gsm.operator.alpha",
+  "resetprop",
+  "webadb",
+  // Platform vocabulary that has no good translation.
+  "SIM",
+  "SELinux",
+  "Magisk",
+  // The `ro.` property prefix.
+  "ro",
+  "build",
+  "prop",
+  // Paths that appear in the copy, e.g. /data/local/tmp/webadb/.
+  "local",
+  "tmp",
   "ADB",
   "adb",
   "USB",
@@ -224,14 +245,21 @@ for (const locale of LOCALES) {
   // commands, which are the same in every language by definition.
   const offenders: string[] = [];
   for (const [path, text] of entries) {
+    // Shell commands are the same in every language, and a placeholder
+    // is an example value ("Pixel 6 Pro"), not a sentence. Neither is
+    // prose that can be contaminated.
     if (path.endsWith(".command")) continue;
+    if (path.endsWith(".placeholder")) continue;
     let probe = text;
-    for (const word of LATIN_ALLOWLIST) {
-      probe = probe.split(word).join(" ");
-    }
-    for (const word of LATIN_IGNORED) {
-      probe = probe.split(word).join(" ");
-    }
+    // Whole words only. A plain substring removal would take "ro" out
+    // of "root" and leave "ot" behind, which then looked like a stray
+    // English word.
+    const drop = (word: string) => {
+      const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      probe = probe.replace(new RegExp(`\\b${escaped}\\b`, "g"), " ");
+    };
+    for (const word of LATIN_ALLOWLIST) drop(word);
+    for (const word of LATIN_IGNORED) drop(word);
     probe = probe.replace(/\{[a-z]+\}/g, " ");
     probe = probe.replace(/[0-9a-f]{7}/g, " ");
     probe = probe.replace(/\b[0-9]+(?:\.[0-9x]+)+\b/g, " ");

@@ -1976,6 +1976,37 @@ export class AdbClient {
   }
 
   /**
+   * Is this shell running as root?
+   *
+   * `id -u` answers `0` for root and `2000` for the ordinary shell
+   * user. Under root mode the whole session goes through `su`, so the
+   * same command answers the question for whichever shell is in use.
+   */
+  async isRootShell(): Promise<boolean> {
+    try {
+      const out = await this.shellExec(["id", "-u"]);
+      return out.trim() === "0";
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Is a command available on the device?
+   *
+   * `command -v` is the portable way to ask: it is a shell builtin, so
+   * it works on every Android shell and in busybox.
+   */
+  async hasCommand(name: string): Promise<boolean> {
+    try {
+      const out = await this.shellExec(["sh", "-c", `command -v ${name} 2>/dev/null`]);
+      return out.trim().length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Run `content query --uri <uri>` and return the raw stdout.
    *
    * The platform grants the *shell* user `READ_SMS`, `READ_CALL_LOG` and
