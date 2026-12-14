@@ -139,12 +139,23 @@
   list-style: none;
 }
 
-.tk-root a {
+/*
+ * `:where()` keeps the reset from outranking the component classes.
+ *
+ * `.tk-root a` is element + class (0,1,1), so it beat `.tk-btn-primary`
+ * (0,1,0) — and a primary button, which is a filled accent button,
+ * painted its own text in accent blue: blue on blue, invisible. The
+ * same trap the `button` reset had, one element over.
+ *
+ * `:where()` contributes no specificity, so the reset still applies to
+ * every bare link while every `.tk-btn*` rule wins as intended.
+ */
+:where(.tk-root) a {
   color: var(--tk-accent);
   text-decoration: none;
 }
 
-.tk-root a:hover {
+:where(.tk-root) a:hover {
   text-decoration: underline;
 }
 
@@ -346,6 +357,104 @@
   max-width: 1040px;
   margin: 0 auto;
   padding: 40px 20px 96px;
+}
+
+/*
+ * The shell: a navigation column on the left, the page on the right.
+ *
+ * On a wide screen the navigation is a sticky rail, so it stays put
+ * while a long tool page scrolls past. On a narrow one it becomes a
+ * horizontal strip of chips above the content — the same links, in the
+ * shape that fits a phone.
+ */
+.tk-shell {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 28px;
+}
+
+.tk-nav {
+  min-width: 0;
+}
+
+.tk-nav-heading {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tk-text-faint);
+}
+
+.tk-nav-list {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tk-nav-list::-webkit-scrollbar {
+  display: none;
+}
+
+.tk-nav-item {
+  display: block;
+  white-space: nowrap;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-surface);
+  color: var(--tk-text-dim);
+  font-size: 13.5px;
+  font-weight: 560;
+  text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.tk-nav-item:hover {
+  color: var(--tk-text);
+  border-color: var(--tk-border-strong);
+}
+
+.tk-nav-item.is-active {
+  color: var(--tk-on-accent);
+  background: var(--tk-accent);
+  border-color: var(--tk-accent);
+}
+
+.tk-shell-content {
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .tk-main {
+    max-width: 1180px;
+  }
+
+  .tk-shell {
+    grid-template-columns: 208px minmax(0, 1fr);
+    gap: 44px;
+  }
+
+  .tk-nav {
+    position: sticky;
+    top: 92px;
+    align-self: start;
+  }
+
+  .tk-nav-list {
+    flex-direction: column;
+    overflow-x: visible;
+  }
+
+  .tk-nav-item {
+    border-radius: 10px;
+    padding: 8px 12px;
+  }
 }
 
 .tk-section {
@@ -1007,6 +1116,21 @@
   border-color: var(--tk-accent);
   transform: translateY(-2px);
   box-shadow: var(--tk-shadow-lg);
+}
+
+.tk-tool-link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tk-tool-go {
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tk-accent);
 }
 
 .tk-tool-title {

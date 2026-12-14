@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 
-import { ToolsChrome } from "@/components/tools/ToolsChrome";
 import {
   ToolsIndexPage,
   toolsIndexJsonLd,
   toolsIndexMetadata,
 } from "@/components/tools/ToolsIndexPage";
 import { messagesFor } from "@/lib/tools/messages";
-import { localizedIndexPath } from "@/lib/tools/registry";
 import type { Locale } from "@/lib/i18n/locales";
 
 /** The locales this tree is built for. */
@@ -39,19 +37,6 @@ export default async function Page({
   const messages = messagesFor(lang);
   return (
     <>
-      <ToolsChrome
-        locale={lang}
-        tool={null}
-        languageLabel={messages.common.language}
-        themeLightLabel={messages.common.themeLight}
-        themeDarkLabel={messages.common.themeDark}
-        sectionName={messages.common.sectionName}
-        backToAppLabel={messages.common.backToApp}
-        blogLabel={messages.common.blog}
-        toolsIndexPath={localizedIndexPath(lang)}
-        appUrl="/"
-        blogUrl="/blog/"
-      />
       <ToolsIndexPage locale={lang} messages={messages} />
       <script
         type="application/ld+json"

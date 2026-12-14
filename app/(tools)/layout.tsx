@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 
 import { SiteScripts } from "@/components/SiteScripts";
+import { ToolsChrome } from "@/components/tools/ToolsChrome";
+import { ToolsShell } from "@/components/tools/ToolsShell";
+import { messagesFor } from "@/lib/tools/messages";
 import "@/app/tools.css";
 
 const SITE_URL = "https://webadb.online";
@@ -61,13 +64,30 @@ export default function ToolsLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const messages = messagesFor("en");
   return (
     <html lang="en" data-locale="en">
       <head>
         <SiteScripts />
       </head>
       <body className="tk-root">
-        <main className="tk-main">{children}</main>
+        <ToolsChrome
+          locale="en"
+          languageLabel={messages.common.language}
+          themeLightLabel={messages.common.themeLight}
+          themeDarkLabel={messages.common.themeDark}
+          sectionName={messages.common.sectionName}
+          backToAppLabel={messages.common.backToApp}
+          blogLabel={messages.common.blog}
+          toolsIndexPath="/tools/"
+          appUrl="/"
+          blogUrl="/blog/"
+        />
+        <main className="tk-main">
+          <ToolsShell locale="en" messages={messages}>
+            {children}
+          </ToolsShell>
+        </main>
       </body>
     </html>
   );

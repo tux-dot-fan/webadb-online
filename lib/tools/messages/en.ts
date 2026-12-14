@@ -23,13 +23,16 @@ export const en: ToolsMessages = {
         name: "Uninstall preinstalled apps",
         summary:
           "See what your phone shipped with, what each app actually does, and remove the bloatware without rooting and without bricking anything.",
+        short: "Uninstall apps",
       },
       "export-messages": {
         name: "Export chat history, SMS and call logs",
         summary:
           "Get WeChat conversations, text messages and call records off your phone as CSV, JSON or text — read and decrypted entirely in your own browser.",
+        short: "Export messages",
       },
     },
+    navHeading: "Features",
     openTool: "Open the tool",
     moreHeading: "More tools are on the way",
     moreBody:

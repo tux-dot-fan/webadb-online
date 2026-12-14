@@ -278,9 +278,21 @@ export interface IndexMessages {
    * single shared sentence would describe whichever tool the reader
    * happens to be looking at.
    */
-  tools: Record<string, { name: string; summary: string }>;
+  tools: Record<
+    string,
+    {
+      /** The full name, for the index cards. */
+      name: string;
+      /** The one-line summary, for the index cards. */
+      summary: string;
+      /** The short name, for the navigation column. */
+      short: string;
+    }
+  >;
   /** Link label to the tool. */
   openTool: string;
+  /** Heading of the navigation column. */
+  navHeading: string;
   /** Heading of the "more tools" block. */
   moreHeading: string;
   /** Body of the "more tools" block. */

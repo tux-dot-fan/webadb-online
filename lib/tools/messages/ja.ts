@@ -23,13 +23,16 @@ export const ja: ToolsMessages = {
         name: "プリインストールアプリを取り除く",
         summary:
           "スマホ出荷時のアプリを見て、それぞれ何をするのか確かめ、root 化も起動不能化もせずに余分なアプリを取り除きます。",
+        short: "アプリ削除",
       },
       "export-messages": {
         name: "チャット履歴・SMS・通話履歴を書き出す",
         summary:
           "微信の会話・テキストメッセージ・通話記録を CSV・JSON・テキストとしてスマホから取り出します。読み取りも復号もすべて手元のブラウザ内で完結します。",
+        short: "メッセージ書き出し",
       },
     },
+    navHeading: "機能",
     openTool: "ツールを開く",
     moreHeading: "今後さらにツールを追加します",
     moreBody:

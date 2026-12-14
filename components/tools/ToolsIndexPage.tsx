@@ -7,6 +7,7 @@
  */
 
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { ToolsChrome } from "@/components/tools/ToolsChrome";
 import { interpolate, type ToolsMessages } from "@/lib/tools/messages";
@@ -96,27 +97,26 @@ export function ToolsIndexPage({ locale, messages }: ToolsIndexPageProps) {
         <div className="tk-section-head">
           <h2 className="tk-h2">{m.listHeading}</h2>
         </div>
+        {/*
+         * The navigation column on the left is already the list of
+         * tools, so this is a description of them rather than a second
+         * menu: the name and what the tool is for, and nothing else.
+         */}
         <div className="tk-tool-list">
           {TOOLS.map((tool) => {
-            // Each tool carries its own name and summary, so the list
-            // reads as a list of tools rather than one tool repeated.
             const copy = m.tools[tool.id];
             return (
               <article className="tk-tool" key={tool.id}>
-                <div>
+                <Link
+                  href={localizedToolPath(tool.path, locale)}
+                  className="tk-tool-link"
+                >
                   <h3 className="tk-tool-title">
                     {copy?.name ?? m.toolName}
                   </h3>
                   <p className="tk-tool-summary">{copy?.summary ?? m.toolSummary}</p>
-                </div>
-                <div>
-                  <a
-                    className="tk-btn tk-btn-primary"
-                    href={localizedToolPath(tool.path, locale)}
-                  >
-                    {m.openTool}
-                  </a>
-                </div>
+                  <span className="tk-tool-go">{m.openTool} →</span>
+                </Link>
               </article>
             );
           })}

@@ -23,13 +23,16 @@ export const zhCN: ToolsMessages = {
         name: "卸载预装应用",
         summary:
           "看看手机出厂时带了什么、每个应用到底干什么，然后不 root、不变砖地把预装应用清掉。",
+        short: "卸载应用",
       },
       "export-messages": {
         name: "导出聊天记录、短信和通话记录",
         summary:
           "把微信聊天、短信和通话记录从手机导出成 CSV、JSON 或文本——读取和解密都在你自己的浏览器里完成。",
+        short: "导出消息",
       },
     },
+    navHeading: "功能",
     openTool: "打开工具",
     moreHeading: "后面还会有更多工具",
     moreBody:

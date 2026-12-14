@@ -83,6 +83,25 @@ export function toolPathsForLocale(locale: string): string[] {
   return [localizedIndexPath(locale), ...TOOLS.map((t) => localizedToolPath(t.path, locale))];
 }
 
+/**
+ * Which tool a URL belongs to.
+ *
+ * The navigation column has to know what is open, and the only thing it
+ * has is the current path. The tool paths are `/tools/<slug>/` in
+ * English and `/tools/<locale>/<slug>/` elsewhere, so the slug is
+ * whatever follows the `/tools/` segment (and the locale segment, if
+ * there is one).
+ */
+export function toolIdFromPath(pathname: string, locale: string): string | null {
+  const path = pathname.replace(/\/+$/, "");
+  const prefix = localizedToolPath("/tools/", locale).replace(/\/+$/, "");
+  if (!path.startsWith(prefix)) return null;
+  const rest = path.slice(prefix.length).replace(/^\/+/, "");
+  if (!rest) return null;
+  const slug = rest.split("/")[0];
+  return TOOLS.find((t) => t.path === `/tools/${slug}/`)?.id ?? null;
+}
+
 /** Every path the tools section owns, all locales, index included. */
 export const TOOL_PATHS: readonly string[] = TOOL_LOCALES.flatMap((locale) =>
   toolPathsForLocale(locale),

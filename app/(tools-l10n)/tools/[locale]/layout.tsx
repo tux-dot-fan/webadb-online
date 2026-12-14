@@ -1,6 +1,11 @@
 import type { Metadata, Viewport } from "next";
 
 import { SiteScripts } from "@/components/SiteScripts";
+import { ToolsChrome } from "@/components/tools/ToolsChrome";
+import { ToolsShell } from "@/components/tools/ToolsShell";
+import { messagesFor } from "@/lib/tools/messages";
+import { localizedIndexPath } from "@/lib/tools/registry";
+import type { Locale } from "@/lib/i18n/locales";
 import "@/app/tools.css";
 
 const SITE_URL = "https://webadb.online";
@@ -61,13 +66,31 @@ export default async function ToolsLocaleLayout({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
+  const lang = (locale === "zh-CN" || locale === "ja" ? locale : "en") as Locale;
+  const messages = messagesFor(lang);
   return (
     <html lang={locale} data-locale={locale}>
       <head>
         <SiteScripts />
       </head>
       <body className="tk-root">
-        <main className="tk-main">{children}</main>
+        <ToolsChrome
+          locale={lang}
+          languageLabel={messages.common.language}
+          themeLightLabel={messages.common.themeLight}
+          themeDarkLabel={messages.common.themeDark}
+          sectionName={messages.common.sectionName}
+          backToAppLabel={messages.common.backToApp}
+          blogLabel={messages.common.blog}
+          toolsIndexPath={localizedIndexPath(lang)}
+          appUrl="/"
+          blogUrl="/blog/"
+        />
+        <main className="tk-main">
+          <ToolsShell locale={lang} messages={messages}>
+            {children}
+          </ToolsShell>
+        </main>
       </body>
     </html>
   );

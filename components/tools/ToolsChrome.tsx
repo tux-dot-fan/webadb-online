@@ -16,21 +16,20 @@
  */
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 
 import { LOCALES, type Locale } from "@/lib/i18n/locales";
 import { applyTheme, resolveTheme, type Theme } from "@/lib/theme";
 import {
   localizedToolPath,
   localizedIndexPath,
+  toolIdFromPath,
   TOOLS,
-  type ToolEntry,
 } from "@/lib/tools/registry";
 
 export interface ToolsChromeProps {
   /** The locale this page is rendered in. */
   locale: Locale;
-  /** The tool this page belongs to, or null on the tools index. */
-  tool: ToolEntry | null;
   /** Label of the language switcher (for the accessible name). */
   languageLabel: string;
   /** Tooltip for the theme toggle in light mode. */
@@ -53,7 +52,6 @@ export interface ToolsChromeProps {
 
 export function ToolsChrome({
   locale,
-  tool,
   languageLabel,
   themeLightLabel,
   themeDarkLabel,
@@ -74,6 +72,12 @@ export function ToolsChrome({
   }, []);
 
   const isDark = theme === "dark";
+
+  // Which tool is open. The chrome lives in the layout, which does not
+  // know what the page below it is, so the path is the only source.
+  const pathname = usePathname();
+  const activeId = toolIdFromPath(pathname, locale);
+  const tool = TOOLS.find((t) => t.id === activeId) ?? null;
 
   /** The path of the current page in another locale. */
   function pathFor(next: Locale): string {
