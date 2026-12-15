@@ -49,3 +49,8 @@ public/blog/
 
 # SQLite WebAssembly engine (copied out of node_modules at build time)
 public/sqlite/
+
+# The APK the parser is checked against. It is a few megabytes and
+# it is somebody's application, so it is not in the repository.
+# Put one there and lib/tools/apk.test.ts runs against it.
+lib/tools/fixtures/

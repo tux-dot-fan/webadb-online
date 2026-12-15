@@ -2383,3 +2383,249 @@
   display: inline-flex;
   align-items: center;
 }
+
+/* ── The APK analyzer ────────────────────────────────────────────────── */
+
+/* The drop zone. */
+.tk-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 190px;
+  margin-top: 16px;
+  padding: 28px 20px;
+  border-radius: 16px;
+  border: 2px dashed var(--tk-border-strong);
+  background: var(--tk-surface);
+  color: var(--tk-text);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.tk-drop:hover,
+.tk-drop.is-dragging {
+  border-color: var(--tk-accent);
+  background: var(--tk-accent-soft);
+}
+
+.tk-drop-icon {
+  font-size: 26px;
+  color: var(--tk-accent);
+  line-height: 1;
+}
+
+.tk-drop-title {
+  font-size: 16px;
+  font-weight: 620;
+}
+
+.tk-drop-hint {
+  font-size: 13px;
+  color: var(--tk-text-faint);
+}
+
+.tk-drop-input {
+  display: none;
+}
+
+/* The facts: a grid of label and value. */
+.tk-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.tk-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--tk-border);
+  background: var(--tk-surface);
+}
+
+.tk-fact-label {
+  font-size: 11.5px;
+  font-weight: 640;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--tk-text-faint);
+}
+
+.tk-fact-value {
+  font-size: 14.5px;
+  font-weight: 560;
+  color: var(--tk-text);
+  overflow-wrap: anywhere;
+}
+
+.tk-fingerprint {
+  font-family: var(--tk-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12.5px;
+  font-weight: 450;
+  line-height: 1.55;
+}
+
+/* A permission that Android considers dangerous. */
+.tk-table tr.is-danger td {
+  background: var(--tk-danger-soft);
+}
+
+.tk-pill-danger {
+  background: var(--tk-danger-soft);
+  color: var(--tk-danger);
+}
+
+.tk-pill-safe {
+  background: var(--tk-success-soft);
+  color: var(--tk-success);
+}
+
+/* The count next to a heading. */
+.tk-count-inline {
+  margin-left: 10px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--tk-surface-2);
+  color: var(--tk-text-faint);
+  font-size: 12px;
+  font-weight: 560;
+  vertical-align: middle;
+}
+
+/* A subheading inside a panel. */
+.tk-subheading {
+  margin-top: 22px;
+  font-size: 15px;
+}
+
+/* A list that runs its items side by side. */
+.tk-inline-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-left: 0;
+  list-style: none;
+}
+
+/* ── The frequency lab ────────────────────────────────────────────────── */
+
+/* The chart. */
+.tk-chart {
+  margin: 16px 0 0;
+}
+
+.tk-chart.is-empty {
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  border: 1px dashed var(--tk-border-strong);
+  color: var(--tk-text-faint);
+}
+
+.tk-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.tk-chart-grid {
+  stroke: var(--tk-border);
+  stroke-width: 1;
+}
+
+.tk-chart-axis-label {
+  fill: var(--tk-text-faint);
+  font-size: 10px;
+  font-family: inherit;
+}
+
+/* The legend under the chart. */
+.tk-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--tk-text-dim);
+}
+
+.tk-chart-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tk-chart-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.tk-chart-now {
+  color: var(--tk-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The cluster pills. */
+.tk-clusters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* A node in the table. */
+.tk-node-name {
+  font-weight: 560;
+}
+
+.tk-node-note {
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--tk-text-faint);
+}
+
+.tk-node-now {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.tk-node-range {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.tk-node-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tk-node-message {
+  margin-top: 5px;
+  max-width: 30ch;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--tk-text-faint);
+}
+
+/* A select, for choosing a frequency. */
+.tk-select {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--tk-border-strong);
+  border-radius: 8px;
+  background: var(--tk-surface-solid);
+  color: var(--tk-text);
+  font: inherit;
+  font-size: 12.5px;
+}
