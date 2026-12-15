@@ -36,12 +36,12 @@ const root = join(__dirname, "..");
 
 let failures = 0;
 
-function ok(cond: boolean, name: string) {
+function ok(cond: boolean, name: string, detail = "") {
   if (cond) {
     console.log(`  ok   ${name}`);
   } else {
     failures++;
-    console.log(`  FAIL ${name}`);
+    console.log(`  FAIL ${name}${detail ? " — " + detail : ""}`);
   }
 }
 
