@@ -780,7 +780,12 @@ export class AdbClient {
     const s = this.requireSession();
     try {
       // `stat -c %s <path>` prints just the size.
-      const out = await spawnText(s.adb, ["stat", "-c", "%s", apkPath]);
+      const out = await spawnText(s.adb, [
+        "stat",
+        "-c",
+        "%s",
+        escapeArg(apkPath),
+      ]);
       const n = Number.parseInt(out.trim(), 10);
       return Number.isFinite(n) ? n : null;
     } catch {
@@ -1958,7 +1963,7 @@ export class AdbClient {
    */
   async shellChmod(remotePath: string, mode: string): Promise<void> {
     const s = this.requireSession();
-    await spawnText(s.adb, ["chmod", mode, remotePath]);
+    await spawnText(s.adb, ["chmod", mode, escapeArg(remotePath)]);
   }
 
   /**
@@ -1967,12 +1972,34 @@ export class AdbClient {
    * This is the general escape hatch: the tool needs a few commands that
    * have no dedicated helper — `dumpsys iphonesubinfo` for the IMEI, and
    * `content insert` with a full argument list for writing a message
-   * back. The arguments are passed as an array, so a message body with
-   * spaces or quotes cannot turn into a shell injection.
+   * back.
+   *
+   * The arguments are **shell-quoted**, and that is the whole point of
+   * this method.
+   *
+   * The ADB shell protocol sends the command as one line for the
+   * device's shell to parse: the library joins the arguments with
+   * spaces and escapes nothing, on the grounds that the command is a
+   * shell command line and may want expansions. So an argument that
+   * is passed unquoted is split at its own spaces by the phone's
+   * shell.
+   *
+   * That breaks two things, and both of them were broken here:
+   *
+   *   - `sh -c` with a script. The script is split at its spaces and
+   *     newlines, so `sh` runs the first word and nothing else. A
+   *     multi-line script — which is what the frequency lab's
+   *     discovery command is — fails with a syntax error.
+   *   - a value with a space in it. `setprop ro.serialno "a b"` would
+   *     arrive as three arguments.
+   *
+   * Quoting each argument fixes both: the phone's shell strips the
+   * quotes before it runs anything, so a quoted script is one
+   * argument to `sh -c` and a quoted value is one value.
    */
   async shellExec(args: readonly string[]): Promise<string> {
     const s = this.requireSession();
-    return spawnText(s.adb, [...args]);
+    return spawnText(s.adb, args.map(escapeArg));
   }
 
   /**
