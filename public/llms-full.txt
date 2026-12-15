@@ -123,7 +123,7 @@ on desktop. Firefox and Safari do not support WebUSB.
 Browser (Chromium)
 ├── ADB protocol stack          (ya-webadb, in-browser)
 ├── WebUSB transport            (WebUSB API)
-├── React UI                    (Next.js 14 static export)
+├── React UI                    (Next.js 15 static export, React 19)
 ├── Multiple panels             (Terminal, Files, etc.)
 │   └── Some panels run a Web Worker
 │       ├── Screencast worker   (H.264 → fMP4 muxer)
@@ -158,13 +158,41 @@ Android device
   (RSA-2048, e=65537) and persisted in `localStorage` under the key
   `webadb.online:adbd-rsa-credential`. The private key never leaves
   the browser.
-- Google Analytics 4 is the only third-party network request. It uses
-  the standard gtag.js with `crossorigin` so it loads under the strict
-  COEP policy.
+- Google Analytics 4 and PostHog are the only third-party network
+  requests. GA4 uses the standard gtag.js with `crossorigin` so it
+  loads under the strict COEP policy. PostHog is loaded on the app
+  and the tools section, and records the shape of an interaction —
+  which tool, which action — and never a package name, a device
+  identifier, a file name or any message content.
 - File uploads go directly from the browser to the device, not via
   any server.
 - No cookies. No IndexedDB for anything beyond the ADB key and user
   preferences.
+
+## 6b. The tools section
+
+`https://webadb.online/tools/` is a separate section of the site with
+six single-purpose tools. Each one is a full page with its own URL,
+its own metadata, its own JSON-LD and its own language versions under
+`/tools/<locale>/`. The left-hand column lists every tool, and the
+right-hand column renders the tool's own page.
+
+Every tool runs entirely in the browser and reaches the phone over
+WebUSB. Nothing is uploaded, and nothing about the device — a
+package name, a serial number, a message — is sent anywhere.
+
+| Tool | URL | What it does |
+|---|---|---|
+| Uninstall preinstalled apps | `/tools/uninstall-preinstalled-apps/` | Scans the apps the phone shipped with, shows what each does and how big it is, and disables or removes it for the current user without root. Every change can be put back. |
+| Export chat history, SMS and call logs | `/tools/export-messages/` | Exports WeChat chats, SMS and call logs as CSV, JSON or plain text, and imports SMS back into the phone. The WeChat database is read and decrypted on the device itself. |
+| Device identity editor | `/tools/identity-editor/` | Changes the model, brand, manufacturer, Android ID, serial number, Bluetooth name and carrier name, after backing up the original values and the affected `build.prop`. |
+| Device property lab | `/tools/property-lab/` | Browses and searches every system property, edits one and reads the value back, backs up and restores `build.prop`, and shows or switches the SELinux mode (root only). |
+| APK analyzer | `/tools/apk-analyzer/` | Reads an APK's package, version, SDK levels, permissions (dangerous ones highlighted), components, resources, native libraries and signing certificate — parsed in the browser, never uploaded. |
+| CPU, GPU, DRAM and NPU frequency lab | `/tools/frequency-lab/` | Watches the live frequency of every core, the GPU, the memory controller and the NPU as a curve, lists the frequencies the driver allows, locks a part to one, and exports the recording as CSV or JSON. |
+
+The property lab, the identity editor and the frequency lab write to
+the device, so they need a root shell for the parts that change
+anything. The APK analyzer needs no phone at all.
 
 ## 7. SEO / discoverability
 
@@ -176,6 +204,9 @@ Android device
 - `llms-full.txt` (verbose AI-readable reference at `/llms-full.txt`)
 - JSON-LD `SoftwareApplication` structured data for rich search results
 - Hexo blog at `/blog/` with tutorials and release notes
+- The tools section at `/tools/`: per-tool pages with `WebApplication`
+  and `FAQPage` JSON-LD, a `BreadcrumbList`, a `featureList`, an
+  `og:image`, and `hreflang` alternates for every language
 - All assets referenced in `robots.txt` are crawlable
 
 ## 8. FAQ

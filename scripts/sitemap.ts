@@ -16,6 +16,7 @@
  *
  * Run: tsx scripts/sitemap.ts
  */
+import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -80,9 +81,44 @@ entries.push(
 // its own document (the language lives in the URL, not in a client-side
 // store). The paths come from the tool registry, so the sitemap can
 // never list a tool page the build does not produce.
+/**
+ * The date a tool page last changed.
+ *
+ * The tool pages are in the repository, so the honest answer is the
+ * date of the last commit that touched one. A sitemap that says
+ * "weekly" for a page that has not changed in six months is telling
+ * the crawler to come back for nothing; a `lastmod` it can trust is
+ * worth more than the frequency.
+ *
+ * The files that make up a tool page are its route directory and the
+ * catalogue the words come from. A change to any of them changes the
+ * page.
+ */
+function toolLastmod(path: string): string | undefined {
+  const slug = path.replace(/^\/tools\/(?:[a-zA-Z-]+\/)?/, "").replace(/\/$/, "");
+  const candidates = [
+    `app/(tools)/tools/${slug}`,
+    `app/(tools-l10n)/tools/[locale]/${slug}`,
+    "lib/tools/messages",
+  ];
+  try {
+    const out = execFileSync(
+      "git",
+      ["log", "-1", "--format=%cs", "--", ...candidates],
+      { cwd: root, encoding: "utf8" },
+    ).trim();
+    return out || undefined;
+  } catch {
+    // No git, or no commits yet: leave the date out rather than
+    // making one up.
+    return undefined;
+  }
+}
+
 for (const path of TOOL_PATHS) {
   entries.push({
     loc: `${SITE}${path}`,
+    lastmod: toolLastmod(path),
     changefreq: "weekly",
     priority: path === "/tools/" ? "0.8" : "0.9",
   });

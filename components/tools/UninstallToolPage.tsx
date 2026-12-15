@@ -13,6 +13,11 @@
 
 import type { Metadata } from "next";
 
+import {
+  ToolBreadcrumbs,
+  breadcrumbJsonLd,
+} from "@/components/tools/ToolBreadcrumbs";
+
 import { PackageCatalog } from "@/components/tools/PackageCatalog";
 import { PackageScanner } from "@/components/tools/PackageScanner";
 import { CATALOG, TIER_ORDER, type PackageTier } from "@/lib/tools/catalog";
@@ -79,7 +84,12 @@ export function uninstallToolMetadata(
       description: messages.uninstall.metaDescription,
       siteName: "WebADB Tools",
       images: [
-        { url: "/og-image.png", width: 1200, height: 630, alt: "WebADB Tools" },
+        {
+          url: "/og-image.png",
+          width: 1200,
+          height: 630,
+          alt: messages.uninstall.metaTitle,
+        },
       ],
       locale: locale === "en" ? "en_US" : locale === "ja" ? "ja_JP" : "zh_CN",
     },
@@ -116,11 +126,21 @@ export function uninstallToolJsonLd(
     operatingSystem: "Android (via Chrome, Edge or Opera on desktop)",
     browserRequirements:
       "Requires WebUSB support. Chromium-based browsers (Chrome, Edge, Opera) on desktop.",
+    featureList: messages.uninstall.features,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     isAccessibleForFree: true,
     inLanguage: locale,
   };
-  return JSON.stringify([app, faq]);
+  return JSON.stringify([app, faq,
+    breadcrumbJsonLd(
+      `${SITE_URL}/`,
+      messages.common.breadcrumbHome,
+      `${SITE_URL}${locale === "en" ? "/tools/" : `/tools/${locale}/`}`,
+      messages.common.breadcrumbTools,
+      messages.index.tools["uninstall-preinstalled-apps"].name,
+      `${SITE_URL}${canonical}`,
+    ),
+  ]);
 }
 
 export function UninstallToolPage({
@@ -134,6 +154,14 @@ export function UninstallToolPage({
   return (
     <>
       {/* ── Hero ─────────────────────────────────────────────────────── */}
+      <ToolBreadcrumbs
+        homeHref="/"
+        homeLabel={messages.common.breadcrumbHome}
+        toolsHref={locale === "en" ? "/tools/" : `/tools/${locale}/`}
+        toolsLabel={messages.common.breadcrumbTools}
+        toolName={messages.index.tools["uninstall-preinstalled-apps"].name}
+      />
+
       <section className="tk-hero">
         <span className="tk-eyebrow">WebADB Tools</span>
         <h1 className="tk-h1">{m.title}</h1>
@@ -167,6 +195,11 @@ export function UninstallToolPage({
             {m.closing.secondary}
           </a>
         </div>
+        <ul className="tk-hero-features">
+          {m.features.map((feature) => (
+            <li key={feature}>{feature}</li>
+          ))}
+        </ul>
       </section>
 
       <section className="tk-section" id="scan">

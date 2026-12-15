@@ -15,6 +15,11 @@
 
 import type { Metadata } from "next";
 
+import {
+  ToolBreadcrumbs,
+  breadcrumbJsonLd,
+} from "@/components/tools/ToolBreadcrumbs";
+
 import { IdentityEditor } from "@/components/tools/IdentityEditor";
 import { interpolate, type ToolsMessages } from "@/lib/tools/messages";
 import { TOOLS } from "@/lib/tools/registry";
@@ -68,7 +73,12 @@ export function identityToolMetadata(
       description: messages.identity.metaDescription,
       siteName: "WebADB Tools",
       images: [
-        { url: "/og-image.png", width: 1200, height: 630, alt: "WebADB Tools" },
+        {
+          url: "/og-image.png",
+          width: 1200,
+          height: 630,
+          alt: messages.identity.metaTitle,
+        },
       ],
       locale: locale === "en" ? "en_US" : locale === "ja" ? "ja_JP" : "zh_CN",
     },
@@ -105,11 +115,21 @@ export function identityToolJsonLd(
     operatingSystem: "Android (via Chrome, Edge or Opera on desktop)",
     browserRequirements:
       "Requires WebUSB support. Chromium-based browsers (Chrome, Edge, Opera) on desktop.",
+    featureList: messages.identity.features,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     isAccessibleForFree: true,
     inLanguage: locale,
   };
-  return JSON.stringify([app, faq]);
+  return JSON.stringify([app, faq,
+    breadcrumbJsonLd(
+      `${SITE_URL}/`,
+      messages.common.breadcrumbHome,
+      `${SITE_URL}${locale === "en" ? "/tools/" : `/tools/${locale}/`}`,
+      messages.common.breadcrumbTools,
+      messages.index.tools["identity-editor"].name,
+      `${SITE_URL}${canonical}`,
+    ),
+  ]);
 }
 
 export function IdentityToolPage({ locale, messages }: IdentityToolPageProps) {
@@ -118,6 +138,14 @@ export function IdentityToolPage({ locale, messages }: IdentityToolPageProps) {
   return (
     <>
       {/* ── Hero ─────────────────────────────────────────────────────── */}
+      <ToolBreadcrumbs
+        homeHref="/"
+        homeLabel={messages.common.breadcrumbHome}
+        toolsHref={locale === "en" ? "/tools/" : `/tools/${locale}/`}
+        toolsLabel={messages.common.breadcrumbTools}
+        toolName={messages.index.tools["identity-editor"].name}
+      />
+
       <section className="tk-hero">
         <span className="tk-eyebrow">WebADB Tools</span>
         <h1 className="tk-h1">{m.title}</h1>
@@ -139,6 +167,11 @@ export function IdentityToolPage({ locale, messages }: IdentityToolPageProps) {
             {m.badges.reversible}
           </span>
         </div>
+        <ul className="tk-hero-features">
+          {m.features.map((feature) => (
+            <li key={feature}>{feature}</li>
+          ))}
+        </ul>
       </section>
 
       {/*

@@ -9,7 +9,7 @@ import type { ToolsMessages } from "./types";
  */
 export const en: ToolsMessages = {
   index: {
-    metaTitle: "WebADB Tools",
+    metaTitle: "Android tools that run entirely in your browser · WebADB Tools",
     metaDescription:
       "Single-purpose web tools for your Android phone. Each one runs entirely in your browser, talks to your device over USB, and needs no install and no account.",
     title: "Tools that do one thing, properly",
@@ -77,6 +77,12 @@ export const en: ToolsMessages = {
     ],
   },
   uninstall: {
+    features: [
+      "Scan every app the phone shipped with",
+      "See what each one does and how big it is",
+      "Disable or remove it without root",
+      "Put any change back",
+    ],
     metaTitle: "Uninstall Preinstalled Apps",
     metaDescription:
       "Remove the apps your Android phone came with, safely. See what each preinstalled app does, pick the bloatware, and uninstall it for your user profile without root — fully reversible.",
@@ -328,6 +334,12 @@ export const en: ToolsMessages = {
     },
   },
   export: {
+    features: [
+      "Export WeChat chats, SMS and call logs",
+      "CSV, JSON or plain text",
+      "Import SMS back into the phone",
+      "Read the WeChat database on the phone itself",
+    ],
     metaTitle: "Export chat history, SMS and call logs",
     metaDescription:
       "Export WeChat conversations, SMS messages and call logs from an Android phone to CSV, JSON or text — entirely in your browser, with nothing uploaded anywhere.",
@@ -500,9 +512,15 @@ export const en: ToolsMessages = {
   },
 
   identity: {
+    features: [
+      "Change the model, brand and manufacturer",
+      "Set the Android ID, serial number and Bluetooth name",
+      "Change the carrier name",
+      "Every change is backed up first",
+    ],
     metaTitle: "Device identity editor",
     metaDescription:
-      "Read and change what your Android phone says it is — model, brand, manufacturer, Android ID, serial number, Bluetooth name and carrier — with an automatic backup before anything changes.",
+      "Change what your Android phone says it is — model, brand, manufacturer, Android ID, serial number, Bluetooth name and carrier. Every change is backed up first.",
     title: "Change what your phone says it is",
     lead: "The model name, the brand, the Android ID, the serial number: the phone carries all of them, and any of them can be rewritten. This tool reads them, lets you change them, and puts the original values back if that was a mistake.",
     promise:
@@ -679,6 +697,12 @@ export const en: ToolsMessages = {
   },
 
   props: {
+    features: [
+      "Browse and search every system property",
+      "Edit a property and read the value back",
+      "Back up and restore build.prop",
+      "Show and switch the SELinux mode",
+    ],
     metaTitle: "Device property lab",
     metaDescription:
       "Browse every Android system property, search them, edit the ones that can be changed, back up and restore build.prop, and look at the SELinux mode — all from the browser.",
@@ -837,6 +861,12 @@ export const en: ToolsMessages = {
   },
 
   apk: {
+    features: [
+      "Read the package, version and SDK levels",
+      "List every permission and flag the dangerous ones",
+      "Inspect the manifest, the resources and the native libraries",
+      "Check the signing certificate — all in the browser",
+    ],
     metaTitle: "APK analyzer",
     metaDescription:
       "Drop an APK to read its package name, version, SDK levels, permissions, components, native libraries, assets, resources and signature — parsed in your browser, never uploaded.",
@@ -983,6 +1013,12 @@ export const en: ToolsMessages = {
   },
 
   freq: {
+    features: [
+      "Watch the live frequency of every core, the GPU, the DRAM and the NPU",
+      "Find out which frequencies the driver allows",
+      "Lock a part to a frequency, and unlock it again",
+      "Draw the curve and export the recording",
+    ],
     metaTitle: "CPU, GPU, DRAM and NPU frequency lab",
     metaDescription:
       "Watch the live frequency of every core, the GPU, the memory controller and the NPU, pin them to a frequency of your choosing, draw the curve and export the data.",
@@ -1135,6 +1171,8 @@ export const en: ToolsMessages = {
     },
   },
   common: {
+    breadcrumbHome: "WebADB",
+    breadcrumbTools: "Tools",
     backToApp: "Back to WebADB",
     blog: "Blog",
     language: "Language",

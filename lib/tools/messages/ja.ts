@@ -9,7 +9,7 @@ import type { ToolsMessages } from "./types";
  */
 export const ja: ToolsMessages = {
   index: {
-    metaTitle: "WebADB ツール",
+    metaTitle: "ブラウザだけで動く Android ツール · WebADB Tools",
     metaDescription:
       "Android 端末のための単一目的の Web ツール。すべてブラウザ内で動き、USB 経由で端末と会話します。インストールもアカウントも不要です。",
     title: "ひとつのことを、確実にやるツール",
@@ -77,6 +77,12 @@ export const ja: ToolsMessages = {
     ],
   },
   uninstall: {
+    features: [
+      "端末に最初から入っていたアプリをすべてスキャン",
+      "各アプリの役割と容量を確認",
+      "root なしで無効化または削除",
+      "変更はいつでも元に戻せる",
+    ],
     metaTitle: "プリインストールアプリの削除",
     metaDescription:
       "Android に最初から入っていたアプリを安全に削除します。各プリインストールアプリの役割を確認し、 余分なものを選んで、root なしでユーザー領域からアンインストール。いつでも元に戻せます。",
@@ -325,6 +331,12 @@ export const ja: ToolsMessages = {
     },
   },
   export: {
+    features: [
+      "微信チャット・SMS・通話履歴の書き出し",
+      "CSV・JSON・プレーンテキスト",
+      "SMS を手机に読み込み直す",
+      "手机の微信データベースを直接読む",
+    ],
     metaTitle: "チャット履歴・SMS・通話履歴のエクスポート",
     metaDescription:
       "Android の微信チャット、SMS、通話履歴を CSV・JSON・テキストに書き出す。処理はすべてブラウザ内で完結し、どこにもアップロードしない。",
@@ -497,6 +509,12 @@ export const ja: ToolsMessages = {
   },
 
   identity: {
+    features: [
+      "機種・ブランド・メーカーを変更",
+      "Android ID・シリアル番号・Bluetooth 名を設定",
+      "キャリア名を変更",
+      "変更前に必ず元の値をバックアップ",
+    ],
     metaTitle: "デバイス ID エディタ",
     metaDescription:
       "Android 端末が名乗っている情報（モデル、ブランド、メーカー、Android ID、シリアル番号、Bluetooth 名称、通信事業者）を読み書き。変更前に元の値と build.prop を自動バックアップ。",
@@ -675,6 +693,12 @@ export const ja: ToolsMessages = {
   },
 
   props: {
+    features: [
+      "すべてのシステムプロパティを閲覧・検索",
+      "プロパティを編集して読み戻して確認",
+      "build.prop のバックアップと復元",
+      "SELinux モードの表示と切り替え",
+    ],
     metaTitle: "デバイスプロパティ実験室",
     metaDescription:
       "Android のシステムプロパティをすべて閲覧・検索し、書き換えられるものは編集。build.prop のバックアップと復元、SELinux のモード確認もブラウザだけで。",
@@ -833,6 +857,12 @@ export const ja: ToolsMessages = {
   },
 
   apk: {
+    features: [
+      "パッケージ名・バージョン・SDK を確認",
+      "全権限を一覧化し危険なものを強調",
+      "Manifest・リソース・ネイティブライブラリを確認",
+      "署名証明書を確認——すべてブラウザ内で",
+    ],
     metaTitle: "APK アナライザー",
     metaDescription:
       "APK をドロップすると、パッケージ名、バージョン、SDK、パーミッション、コンポーネント、ネイティブライブラリ、リソース、署名を読み取ります。解析はすべてブラウザ内で行われ、アップロードはありません。",
@@ -978,6 +1008,12 @@ export const ja: ToolsMessages = {
   },
 
   freq: {
+    features: [
+      "各コア・GPU・DRAM・NPU の周波数をリアルタイム表示",
+      "ドライバーが許可する周波数を確認",
+      "部品の周波数を固定し、解除もできる",
+      "曲線を描いて記録を書き出す",
+    ],
     metaTitle: "CPU・GPU・DRAM・NPU 周波数ラボ",
     metaDescription:
       "各コア、GPU、メモリコントローラー、NPU の現在の周波数をリアルタイム表示し、周波数を固定し、曲線を描き、データを書き出せます。",
@@ -1130,6 +1166,8 @@ export const ja: ToolsMessages = {
     },
   },
   common: {
+    breadcrumbHome: "WebADB",
+    breadcrumbTools: "ツール",
     backToApp: "WebADB に戻る",
     blog: "ブログ",
     language: "言語",

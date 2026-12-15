@@ -74,8 +74,11 @@ export function toolsIndexJsonLd(
       "@type": "SoftwareApplication",
       name: messages.index.tools[t.id]?.name ?? messages.index.toolName,
       url: `${SITE_URL}${localizedToolPath(t.path, locale)}`,
+      description: messages.index.tools[t.id]?.summary,
       applicationCategory: "UtilitiesApplication",
       operatingSystem: "Android",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     })),
   });
 }

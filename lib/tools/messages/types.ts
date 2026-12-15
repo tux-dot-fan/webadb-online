@@ -184,6 +184,8 @@ export interface ScannerMessages {
 }
 
 export interface UninstallMessages {
+  /** The capabilities, as a list of short phrases. */
+  features: string[];
   /** Browser tab title. */
   metaTitle: string;
   /** Meta description for search engines. */
@@ -304,6 +306,8 @@ export interface IndexMessages {
 
 /** The message-export tool. */
 export interface ExportMessages {
+  /** The capabilities, as a list of short phrases. */
+  features: string[];
   /** Browser tab title. */
   metaTitle: string;
   /** Meta description for search engines. */
@@ -427,6 +431,8 @@ export interface ExportMessages {
 
 /** The identity editor. */
 export interface IdentityMessages {
+  /** The capabilities, as a list of short phrases. */
+  features: string[];
   /** Browser tab title. */
   metaTitle: string;
   /** Meta description for search engines. */
@@ -491,6 +497,8 @@ export interface IdentityMessages {
 
 /** The device property lab. */
 export interface PropsMessages {
+  /** The capabilities, as a list of short phrases. */
+  features: string[];
   metaTitle: string;
   metaDescription: string;
   title: string;
@@ -555,6 +563,8 @@ export interface PropsMessages {
 
 /** The APK analyzer. */
 export interface ApkMessages {
+  /** The capabilities, as a list of short phrases. */
+  features: string[];
   metaTitle: string;
   metaDescription: string;
   title: string;
@@ -630,6 +640,8 @@ export interface ApkMessages {
 
 /** The frequency lab. */
 export interface FreqMessages {
+  /** The capabilities, as a list of short phrases. */
+  features: string[];
   metaTitle: string;
   metaDescription: string;
   title: string;
@@ -698,6 +710,10 @@ export interface FreqMessages {
 export interface CommonMessages {
   /** Link back to the main app. */
   backToApp: string;
+  /** The breadcrumb's first crumb: the site. */
+  breadcrumbHome: string;
+  /** The breadcrumb's second crumb: the tools section. */
+  breadcrumbTools: string;
   /** Link to the blog. */
   blog: string;
   /** Label of the language switcher. */

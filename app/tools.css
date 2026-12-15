@@ -2709,3 +2709,78 @@
   font: inherit;
   font-size: 12.5px;
 }
+
+/* ── Breadcrumbs ────────────────────────────────────────────────────────── */
+
+.tk-breadcrumbs {
+  margin: 0 0 18px;
+}
+
+.tk-breadcrumbs-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--tk-text-faint);
+}
+
+.tk-breadcrumbs-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tk-breadcrumbs-item + .tk-breadcrumbs-item::before {
+  content: "/";
+  color: var(--tk-text-faint);
+  opacity: 0.55;
+}
+
+.tk-breadcrumbs-item a {
+  color: var(--tk-text-dim);
+  text-decoration: none;
+}
+
+.tk-breadcrumbs-item a:hover {
+  color: var(--tk-text);
+  text-decoration: underline;
+}
+
+.tk-breadcrumbs-item.is-current {
+  color: var(--tk-text);
+  font-weight: 560;
+}
+
+/* ── The hero's feature list ────────────────────────────────────────────── */
+
+.tk-hero-features {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  color: var(--tk-text-dim);
+}
+
+.tk-hero-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.tk-hero-features li::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: var(--tk-accent);
+  opacity: 0.85;
+}

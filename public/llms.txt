@@ -33,8 +33,8 @@ WebADB is a browser-based ADB client. It speaks the ADB protocol directly to a c
 
 ## Tech stack
 
-- Next.js 14 (static export) deployed to Cloudflare Pages
-- React 18 + TypeScript
+- Next.js 15 (static export) deployed to Cloudflare Pages
+- React 19 + TypeScript
 - `@yume-chan/adb-credential-web` for the ADB host key
 - `@yume-chan/adb-credential-web` for the WebUSB transport
 - `mp4-muxer` (Web Worker) for live H.264 → fMP4 muxing for the Screencast panel
@@ -43,6 +43,43 @@ WebADB is a browser-based ADB client. It speaks the ADB protocol directly to a c
 
 - Source: github.com/tux-dot-fan/webadb-online
 - License: source visible in the repository
+
+## Web tools
+
+A separate section of the site: single-purpose tools for one job
+each. Every one runs entirely in the browser and talks to the phone
+over WebUSB. No install, no account, no server, and no data leaves
+the page.
+
+- **Uninstall preinstalled apps** — https://webadb.online/tools/uninstall-preinstalled-apps/
+  Scan the apps the phone shipped with, see what each one does and
+  how big it is, and disable or remove it for the current user
+  without root. Every change can be put back.
+- **Export chat history, SMS and call logs** — https://webadb.online/tools/export-messages/
+  Export WeChat chats, SMS and call logs as CSV, JSON or plain text,
+  and import SMS back into the phone. The WeChat database is read
+  and decrypted on the device itself; nothing is uploaded.
+- **Device identity editor** — https://webadb.online/tools/identity-editor/
+  Change the model, brand, manufacturer, Android ID, serial number,
+  Bluetooth name and carrier name. The original values and the
+  affected `build.prop` are backed up before anything is written.
+- **Device property lab** — https://webadb.online/tools/property-lab/
+  Browse and search every system property, edit one and read the
+  value back, back up and restore `build.prop`, and show or switch
+  the SELinux mode (root only).
+- **APK analyzer** — https://webadb.online/tools/apk-analyzer/
+  Drop an APK to read its package, version, SDK levels, permissions
+  (the dangerous ones highlighted), components, resources, native
+  libraries and signing certificate. Parsed in the browser, never
+  uploaded.
+- **CPU, GPU, DRAM and NPU frequency lab** — https://webadb.online/tools/frequency-lab/
+  Watch the live frequency of every core, the GPU, the memory
+  controller and the NPU as a curve, find out which frequencies the
+  driver allows, lock a part to one and unlock it again, and export
+  the recording as CSV or JSON.
+
+Each tool has its own URL, its own metadata and its own language
+versions under `/tools/<locale>/`.
 
 ## Pricing
 
@@ -62,6 +99,7 @@ Free, no account required, no tracking beyond Google Analytics.
 - https://webadb.online/ — landing page
 - https://webadb.online/blog/ — Hexo blog index (tutorials, release notes)
 - https://webadb.online/blog/2026/08/11/How-to-use-webadb-online/ — full user guide with screenshots
+- https://webadb.online/tools/ — single-purpose browser tools for an Android phone
 
 ## Contact / Issue reporting
 

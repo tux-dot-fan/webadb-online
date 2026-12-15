@@ -13,6 +13,11 @@
 
 import type { Metadata } from "next";
 
+import {
+  ToolBreadcrumbs,
+  breadcrumbJsonLd,
+} from "@/components/tools/ToolBreadcrumbs";
+
 import { MessageExporter } from "@/components/tools/MessageExporter";
 import { interpolate, type ToolsMessages } from "@/lib/tools/messages";
 import { TOOLS } from "@/lib/tools/registry";
@@ -77,7 +82,12 @@ export function exportToolMetadata(
       description: messages.export.metaDescription,
       siteName: "WebADB Tools",
       images: [
-        { url: "/og-image.png", width: 1200, height: 630, alt: "WebADB Tools" },
+        {
+          url: "/og-image.png",
+          width: 1200,
+          height: 630,
+          alt: messages.export.metaTitle,
+        },
       ],
       locale: locale === "en" ? "en_US" : locale === "ja" ? "ja_JP" : "zh_CN",
     },
@@ -114,11 +124,21 @@ export function exportToolJsonLd(
     operatingSystem: "Android (via Chrome, Edge or Opera on desktop)",
     browserRequirements:
       "Requires WebUSB support. Chromium-based browsers (Chrome, Edge, Opera) on desktop.",
+    featureList: messages.export.features,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     isAccessibleForFree: true,
     inLanguage: locale,
   };
-  return JSON.stringify([app, faq]);
+  return JSON.stringify([app, faq,
+    breadcrumbJsonLd(
+      `${SITE_URL}/`,
+      messages.common.breadcrumbHome,
+      `${SITE_URL}${locale === "en" ? "/tools/" : `/tools/${locale}/`}`,
+      messages.common.breadcrumbTools,
+      messages.index.tools["export-messages"].name,
+      `${SITE_URL}${canonical}`,
+    ),
+  ]);
 }
 
 export function ExportToolPage({ locale, messages }: ExportToolPageProps) {
@@ -127,6 +147,14 @@ export function ExportToolPage({ locale, messages }: ExportToolPageProps) {
   return (
     <>
       {/* ── Hero ─────────────────────────────────────────────────────── */}
+      <ToolBreadcrumbs
+        homeHref="/"
+        homeLabel={messages.common.breadcrumbHome}
+        toolsHref={locale === "en" ? "/tools/" : `/tools/${locale}/`}
+        toolsLabel={messages.common.breadcrumbTools}
+        toolName={messages.index.tools["export-messages"].name}
+      />
+
       <section className="tk-hero">
         <span className="tk-eyebrow">WebADB Tools</span>
         <h1 className="tk-h1">{m.title}</h1>
@@ -156,6 +184,11 @@ export function ExportToolPage({ locale, messages }: ExportToolPageProps) {
             {m.closing.secondary}
           </a>
         </div>
+        <ul className="tk-hero-features">
+          {m.features.map((feature) => (
+            <li key={feature}>{feature}</li>
+          ))}
+        </ul>
       </section>
 
       <section className="tk-section" id="export">

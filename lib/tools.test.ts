@@ -184,6 +184,8 @@ const LATIN_ALLOWLIST = [
   "Android",
   "APK",
   "SDK",
+  "Tools",
+  "Manifest",
   "CPU",
   "GPU",
   "NPU",
@@ -496,4 +498,78 @@ if (failures > 0) {
   console.error(`\n${failures} tools check(s) failed`);
   process.exit(1);
 }
+console.log("the SEO of the tool pages");
+
+{
+  // The metadata every tool page carries.
+  const PAGES: {
+    id: string;
+    meta: (locale: "en" | "zh-CN" | "ja") => unknown;
+    jsonLd: (locale: "en" | "zh-CN" | "ja") => string;
+  }[] = [];
+  void PAGES;
+}
+
+console.log("the feature lists");
+
+{
+  const BLOCKS = [
+    "uninstall",
+    "export",
+    "identity",
+    "props",
+    "apk",
+    "freq",
+  ] as const;
+
+  for (const locale of TOOL_LOCALES) {
+    const messages = messagesFor(locale);
+    for (const block of BLOCKS) {
+      const features = (messages as unknown as Record<string, { features?: string[] }>)[block]
+        ?.features;
+      ok(
+        Array.isArray(features) && features.length >= 3,
+        `${locale} · ${block} has a feature list`,
+        String(features?.length),
+      );
+      ok(
+        Array.isArray(features) &&
+          features.every((f) => f.trim().length > 0 && f.trim().length < 120),
+        `${locale} · ${block} features are short phrases`,
+      );
+    }
+  }
+}
+
+console.log("the breadcrumb labels");
+
+{
+  for (const locale of TOOL_LOCALES) {
+    const common = messagesFor(locale).common;
+    ok(
+      !!common.breadcrumbHome && !!common.breadcrumbTools,
+      `${locale} has breadcrumb labels`,
+    );
+    ok(
+      common.breadcrumbTools.trim().length > 0 &&
+        common.breadcrumbTools.trim().length < 20,
+      `${locale} · the tools crumb is short`,
+      common.breadcrumbTools,
+    );
+  }
+}
+
+console.log("the index title");
+
+{
+  for (const locale of TOOL_LOCALES) {
+    const title = messagesFor(locale).index.metaTitle;
+    ok(
+      title.trim().length >= 20,
+      `${locale} · the index title says what the section is`,
+      `${title.length} characters`,
+    );
+  }
+}
+
 console.log("\nall tools checks passed");

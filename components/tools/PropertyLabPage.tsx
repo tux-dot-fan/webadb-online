@@ -8,6 +8,11 @@
 
 import type { Metadata } from "next";
 
+import {
+  ToolBreadcrumbs,
+  breadcrumbJsonLd,
+} from "@/components/tools/ToolBreadcrumbs";
+
 import { PropertyLab } from "@/components/tools/PropertyLab";
 import { interpolate, type ToolsMessages } from "@/lib/tools/messages";
 import { TOOLS } from "@/lib/tools/registry";
@@ -55,7 +60,12 @@ export function propertyLabMetadata(
       description: messages.props.metaDescription,
       siteName: "WebADB Tools",
       images: [
-        { url: "/og-image.png", width: 1200, height: 630, alt: "WebADB Tools" },
+        {
+          url: "/og-image.png",
+          width: 1200,
+          height: 630,
+          alt: messages.props.metaTitle,
+        },
       ],
       locale: locale === "en" ? "en_US" : locale === "ja" ? "ja_JP" : "zh_CN",
     },
@@ -84,7 +94,8 @@ export function propertyLabJsonLd(
       operatingSystem: "Android (via Chrome, Edge or Opera on desktop)",
       browserRequirements:
         "Requires WebUSB support. Chromium-based browsers (Chrome, Edge, Opera) on desktop.",
-      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      featureList: messages.props.features,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
       isAccessibleForFree: true,
       inLanguage: locale,
     },
@@ -97,6 +108,15 @@ export function propertyLabJsonLd(
         acceptedAnswer: { "@type": "Answer", text: item.a },
       })),
     },
+    breadcrumbJsonLd(
+      `${SITE_URL}/`,
+      messages.common.breadcrumbHome,
+      `${SITE_URL}${locale === "en" ? "/tools/" : `/tools/${locale}/`}`,
+      messages.common.breadcrumbTools,
+      messages.index.tools["property-lab"].name,
+      `${SITE_URL}${canonical}`,
+    ),
+
   ]);
 }
 
@@ -105,6 +125,14 @@ export function PropertyLabPage({ locale, messages }: PropertyLabPageProps) {
 
   return (
     <>
+      <ToolBreadcrumbs
+        homeHref="/"
+        homeLabel={messages.common.breadcrumbHome}
+        toolsHref={locale === "en" ? "/tools/" : `/tools/${locale}/`}
+        toolsLabel={messages.common.breadcrumbTools}
+        toolName={messages.index.tools["property-lab"].name}
+      />
+
       <section className="tk-hero">
         <span className="tk-eyebrow">WebADB Tools</span>
         <h1 className="tk-h1">{m.title}</h1>
@@ -123,6 +151,11 @@ export function PropertyLabPage({ locale, messages }: PropertyLabPageProps) {
             {m.badges.backup}
           </span>
         </div>
+        <ul className="tk-hero-features">
+          {m.features.map((feature) => (
+            <li key={feature}>{feature}</li>
+          ))}
+        </ul>
       </section>
 
       <aside className="tk-warning" role="note">

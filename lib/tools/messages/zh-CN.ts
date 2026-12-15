@@ -9,7 +9,7 @@ import type { ToolsMessages } from "./types";
  */
 export const zhCN: ToolsMessages = {
   index: {
-    metaTitle: "WebADB 工具",
+    metaTitle: "在浏览器里运行的安卓工具 · WebADB Tools",
     metaDescription:
       "为你的安卓手机准备的单用途网页工具。全部在浏览器里运行，通过 USB 直接和手机对话，无需安装，无需注册。",
     title: "把一件事做到位的工具",
@@ -77,6 +77,12 @@ export const zhCN: ToolsMessages = {
     ],
   },
   uninstall: {
+    features: [
+      "扫描手机出厂自带的每个应用",
+      "看看每个应用是干什么的、有多大",
+      "不用 root 也能停用或移除",
+      "任何改动都能改回来",
+    ],
     metaTitle: "卸载预装应用",
     metaDescription:
       "安全移除安卓手机出厂自带的应用。查看每个预装应用的作用，挑出臃肿的那些，在不用 root 的情况下为当前用户卸载——而且随时可以恢复。",
@@ -321,6 +327,12 @@ export const zhCN: ToolsMessages = {
     },
   },
   export: {
+    features: [
+      "导出微信聊天、短信和通话记录",
+      "CSV、JSON 或纯文本",
+      "把短信导回手机",
+      "在手机上读取微信数据库",
+    ],
     metaTitle: "导出微信聊天记录、短信和通话记录",
     metaDescription:
       "把安卓手机上的微信聊天、短信和通话记录导出成 CSV、JSON 或文本文件——全程在浏览器里完成，不上传任何数据。",
@@ -492,6 +504,12 @@ export const zhCN: ToolsMessages = {
   },
 
   identity: {
+    features: [
+      "修改机型、品牌和厂商",
+      "设置 Android ID、序列号和蓝牙名",
+      "改运营商名称",
+      "每次修改前自动备份原值",
+    ],
     metaTitle: "设备身份编辑器",
     metaDescription:
       "读取并修改安卓手机对外声称的身份信息——机型、品牌、厂商、Android ID、序列号、蓝牙名和运营商——修改前自动备份原值与 build.prop。",
@@ -667,6 +685,12 @@ export const zhCN: ToolsMessages = {
   },
 
   props: {
+    features: [
+      "浏览并搜索全部系统属性",
+      "改属性并立刻读回验证",
+      "备份与还原 build.prop",
+      "查看并切换 SELinux 模式",
+    ],
     metaTitle: "设备属性实验室",
     metaDescription:
       "浏览手机上的全部安卓系统属性，搜索、编辑其中可以改的，备份与还原 build.prop，查看 SELinux 模式——全部在浏览器里完成。",
@@ -825,6 +849,12 @@ export const zhCN: ToolsMessages = {
   },
 
   apk: {
+    features: [
+      "读出包名、版本和 SDK 级别",
+      "列出全部权限并高亮危险权限",
+      "检查 Manifest、资源和原生库",
+      "查看签名证书——全在浏览器里",
+    ],
     metaTitle: "APK 分析器",
     metaDescription:
       "拖入一个 APK，读出包名、版本、SDK、权限清单、组件、原生库、资源和签名——全部在浏览器里解析，绝不上传。",
@@ -970,6 +1000,12 @@ export const zhCN: ToolsMessages = {
   },
 
   freq: {
+    features: [
+      "实时查看每个核心、GPU、内存和 NPU 的频率",
+      "查出驱动允许哪些频率",
+      "锁定部件的频率，也能一键解锁",
+      "画出曲线并导出整段记录",
+    ],
     metaTitle: "CPU、GPU、内存与 NPU 频率实验室",
     metaDescription:
       "实时查看每个核心、GPU、内存控制器和 NPU 的当前频率，把它们锁到指定频率，画出曲线并导出数据。",
@@ -1122,6 +1158,8 @@ export const zhCN: ToolsMessages = {
     },
   },
   common: {
+    breadcrumbHome: "WebADB",
+    breadcrumbTools: "工具",
     backToApp: "返回 WebADB",
     blog: "博客",
     language: "语言",
