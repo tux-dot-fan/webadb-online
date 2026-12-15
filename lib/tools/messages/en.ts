@@ -42,7 +42,20 @@ export const en: ToolsMessages = {
         summary:
           "Browse every system property, search them, edit the ones that can be changed, back up and restore build.prop, and look at the SELinux mode.",
         short: "Property lab",
-      },    },
+      },
+      "apk-analyzer": {
+        name: "APK analyzer",
+        summary:
+          "Drop an APK to read its package, version, permissions, components, native code and signature — parsed in your browser, never uploaded.",
+        short: "APK analyzer",
+      },
+      "frequency-lab": {
+        name: "CPU, GPU, DRAM and NPU frequency lab",
+        summary:
+          "Watch the live frequency of every core, the GPU, the memory controller and the NPU, pin them to a frequency, draw the curve and export the data.",
+        short: "Frequency lab",
+      },
+    }, 
     navHeading: "Features",
     openTool: "Open the tool",
     moreHeading: "More tools are on the way",
@@ -823,6 +836,298 @@ export const en: ToolsMessages = {
     },
   },
 
+  apk: {
+    metaTitle: "APK analyzer",
+    metaDescription:
+      "Drop an APK to read its package name, version, SDK levels, permissions, components, native libraries, assets, resources and signature — parsed in your browser, never uploaded.",
+    title: "Look inside an APK",
+    lead: "An APK is a zip file with a binary manifest inside it, and most people have no way to look. This one reads it properly: the package, the version, every permission with the dangerous ones marked, the components, the native code and the signature.",
+    badges: {
+      safe: "Safe",
+      local: "Never leaves the browser",
+      offline: "Works offline",
+    },
+    warning: {
+      heading: "This tool only reads",
+      body: "It is worth saying plainly, because an APK analyser is the kind of tool people expect to upload files to.",
+      items: [
+        "The file is read with the browser's own File API and unpacked in memory. There is no upload, and this page makes no network requests at all.",
+        "Nothing is installed, run or extracted. The APK is not a program you can execute by looking at it, and this tool does not try to.",
+        "The analysis shows what the app asks for, not what it does. A permission is a request, and an app can misuse one it was granted.",
+      ],
+    },
+    how: {
+      heading: "How it works",
+      lead: "Drop a file, read the report.",
+      steps: [
+        {
+          title: "Drop the APK",
+          body: "Drag it onto the box, or click it to pick one from your computer. Nothing leaves the machine.",
+        },
+        {
+          title: "Read the manifest",
+          body: "The manifest is binary XML, not text. It is parsed here, which is what makes the package name, the SDK levels and the permission list possible.",
+        },
+        {
+          title: "Look at the rest",
+          body: "The native libraries and their architectures, the assets, the resource inventory, and the signature — who signed it and with which scheme.",
+        },
+      ],
+    },
+    drop: {
+      heading: "Drop an APK here",
+      lead: "Any APK from any source. Nothing is uploaded, and nothing is installed.",
+      dropHere: "Drop an APK here",
+      orBrowse: "or click to choose a file",
+      reading: "Reading…",
+      privacy:
+        "The file is read in your browser and never sent anywhere. This page has no network code at all.",
+    },
+    identity: {
+      heading: "What it is",
+      package: "Package",
+      version: "Version",
+      sdk: "SDK",
+      size: "Size",
+      files: "Files",
+      debuggable: "Debuggable",
+      allowBackup: "Allows backup",
+      yes: "Yes",
+      no: "No",
+    },
+    permissions: {
+      heading: "Permissions",
+      count: "{total} in total, {dangerous} dangerous",
+      permission: "Permission",
+      group: "What it is for",
+      kind: "Kind",
+      dangerous: "Dangerous",
+      normal: "Normal",
+      none: "This app asks for no permissions at all.",
+    },
+    components: {
+      heading: "What is inside",
+      activities: "Activities",
+      services: "Services",
+      receivers: "Broadcast receivers",
+      providers: "Content providers",
+      none: "None.",
+    },
+    code: {
+      heading: "The code and the content",
+      architectures: "Architectures",
+      libraries: "Native libraries",
+      noNative: "None — this app has no native code.",
+      assets: "Assets",
+      noAssets: "This app ships no assets.",
+      resources: "Resources",
+    },
+    signature: {
+      heading: "The signature",
+      schemes: "Schemes",
+      subject: "Signed by",
+      issuer: "Issued by",
+      validity: "Valid",
+      none: "This file carries no signature, so it will not install.",
+    },
+    limits: {
+      heading: "What this can and cannot do",
+      lead: "The honest version.",
+      items: [
+        {
+          title: "It reads the manifest, not the code",
+          body: "The manifest says what an app declares: its package, its permissions, its components. What the code does with those permissions is another matter, and this tool does not and cannot tell you.",
+        },
+        {
+          title: "The app name is often a reference, not a string",
+          body: "The label in the manifest usually points into the resource table rather than being written out. This tool reports the reference rather than guessing at the name.",
+        },
+        {
+          title: "Split APKs are separate files",
+          body: "An app that ships as several APKs — the app itself, the language packs, the wear app — is several files, and each has to be dropped in on its own.",
+        },
+        {
+          title: "The signature is the signer, not the app",
+          body: "The certificate tells you who signed the file. A company that signs many apps signs them with the same key, so a matching fingerprint means the same publisher, not the same app.",
+        },
+      ],
+    },
+    faq: {
+      heading: "Questions",
+      lead: "The ones worth reading first.",
+      items: [
+        {
+          q: "Does the APK get uploaded anywhere?",
+          a: "No. The file is read with the browser's File API and unpacked in memory. There is no upload, and this page contains no network code — you can check by opening the developer tools and looking at the network tab while you use it.",
+        },
+        {
+          q: "What does a dangerous permission mean?",
+          a: "It means the platform asks the user before granting it, because the app can do something that matters — take a photo, read a location, send a message. It does not mean the app is malicious: plenty of honest apps need the camera.",
+        },
+        {
+          q: "How do I know whether an APK is safe?",
+          a: "This tool tells you what it asks for and who signed it. What it cannot tell you is what the code does with what it is given. A known publisher, permissions that match what the app claims to do, and a fingerprint you recognise are the parts you can check here.",
+        },
+        {
+          q: "Why does the app name show as a reference?",
+          a: "Because the manifest points at the resource table for it, and the resource table is a binary format of its own. The tool reports what the manifest actually says rather than guessing.",
+        },
+      ],
+    },
+    closing: {
+      heading: "Drop a file and see",
+      body: "The analysis takes a second or two, and everything stays on your machine.",
+      primary: "Choose an APK",
+      secondary: "Back to the tools list",
+    },
+  },
+
+  freq: {
+    metaTitle: "CPU, GPU, DRAM and NPU frequency lab",
+    metaDescription:
+      "Watch the live frequency of every core, the GPU, the memory controller and the NPU, pin them to a frequency of your choosing, draw the curve and export the data.",
+    title: "See what the phone is running at",
+    lead: "Every core, the GPU, the memory controller and the NPU report their frequency to the kernel, and the kernel lets you pin them. This tool reads all of them, draws them as curves, lets you lock any of them to a frequency the driver says it supports, and exports the whole recording.",
+    badges: {
+      live: "Live",
+      exportable: "CSV and JSON",
+      reversible: "One click to unlock",
+    },
+    warning: {
+      heading: "Locking a frequency is not free",
+      body: "Pinning a frequency makes the phone run at a speed it may not be able to sustain. Read this before you lock anything.",
+      items: [
+        "A frequency the hardware cannot sustain is a thermal problem. A phone locked above its rated speed will get hot, and if it cannot cool itself down it will throttle or shut down.",
+        "A GPU locked at its maximum runs hotter and draws more power than one that is allowed to manage itself. That is how a battery wears out.",
+        "The memory controller runs the phone. Locking the DRAM frequency can make the whole device feel slower, because the memory cannot keep up with the cores.",
+        "Locking a core below its rated maximum makes it slower. That is the point, but it is still slower.",
+        "The limits are restored by the unlock button, which puts back exactly what was there before. A phone that was locked by something else is not touched.",
+      ],
+    },
+    how: {
+      heading: "How it works",
+      lead: "Discover, watch, lock, export.",
+      steps: [
+        {
+          title: "Discover",
+          body: "The tool asks the phone which frequency-controlled parts it has: one entry per core, plus whatever GPU, memory and NPU drivers the phone has. The paths are enumerated, not guessed, because the drivers differ between manufacturers.",
+        },
+        {
+          title: "Watch",
+          body: "One shell command per sample reads every node at once, so the cost is one round trip per tick rather than one per core. The curves update as the samples come in.",
+        },
+        {
+          title: "Lock",
+          body: "Pick a frequency from the list the driver reports and pin it. The two limit files are written in the order that will not be rejected, and the result is read back to confirm it took.",
+        },
+      ],
+    },
+    overview: {
+      heading: "The parts",
+      lead: "Read the phone to find out what frequency-controlled parts it has.",
+      connect: "Connect a phone",
+      connectHint: "Connect over USB to read the frequencies.",
+      discover: "Read the phone",
+      discovering: "Reading…",
+      start: "Start watching",
+      stop: "Stop watching",
+      cores: "Cores",
+      coresUnit: "cores",
+      clusters: "Clusters",
+      nodes: "Controlled parts",
+      samples: "Samples",
+    },
+    groups: {
+      cpu: "CPU",
+      gpu: "GPU",
+      dram: "Memory",
+      npu: "NPU",
+      other: "Other parts",
+    },
+    lock: {
+      heading: "Lock a frequency",
+      lead: "Each row is one part. Pick a frequency from the list the driver reports and pin it.",
+      nodeColumn: "Part",
+      nowColumn: "Now",
+      rangeColumn: "Limits",
+      availableColumn: "Can be set to",
+      actionColumn: "Action",
+      hardware: "hardware {min} → {max}",
+      pick: "Choose…",
+      noList: "This driver does not list its frequencies",
+      lock: "Lock",
+      locking: "Locking…",
+      unlock: "Unlock",
+      unlocking: "Unlocking…",
+      locked: "Locked.",
+      notLocked: "The phone reports {min} → {max}, so the lock did not take.",
+      unlocked: "The original limits are back.",
+      needsRoot:
+        "Locking needs a root shell, because the limit files belong to root. The root switch is at the top of the panel.",
+    },
+    export: {
+      heading: "Export",
+      lead: "Every sample taken so far, all the parts together.",
+      csv: "Download the CSV",
+      json: "Download the JSON",
+      fast: "4 samples a second",
+      normal: "1 sample a second",
+      slow: "Every 2 seconds",
+      slowest: "Every 5 seconds",
+      hint:
+        "The CSV has one row per sample and one column per part, with the frequencies in hertz so that a CPU and a GPU can share a file. The JSON carries the same data with the part names and units.",
+    },
+    limits: {
+      heading: "What this can and cannot do",
+      lead: "The honest version.",
+      items: [
+        {
+          title: "Only the parts the driver exposes",
+          body: "A phone with a closed-source driver may hide its GPU frequency entirely, and some vendors remove the available_frequencies list. What the tool shows is what the kernel is willing to say; what it does not show, it cannot lock either.",
+        },
+        {
+          title: "The lock is a limit, not an order",
+          body: "Writing the minimum and the maximum to the same value tells the driver it may not run outside that range. A governor that ignores the limits — some performance governors do — will still run above the maximum, and the tool shows what the phone reports rather than what was asked for.",
+        },
+        {
+          title: "Some parts cannot be locked at all",
+          body: "The memory controller on some phones and the NPU on others have their limit files owned by the vendor daemon rather than by root, and the write fails. The tool reports the failure instead of pretending it worked.",
+        },
+        {
+          title: "Unlocking only undoes what this tool did",
+          body: "The unlock button puts back the limits that were in place when the lock was made. A phone that was already locked by something else keeps those limits.",
+        },
+      ],
+    },
+    faq: {
+      heading: "Questions",
+      lead: "The ones worth reading first.",
+      items: [
+        {
+          q: "Why does the CPU show in kHz and the GPU in Hz?",
+          a: "Because that is what the drivers report. The cpufreq interface uses kilohertz and the devfreq interface uses hertz. The tool converts everything to hertz before it draws or exports, so the numbers are comparable.",
+        },
+        {
+          q: "What is a cluster?",
+          a: "A phone with a big.LITTLE or a three-tier design has groups of cores that share a maximum frequency. The tool groups the cores by that hardware maximum, because those are the groups worth locking together.",
+        },
+        {
+          q: "Will locking a frequency damage the phone?",
+          a: "It will not damage the hardware, but it is not free either: a frequency the chip cannot sustain makes it hot, and a hot phone throttles or shuts down. Locking below the maximum is safe and simply slower.",
+        },
+        {
+          q: "Can I undo a lock?",
+          a: "Yes. The unlock button restores the limits that were in place before the lock, and the tool keeps them for exactly that reason.",
+        },
+      ],
+    },
+    closing: {
+      heading: "Watch it move",
+      body: "Reading the frequencies changes nothing. It only shows you what the phone is doing.",
+      primary: "Open the lab",
+      secondary: "Back to the tools list",
+    },
+  },
   common: {
     backToApp: "Back to WebADB",
     blog: "Blog",

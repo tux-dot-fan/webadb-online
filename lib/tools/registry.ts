@@ -82,6 +82,16 @@ export const TOOLS: readonly ToolEntry[] = [
     path: "/tools/property-lab/",
     risk: "danger",
   },
+  {
+    id: "apk-analyzer",
+    path: "/tools/apk-analyzer/",
+    risk: "safe",
+  },
+  {
+    id: "frequency-lab",
+    path: "/tools/frequency-lab/",
+    risk: "danger",
+  },
 ];
 
 /**

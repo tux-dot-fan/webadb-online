@@ -553,6 +553,146 @@ export interface PropsMessages {
   closing: { heading: string; body: string; primary: string; secondary: string };
 }
 
+/** The APK analyzer. */
+export interface ApkMessages {
+  metaTitle: string;
+  metaDescription: string;
+  title: string;
+  lead: string;
+  badges: { safe: string; local: string; offline: string };
+  warning: { heading: string; body: string; items: string[] };
+  how: { heading: string; lead: string; steps: { title: string; body: string }[] };
+  /** The drop zone. */
+  drop: {
+    heading: string;
+    lead: string;
+    dropHere: string;
+    orBrowse: string;
+    reading: string;
+    privacy: string;
+  };
+  /** What the app is. */
+  identity: {
+    heading: string;
+    package: string;
+    version: string;
+    sdk: string;
+    size: string;
+    files: string;
+    debuggable: string;
+    allowBackup: string;
+    yes: string;
+    no: string;
+  };
+  /** The permissions. */
+  permissions: {
+    heading: string;
+    count: string;
+    permission: string;
+    group: string;
+    kind: string;
+    dangerous: string;
+    normal: string;
+    none: string;
+  };
+  /** The components. */
+  components: {
+    heading: string;
+    activities: string;
+    services: string;
+    receivers: string;
+    providers: string;
+    none: string;
+  };
+  /** The code and the assets. */
+  code: {
+    heading: string;
+    architectures: string;
+    libraries: string;
+    noNative: string;
+    assets: string;
+    noAssets: string;
+    resources: string;
+  };
+  /** The signature. */
+  signature: {
+    heading: string;
+    schemes: string;
+    subject: string;
+    issuer: string;
+    validity: string;
+    none: string;
+  };
+  limits: { heading: string; lead: string; items: { title: string; body: string }[] };
+  faq: { heading: string; lead: string; items: { q: string; a: string }[] };
+  closing: { heading: string; body: string; primary: string; secondary: string };
+}
+
+/** The frequency lab. */
+export interface FreqMessages {
+  metaTitle: string;
+  metaDescription: string;
+  title: string;
+  lead: string;
+  badges: { live: string; exportable: string; reversible: string };
+  warning: { heading: string; body: string; items: string[] };
+  how: { heading: string; lead: string; steps: { title: string; body: string }[] };
+  /** The overview panel. */
+  overview: {
+    heading: string;
+    lead: string;
+    connect: string;
+    connectHint: string;
+    discover: string;
+    discovering: string;
+    start: string;
+    stop: string;
+    cores: string;
+    coresUnit: string;
+    clusters: string;
+    nodes: string;
+    samples: string;
+  };
+  /** The group headings. */
+  groups: Record<"cpu" | "gpu" | "dram" | "npu" | "other", string>;
+  /** The locking table. */
+  lock: {
+    heading: string;
+    lead: string;
+    nodeColumn: string;
+    nowColumn: string;
+    rangeColumn: string;
+    availableColumn: string;
+    actionColumn: string;
+    hardware: string;
+    pick: string;
+    noList: string;
+    lock: string;
+    locking: string;
+    unlock: string;
+    unlocking: string;
+    locked: string;
+    notLocked: string;
+    unlocked: string;
+    needsRoot: string;
+  };
+  /** The export panel. */
+  export: {
+    heading: string;
+    lead: string;
+    csv: string;
+    json: string;
+    fast: string;
+    normal: string;
+    slow: string;
+    slowest: string;
+    hint: string;
+  };
+  limits: { heading: string; lead: string; items: { title: string; body: string }[] };
+  faq: { heading: string; lead: string; items: { q: string; a: string }[] };
+  closing: { heading: string; body: string; primary: string; secondary: string };
+}
+
 export interface CommonMessages {
   /** Link back to the main app. */
   backToApp: string;
@@ -589,5 +729,7 @@ export interface ToolsMessages {
   export: ExportMessages;
   identity: IdentityMessages;
   props: PropsMessages;
+  apk: ApkMessages;
+  freq: FreqMessages;
   common: CommonMessages;
 }
