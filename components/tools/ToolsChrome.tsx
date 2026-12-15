@@ -2,26 +2,26 @@
 
 /**
  * The tools section's chrome: a translucent top bar with the section
- * brand, the language switcher and the theme toggle.
+ * brand, the language menu and the theme toggle.
  *
- * The language switcher is a set of **real links**, not a client-side
+ * The language menu is a set of **real links**, not a client-side
  * state change. That is the whole point of the tools section's locale
  * model: each language is its own URL and its own document, so a
  * crawler sees all three and a visitor can share the exact page they
  * are reading. A dropdown that swaps text in place would throw all of
- * that away.
+ * that away — so the menu is a menu, and the items are links.
  *
  * The links are built from the tool registry, so a new tool and a new
  * locale need no changes here.
  */
 
-import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
-import { LOCALES, type Locale } from "@/lib/i18n/locales";
+import type { Locale } from "@/lib/i18n/locales";
 import type { ToolsMessages } from "@/lib/tools/messages";
-import { applyTheme, resolveTheme, type Theme } from "@/lib/theme";
+import { ThemeIconButton } from "@/components/ThemeIconButton";
 import { RootModeToggle } from "@/components/tools/RootModeToggle";
+import { ToolsLanguageMenu } from "@/components/tools/ToolsLanguageMenu";
 import {
   localizedToolPath,
   localizedIndexPath,
@@ -67,17 +67,6 @@ export function ToolsChrome({
   appUrl,
   blogUrl,
 }: ToolsChromeProps) {
-  // The theme is resolved on the client: the boot script in the layout
-  // already set `data-theme` on <html> before paint, so the first
-  // render matches what the user sees. The state catches up on the
-  // next tick — the same pattern the app's ThemeToggle uses.
-  const [theme, setTheme] = useState<Theme>("light");
-  useEffect(() => {
-    setTheme(resolveTheme());
-  }, []);
-
-  const isDark = theme === "dark";
-
   // Which tool is open. The chrome lives in the layout, which does not
   // know what the page below it is, so the path is the only source.
   const pathname = usePathname();
@@ -112,44 +101,20 @@ export function ToolsChrome({
       <span className="tk-chrome-spacer" />
 
       <div className="tk-chrome-actions">
-        <div
-          className="tk-langs"
-          role="group"
-          aria-label={languageLabel}
-        >
-          {LOCALES.map((l) => (
-            <a
-              key={l.id}
-              className={
-                l.id === locale ? "tk-lang is-active" : "tk-lang"
-              }
-              href={pathFor(l.id as Locale)}
-              hrefLang={l.id}
-              lang={l.id}
-              aria-current={l.id === locale ? "true" : undefined}
-            >
-              {l.native}
-            </a>
-          ))}
-        </div>
+        <ToolsLanguageMenu
+          locale={locale}
+          label={languageLabel}
+          pathFor={pathFor}
+        />
 
         {/* Root mode is a property of the session, so it sits in the
             chrome: it applies to every tool, not just the one on
             screen. */}
         <RootModeToggle messages={rootMessages} variant="compact" />
 
-        <button
-          type="button"
-          className={isDark ? "tk-theme is-dark" : "tk-theme"}
-          role="switch"
-          aria-checked={isDark}
-          aria-label={isDark ? themeLightLabel : themeDarkLabel}
-          title={isDark ? themeLightLabel : themeDarkLabel}
-          onClick={() => {
-            const next: Theme = isDark ? "light" : "dark";
-            setTheme(next);
-            applyTheme(next);
-          }}
+        <ThemeIconButton
+          lightLabel={themeLightLabel}
+          darkLabel={themeDarkLabel}
         />
       </div>
     </header>

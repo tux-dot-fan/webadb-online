@@ -1150,73 +1150,153 @@
   font-size: 15px;
 }
 
-/* ── Language switcher ──────────────────────────────────────────────────── */
+/* ── Language menu ──────────────────────────────────────────────────────── */
 
-.tk-langs {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 9px;
-  background: var(--tk-surface-2);
-  border: 1px solid var(--tk-border);
+/* The wrapper, so the popover can be positioned against the button. */
+.tk-langmenu {
+  position: relative;
 }
 
-.tk-lang {
-  padding: 5px 10px;
-  border-radius: 7px;
+.tk-langmenu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px 0 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tk-text-dim);
+  font: inherit;
   font-size: 12.5px;
   font-weight: 550;
-  color: var(--tk-text-dim);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.tk-langmenu-button:hover {
+  background: var(--tk-neutral-soft);
+  color: var(--tk-text);
+}
+
+.tk-langmenu-button:focus-visible {
+  outline: 2px solid var(--tk-accent);
+  outline-offset: 2px;
+}
+
+.tk-langmenu-globe {
+  flex: none;
+  opacity: 0.85;
+}
+
+.tk-langmenu-chevron {
+  flex: none;
+  opacity: 0.6;
+  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.tk-langmenu-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+/* The popover. A macOS menu: a floating panel with a soft shadow. */
+.tk-langmenu-pop {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  z-index: 50;
+  min-width: 178px;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border: 1px solid var(--tk-border-strong);
+  border-radius: 12px;
+  background: var(--tk-surface-solid);
+  box-shadow: var(--tk-shadow-lg);
+  backdrop-filter: var(--tk-blur);
+  -webkit-backdrop-filter: var(--tk-blur);
+  animation: tk-menu-in 0.14s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes tk-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.tk-langmenu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  font-size: 13px;
+  color: var(--tk-text);
+  text-decoration: none;
   white-space: nowrap;
 }
 
-.tk-lang:hover {
-  background: var(--tk-surface);
-  color: var(--tk-text);
-  text-decoration: none;
+.tk-langmenu-item:hover,
+.tk-langmenu-item:focus-visible {
+  background: var(--tk-accent);
+  color: var(--tk-on-accent);
+  outline: none;
 }
 
-.tk-lang.is-active {
-  background: var(--tk-surface-solid);
-  color: var(--tk-text);
-  box-shadow: var(--tk-shadow-sm);
+.tk-langmenu-item-native {
+  font-weight: 560;
+  white-space: nowrap;
+}
+
+.tk-langmenu-item-label {
+  flex: 1;
+  font-size: 11.5px;
+  opacity: 0.62;
+  white-space: nowrap;
+}
+
+.tk-langmenu-item:hover .tk-langmenu-item-label,
+.tk-langmenu-item:focus-visible .tk-langmenu-item-label {
+  opacity: 0.8;
+}
+
+.tk-langmenu-check {
+  flex: none;
+  font-size: 11px;
+  opacity: 0.9;
 }
 
 /* ── Theme toggle ───────────────────────────────────────────────────────── */
 
-.tk-theme {
-  position: relative;
+/* An icon button, not a switch: a switch in a toolbar is wider than
+   the language menu and reads as a settings control. */
+.tk-theme-icon {
   display: inline-flex;
   align-items: center;
-  width: 42px;
-  height: 24px;
-  padding: 2px;
-  border: none;
-  border-radius: 999px;
-  background: var(--tk-neutral-soft);
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tk-text-dim);
   cursor: pointer;
-  transition: background 0.2s ease;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
-.tk-theme::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: var(--tk-shadow-sm);
-  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+.tk-theme-icon:hover {
+  background: var(--tk-neutral-soft);
+  color: var(--tk-text);
 }
 
-.tk-theme.is-dark::after {
-  transform: translateX(18px);
-}
-
-.tk-theme:focus-visible {
+.tk-theme-icon:focus-visible {
   outline: 2px solid var(--tk-accent);
   outline-offset: 2px;
 }
