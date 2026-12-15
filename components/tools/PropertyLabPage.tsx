@@ -137,6 +137,10 @@ export function PropertyLabPage({ locale, messages }: PropertyLabPageProps) {
         </ul>
       </aside>
 
+      <section className="tk-section" id="edit">
+        <PropertyLab locale={locale} messages={m} common={messages.common} />
+      </section>
+
       <section className="tk-section">
         <div className="tk-section-head">
           <h2 className="tk-h2">{m.how.heading}</h2>
@@ -153,9 +157,6 @@ export function PropertyLabPage({ locale, messages }: PropertyLabPageProps) {
         </div>
       </section>
 
-      <section className="tk-section">
-        <PropertyLab locale={locale} messages={m} common={messages.common} />
-      </section>
 
       <section className="tk-section">
         <div className="tk-section-head">

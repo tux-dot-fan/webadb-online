@@ -166,6 +166,14 @@ export function UninstallToolPage({
         </div>
       </section>
 
+      <section className="tk-section" id="scan">
+        <PackageScanner
+          locale={locale}
+          messages={m.scanner}
+          tierLabels={tierLabels}
+        />
+      </section>
+
       {/* ── How it works ─────────────────────────────────────────────── */}
       <section className="tk-section">
         <div className="tk-section-head">
@@ -184,13 +192,6 @@ export function UninstallToolPage({
       </section>
 
       {/* ── The scanner ──────────────────────────────────────────────── */}
-      <section className="tk-section" id="scan">
-        <PackageScanner
-          locale={locale}
-          messages={m.scanner}
-          tierLabels={tierLabels}
-        />
-      </section>
 
       {/* ── What "uninstall" actually does ───────────────────────────── */}
       <section className="tk-section">

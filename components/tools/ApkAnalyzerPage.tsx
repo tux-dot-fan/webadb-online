@@ -137,6 +137,10 @@ export function ApkAnalyzerPage({ locale, messages }: ApkAnalyzerPageProps) {
         </ul>
       </aside>
 
+      <section className="tk-section" id="edit">
+        <ApkAnalyzer messages={m} />
+      </section>
+
       <section className="tk-section">
         <div className="tk-section-head">
           <h2 className="tk-h2">{m.how.heading}</h2>
@@ -153,9 +157,6 @@ export function ApkAnalyzerPage({ locale, messages }: ApkAnalyzerPageProps) {
         </div>
       </section>
 
-      <section className="tk-section">
-        <ApkAnalyzer messages={m} />
-      </section>
 
       <section className="tk-section">
         <div className="tk-section-head">

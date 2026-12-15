@@ -155,6 +155,10 @@ export function ExportToolPage({ locale, messages }: ExportToolPageProps) {
         </div>
       </section>
 
+      <section className="tk-section" id="export">
+        <MessageExporter locale={locale} messages={m} />
+      </section>
+
       {/* ── How it works ─────────────────────────────────────────────── */}
       <section className="tk-section">
         <div className="tk-section-head">
@@ -173,9 +177,6 @@ export function ExportToolPage({ locale, messages }: ExportToolPageProps) {
       </section>
 
       {/* ── The exporter ─────────────────────────────────────────────── */}
-      <section className="tk-section" id="export">
-        <MessageExporter locale={locale} messages={m} />
-      </section>
 
       {/* ── What it can and cannot do ────────────────────────────────── */}
       <section className="tk-section" id="limits">

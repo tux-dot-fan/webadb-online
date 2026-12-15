@@ -157,6 +157,10 @@ export function IdentityToolPage({ locale, messages }: IdentityToolPageProps) {
         </ul>
       </aside>
 
+      <section className="tk-section" id="edit">
+        <IdentityEditor locale={locale} messages={m} common={messages.common} />
+      </section>
+
       {/* ── How it works ─────────────────────────────────────────────── */}
       <section className="tk-section">
         <div className="tk-section-head">
@@ -175,9 +179,6 @@ export function IdentityToolPage({ locale, messages }: IdentityToolPageProps) {
       </section>
 
       {/* ── The editor ───────────────────────────────────────────────── */}
-      <section className="tk-section" id="edit">
-        <IdentityEditor locale={locale} messages={m} common={messages.common} />
-      </section>
 
       {/* ── What it can and cannot do ────────────────────────────────── */}
       <section className="tk-section" id="limits">

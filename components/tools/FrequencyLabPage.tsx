@@ -137,6 +137,10 @@ export function FrequencyLabPage({ locale, messages }: FrequencyLabPageProps) {
         </ul>
       </aside>
 
+      <section className="tk-section" id="edit">
+        <FrequencyLab messages={m} common={messages.common} />
+      </section>
+
       <section className="tk-section">
         <div className="tk-section-head">
           <h2 className="tk-h2">{m.how.heading}</h2>
@@ -153,9 +157,6 @@ export function FrequencyLabPage({ locale, messages }: FrequencyLabPageProps) {
         </div>
       </section>
 
-      <section className="tk-section">
-        <FrequencyLab messages={m} common={messages.common} />
-      </section>
 
       <section className="tk-section">
         <div className="tk-section-head">
