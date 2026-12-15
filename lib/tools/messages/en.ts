@@ -1010,7 +1010,7 @@ export const en: ToolsMessages = {
       steps: [
         {
           title: "Discover",
-          body: "The tool asks the phone which frequency-controlled parts it has: one entry per core, plus whatever GPU, memory and NPU drivers the phone has. The paths are enumerated, not guessed, because the drivers differ between manufacturers.",
+          body: "The tool asks the phone which frequency-controlled parts it has. A modern phone reports one entry per cluster of cores rather than one per core, and the GPU, memory and NPU drivers each put their numbers somewhere different. The paths are enumerated and the files are found, not assumed.",
         },
         {
           title: "Watch",
@@ -1036,6 +1036,7 @@ export const en: ToolsMessages = {
       clusters: "Clusters",
       nodes: "Controlled parts",
       samples: "Samples",
+      nothingFound: "The phone did not report any frequency-controlled parts.",
     },
     groups: {
       cpu: "CPU",
@@ -1055,6 +1056,7 @@ export const en: ToolsMessages = {
       hardware: "hardware {min} → {max}",
       pick: "Choose…",
       noList: "This driver does not list its frequencies",
+      noLimits: "This part has no frequency limits to write, so it cannot be locked.",
       lock: "Lock",
       locking: "Locking…",
       unlock: "Unlock",
@@ -1114,6 +1116,10 @@ export const en: ToolsMessages = {
         {
           q: "Will locking a frequency damage the phone?",
           a: "It will not damage the hardware, but it is not free either: a frequency the chip cannot sustain makes it hot, and a hot phone throttles or shuts down. Locking below the maximum is safe and simply slower.",
+        },
+        {
+          q: "Why is my phone showing three CPUs when it has eight cores?",
+          a: "Because a modern phone reports its frequencies per cluster, not per core: the cores in a cluster share one frequency and one governor, so the kernel keeps one set of files for all of them. The tool shows the clusters and the cores each one covers. An older phone that reports per core is shown per core.",
         },
         {
           q: "Can I undo a lock?",

@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { SiteScripts } from "@/components/SiteScripts";
 import { ToolsChrome } from "@/components/tools/ToolsChrome";
 import { ToolsShell } from "@/components/tools/ToolsShell";
+import { ToolsPageViewTracker } from "@/components/tools/ToolsPageViewTracker";
 import { messagesFor } from "@/lib/tools/messages";
 import { localizedIndexPath } from "@/lib/tools/registry";
 import type { Locale } from "@/lib/i18n/locales";
@@ -74,6 +75,7 @@ export default async function ToolsLocaleLayout({
         <SiteScripts />
       </head>
       <body className="tk-root">
+        <ToolsPageViewTracker />
         <ToolsChrome
           locale={lang}
           languageLabel={messages.common.language}

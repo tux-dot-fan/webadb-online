@@ -67,6 +67,9 @@ export function identityToolMetadata(
       title: `${messages.identity.metaTitle} · WebADB Tools`,
       description: messages.identity.metaDescription,
       siteName: "WebADB Tools",
+      images: [
+        { url: "/og-image.png", width: 1200, height: 630, alt: "WebADB Tools" },
+      ],
       locale: locale === "en" ? "en_US" : locale === "ja" ? "ja_JP" : "zh_CN",
     },
     twitter: {

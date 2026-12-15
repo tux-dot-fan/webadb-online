@@ -54,6 +54,9 @@ export function propertyLabMetadata(
       title: `${messages.props.metaTitle} · WebADB Tools`,
       description: messages.props.metaDescription,
       siteName: "WebADB Tools",
+      images: [
+        { url: "/og-image.png", width: 1200, height: 630, alt: "WebADB Tools" },
+      ],
       locale: locale === "en" ? "en_US" : locale === "ja" ? "ja_JP" : "zh_CN",
     },
     twitter: {

@@ -78,6 +78,7 @@ export function FrequencyLab({ messages: m, common }: FrequencyLabProps) {
   const [samples, setSamples] = useState<FrequencySample[]>([]);
   const [watching, setWatching] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [discovered, setDiscovered] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [noDevice, setNoDevice] = useState(false);
   const [locks, setLocks] = useState<Record<string, OriginalLimits>>({});
@@ -113,6 +114,7 @@ export function FrequencyLab({ messages: m, common }: FrequencyLabProps) {
       const output = await client.shellExec(["sh", "-c", DISCOVER_COMMAND]);
       const found = buildNodes(parseDiscover(output));
       setNodes(found);
+      setDiscovered(true);
       nodesRef.current = found;
       trackToolEvent("tool_freq_discover", {
         tool: "frequency-lab",
@@ -182,12 +184,19 @@ export function FrequencyLab({ messages: m, common }: FrequencyLabProps) {
       setBusy(`lock:${node.id}`);
       try {
         const client = getAdbClient();
-        const minPath = `${node.path}/${
-          node.kind === "cpu" ? "scaling_min_freq" : "min_freq"
-        }`;
-        const maxPath = `${node.path}/${
-          node.kind === "cpu" ? "scaling_max_freq" : "max_freq"
-        }`;
+        // The files the driver actually uses. A phone that does not
+        // have them cannot be locked, and the tool says so rather
+        // than writing to a path that does not exist.
+        const minPath = node.minPath;
+        const maxPath = node.maxPath;
+        if (!minPath || !maxPath) {
+          setLockMessage((current) => ({
+            ...current,
+            [node.id]: m.lock.noLimits,
+          }));
+          setBusy(null);
+          return;
+        }
 
         // Remember the limits before the first write.
         setLocks((current) => {
@@ -255,12 +264,16 @@ export function FrequencyLab({ messages: m, common }: FrequencyLabProps) {
       try {
         const client = getAdbClient();
         const original = locks[node.id];
-        const minPath = `${node.path}/${
-          node.kind === "cpu" ? "scaling_min_freq" : "min_freq"
-        }`;
-        const maxPath = `${node.path}/${
-          node.kind === "cpu" ? "scaling_max_freq" : "max_freq"
-        }`;
+        const minPath = node.minPath;
+        const maxPath = node.maxPath;
+        if (!minPath || !maxPath) {
+          setLockMessage((current) => ({
+            ...current,
+            [node.id]: m.lock.noLimits,
+          }));
+          setBusy(null);
+          return;
+        }
         const min = original?.min ?? node.hardwareMin;
         const max = original?.max ?? node.hardwareMax;
 
@@ -415,6 +428,9 @@ export function FrequencyLab({ messages: m, common }: FrequencyLabProps) {
           </>
         )}
         {error && <p className="tk-error">{error}</p>}
+        {discovered && nodes.length === 0 && (
+          <p className="tk-hint tk-hint-warn">{m.overview.nothingFound}</p>
+        )}
       </section>
 
       {nodes.length > 0 && (
@@ -468,11 +484,10 @@ export function FrequencyLab({ messages: m, common }: FrequencyLabProps) {
                             <tr key={node.id}>
                               <td>
                                 <div className="tk-node-name">{node.label}</div>
-                                {node.governor && (
-                                  <div className="tk-node-note">
-                                    {node.governor}
-                                  </div>
-                                )}
+                                <div className="tk-node-note">
+                                  {node.governor ?? node.source}
+                                </div>
+                                <div className="tk-node-note">{node.base}</div>
                               </td>
                               <td className="tk-node-now">
                                 {formatNodeValue(node.current, node.unit)}
@@ -521,6 +536,8 @@ export function FrequencyLab({ messages: m, common }: FrequencyLabProps) {
                                     disabled={
                                       busy !== null ||
                                       !target ||
+                                      !node.minPath ||
+                                      !node.maxPath ||
                                       target === String(node.min)
                                     }
                                     onClick={() =>

@@ -45,10 +45,14 @@ export function toolsIndexMetadata(
       title: messages.index.metaTitle,
       description: messages.index.metaDescription,
       siteName: "WebADB Tools",
+      images: [
+        { url: "/og-image.png", width: 1200, height: 630, alt: "WebADB Tools" },
+      ],
       locale: locale === "en" ? "en_US" : locale === "ja" ? "ja_JP" : "zh_CN",
     },
     twitter: {
       card: "summary_large_image",
+      images: ["/og-image.png"],
       title: messages.index.metaTitle,
       description: messages.index.metaDescription,
     },

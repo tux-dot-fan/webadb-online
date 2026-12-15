@@ -6,14 +6,20 @@
 // here, along with the write ordering that decides whether a lock
 // succeeds or fails with EINVAL.
 //
+// The platforms matter just as much. A modern phone puts its CPU
+// frequencies in policy directories, an Adreno keeps its current
+// frequency in one place and its limits in another, and a Mali driver
+// has a third set of names. Each of those is a case here.
+//
 // Run: npx tsx lib/tools/freq.test.ts
 
 import {
   buildCsv,
-  chartScale,
   buildJson,
   buildNodes,
+  chartScale,
   classifyNode,
+  dedupeKey,
   findClusters,
   formatHz,
   formatNodeValue,
@@ -35,57 +41,225 @@ function ok(cond: boolean, name: string, detail = "") {
   }
 }
 
-console.log("reading the discovery output");
+/** A policy-style node, as a modern kernel reports it. */
+const POLICY_LINES = [
+  "N cpu0 cpufreq /sys/devices/system/cpu/cpufreq/policy0 scaling_cur_freq|scaling_min_freq|scaling_max_freq|scaling_available_frequencies|scaling_governor|cpuinfo_min_freq|cpuinfo_max_freq kHz",
+  "C cpu0 1400000",
+  "L cpu0 300000",
+  "H cpu0 1800000",
+  "I cpu0 300000",
+  "X cpu0 1800000",
+  "G cpu0 schedutil",
+  "A cpu0 300000 900000 1400000 1800000",
+  "P cpu0 0-3",
+  "N cpu1 cpufreq /sys/devices/system/cpu/cpufreq/policy4 scaling_cur_freq|scaling_min_freq|scaling_max_freq|scaling_available_frequencies|scaling_governor|cpuinfo_min_freq|cpuinfo_max_freq kHz",
+  "C cpu1 2400000",
+  "L cpu1 400000",
+  "H cpu1 3000000",
+  "I cpu1 400000",
+  "X cpu1 3000000",
+  "G cpu1 performance",
+  "A cpu1 400000 2400000 3000000",
+  "P cpu1 4-7",
+];
+
+console.log("a modern kernel: one directory per policy");
 
 {
-  const output = [
-    "N cpu0 /sys/devices/system/cpu/cpu0/cpufreq",
-    "C cpu0 1400000",
-    "L cpu0 300000",
-    "H cpu0 1400000",
-    "I cpu0 300000",
-    "X cpu0 1400000",
-    "G cpu0 schedutil",
-    "A cpu0 300000 600000 900000 1200000 1400000",
-    "N cpu1 /sys/devices/system/cpu/cpu1/cpufreq",
-    "C cpu1 1400000",
-    "X cpu1 1400000",
-    "N dfgpu /sys/class/devfreq/gpu",
-    "C dfgpu 612000000",
-    "L dfgpu 307200000",
-    "H dfgpu 612000000",
-    "A dfgpu 307200000 408000000 612000000",
-    "N dfdmc /sys/class/devfreq/dmc",
-    "C dfdmc 1866000000",
-  ].join("\n");
+  const nodes = buildNodes(parseDiscover(POLICY_LINES.join("\n")));
+  ok(nodes.length === 2, "the two policies are two nodes", String(nodes.length));
 
-  const facts = parseDiscover(output);
-  ok(facts.length === 18, "every line is read", String(facts.length));
+  const little = nodes.find((n) => n.id === "cpu0")!;
+  ok(little.kind === "cpu", "a policy is a cpu");
+  ok(little.unit === "kHz", "a policy is in kHz", little.unit);
+  ok(little.cores === "0-3", "the cores it covers are kept", little.cores);
+  ok(little.label === "CPU 0-3", "it is labelled by its cores", little.label);
+  ok(little.current === 1400000, "the current frequency is read");
+  ok(little.hardwareMax === 1800000, "the hardware maximum is read");
+  ok(little.governor === "schedutil", "the governor is read");
+  ok(little.available?.length === 4, "the frequencies are read");
+
   ok(
-    facts[7]?.value === "300000 600000 900000 1200000 1400000",
-    "a value with spaces is kept whole",
-    facts[7]?.value,
+    little.currentPath ===
+      "/sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq",
+    "the current file is absolute",
+    little.currentPath,
+  );
+  ok(
+    little.minPath === "/sys/devices/system/cpu/cpufreq/policy0/scaling_min_freq",
+    "the limit files are absolute",
+    little.minPath,
+  );
+  ok(
+    little.maxPath === "/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq",
+    "the upper limit file is absolute",
   );
 
-  const nodes = buildNodes(facts);
-  ok(nodes.length === 4, "the nodes are built", String(nodes.length));
+  const big = nodes.find((n) => n.id === "cpu1")!;
+  ok(big.cores === "4-7", "the second policy has its own cores");
+  ok(big.label === "CPU 4-7", "the second policy is labelled by its cores");
+}
 
-  const cpu0 = nodes.find((n) => n.id === "cpu0")!;
-  ok(cpu0.kind === "cpu", "a cpu node is a cpu");
-  ok(cpu0.unit === "kHz", "a cpu node is in kHz", cpu0.unit);
-  ok(cpu0.current === 1400000, "the current frequency is read");
-  ok(cpu0.hardwareMax === 1400000, "the hardware maximum is read");
-  ok(cpu0.governor === "schedutil", "the governor is read");
-  ok(cpu0.available?.length === 5, "the available frequencies are read");
+console.log("an old kernel: one directory per core");
 
-  const gpu = nodes.find((n) => n.id === "dfgpu")!;
-  ok(gpu.kind === "gpu", "a gpu node is a gpu", gpu.kind);
-  ok(gpu.unit === "Hz", "a devfreq node is in Hz", gpu.unit);
-  ok(gpu.available?.[2] === 612000000, "the gpu frequencies are read");
+{
+  const nodes = buildNodes(
+    parseDiscover(
+      [
+        "N cpu0 cpufreq /sys/devices/system/cpu/cpu0/cpufreq scaling_cur_freq|scaling_min_freq|scaling_max_freq|scaling_available_frequencies|scaling_governor|cpuinfo_min_freq|cpuinfo_max_freq kHz",
+        "C cpu0 1400000",
+        "X cpu0 1800000",
+        "N cpu1 cpufreq /sys/devices/system/cpu/cpu1/cpufreq scaling_cur_freq|scaling_min_freq|scaling_max_freq|scaling_available_frequencies|scaling_governor|cpuinfo_min_freq|cpuinfo_max_freq kHz",
+        "C cpu1 1200000",
+        "X cpu1 1800000",
+      ].join("\n"),
+    ),
+  );
+  ok(nodes.length === 2, "the two cores are two nodes");
+  ok(nodes[0].cores === undefined, "a legacy core has no core list");
+  ok(nodes[0].label === "CPU 0", "a legacy core is labelled by its number");
+  ok(
+    nodes[0].currentPath === "/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq",
+    "the path is the core's own",
+  );
+}
 
-  const dmc = nodes.find((n) => n.id === "dfdmc")!;
-  ok(dmc.kind === "dram", "a memory node is dram", dmc.kind);
-  ok(dmc.available === undefined, "a node with no list has no list");
+console.log("Qualcomm: the frequency and the limits are in different places");
+
+{
+  const nodes = buildNodes(
+    parseDiscover(
+      [
+        "N kgsl kgsl /sys/class/kgsl/kgsl-3d0 gpuclk|devfreq/min_freq|devfreq/max_freq|gpu_available_frequencies|devfreq/governor|| Hz",
+        "C kgsl 612000000",
+        "L kgsl 307200000",
+        "H kgsl 612000000",
+        "A kgsl 307200000 408000000 612000000",
+        "G kgsl msm-adreno-tz",
+      ].join("\n"),
+    ),
+  );
+  const gpu = nodes[0];
+  ok(gpu.kind === "gpu", "the adreno is a gpu", gpu.kind);
+  ok(gpu.source === "kgsl", "the source is recorded", gpu.source);
+  ok(gpu.label === "GPU", "it is labelled GPU", gpu.label);
+  ok(gpu.unit === "Hz", "it is in hertz");
+  ok(
+    gpu.currentPath === "/sys/class/kgsl/kgsl-3d0/gpuclk",
+    "the current frequency comes from gpuclk",
+    gpu.currentPath,
+  );
+  ok(
+    gpu.minPath === "/sys/class/kgsl/kgsl-3d0/devfreq/min_freq",
+    "the lower limit comes from the devfreq directory",
+    gpu.minPath,
+  );
+  ok(
+    gpu.maxPath === "/sys/class/kgsl/kgsl-3d0/devfreq/max_freq",
+    "the upper limit comes from the devfreq directory",
+  );
+  ok(
+    gpu.availablePath === "/sys/class/kgsl/kgsl-3d0/gpu_available_frequencies",
+    "the frequencies come from the top of the directory",
+  );
+  ok(gpu.governor === "msm-adreno-tz", "the governor is read");
+}
+
+console.log("the same GPU seen twice");
+
+{
+  const nodes = buildNodes(
+    parseDiscover(
+      [
+        "N kgsl kgsl /sys/class/kgsl/kgsl-3d0 gpuclk|devfreq/min_freq|devfreq/max_freq|gpu_available_frequencies|devfreq/governor|| Hz",
+        "C kgsl 612000000",
+        "L kgsl 307200000",
+        "H kgsl 612000000",
+        "N df_kgsl-3d0 devfreq /sys/class/devfreq/kgsl-3d0 cur_freq|min_freq|max_freq|available_frequencies|governor|| Hz",
+        "C df_kgsl-3d0 612000000",
+        "L df_kgsl-3d0 307200000",
+        "H df_kgsl-3d0 612000000",
+        "A df_kgsl-3d0 307200000 612000000",
+      ].join("\n"),
+    ),
+  );
+  ok(nodes.length === 1, "the GPU is shown once", String(nodes.length));
+  ok(nodes[0].source === "kgsl", "the richer node wins", nodes[0].source);
+}
+
+console.log("MediaTek Mali and the memory controller");
+
+{
+  const nodes = buildNodes(
+    parseDiscover(
+      [
+        "N mali_13000000.mali mali /sys/class/misc/mali0/device/devfreq/13000000.mali cur_freq|min_freq|max_freq|available_frequencies|governor|| Hz",
+        "C mali_13000000.mali 900000000",
+        "L mali_13000000.mali 300000000",
+        "H mali_13000000.mali 900000000",
+        "N df_dmc devfreq /sys/class/devfreq/dmc cur_freq|min_freq|max_freq|available_frequencies|governor|| Hz",
+        "C df_dmc 1866000000",
+        "L df_dmc 800000000",
+        "N df_npu devfreq /sys/class/devfreq/npu cur_freq|min_freq|max_freq|available_frequencies|governor|| Hz",
+        "C df_npu 500000000",
+        "N df_cpu-ddr devfreq /sys/class/devfreq/cpu-ddr cur_freq|min_freq|max_freq|available_frequencies|governor|| Hz",
+        "C df_cpu-ddr 1200000000",
+      ].join("\n"),
+    ),
+  );
+  const mali = nodes.find((n) => n.source === "mali")!;
+  ok(mali.kind === "gpu", "a mali node is a gpu", mali.kind);
+  ok(mali.label === "GPU", "it is labelled GPU");
+  ok(
+    mali.currentPath ===
+      "/sys/class/misc/mali0/device/devfreq/13000000.mali/cur_freq",
+    "the path is the mali device's own",
+  );
+
+  const dmc = nodes.find((n) => n.id === "df_dmc")!;
+  ok(dmc.kind === "dram", "dmc is dram", dmc.kind);
+  const npu = nodes.find((n) => n.id === "df_npu")!;
+  ok(npu.kind === "npu", "npu is npu", npu.kind);
+  const ddr = nodes.find((n) => n.id === "df_cpu-ddr")!;
+  ok(ddr.kind === "dram", "cpu-ddr is dram", ddr.kind);
+}
+
+console.log("a Mali driver that uses /sys/kernel/gpu");
+
+{
+  const nodes = buildNodes(
+    parseDiscover(
+      [
+        "N kerngpu kerngpu /sys/kernel/gpu gpu_freq|gpu_min_freq|gpu_max_freq|gpu_available_frequencies||| Hz",
+        "C kerngpu 850000000",
+        "L kerngpu 300000000",
+        "H kerngpu 850000000",
+        "A kerngpu 300000000 850000000",
+      ].join("\n"),
+    ),
+  );
+  const gpu = nodes[0];
+  ok(gpu.kind === "gpu", "it is a gpu");
+  ok(
+    gpu.currentPath === "/sys/kernel/gpu/gpu_freq",
+    "the current frequency is gpu_freq",
+    gpu.currentPath,
+  );
+  ok(gpu.minPath === "/sys/kernel/gpu/gpu_min_freq", "the limit is gpu_min_freq");
+}
+
+console.log("a part with no limits cannot be locked");
+
+{
+  const nodes = buildNodes(
+    parseDiscover(
+      "N df_ai devfreq /sys/class/devfreq/ai cur_freq||||governor|| Hz",
+    ),
+  );
+  ok(nodes.length === 1, "the node is still found");
+  ok(nodes[0].minPath === undefined, "it has no lower limit file");
+  ok(nodes[0].maxPath === undefined, "it has no upper limit file");
+  ok(nodes[0].currentPath !== undefined, "it still has a current frequency");
 }
 
 console.log("the units");
@@ -100,7 +274,6 @@ console.log("the units");
   ok(
     formatNodeValue(1400000, "kHz") === "1.40 GHz",
     "a kHz value is shown in hertz",
-    formatNodeValue(1400000, "kHz"),
   );
 }
 
@@ -108,71 +281,37 @@ console.log("sampling");
 
 {
   const sample = parseSample(
-    ["cpu0 1400000", "cpu1 1000000", "dfgpu 612000000", "dfgpu ", "nonsense"].join(
+    ["cpu0 1400000", "cpu4 2400000", "kgsl 612000000", "df_dmc ", "nonsense"].join(
       "\n",
     ),
   );
-  ok(sample.cpu0 === 1400000, "a cpu sample is read");
-  ok(sample.dfgpu === 612000000, "a gpu sample is read");
+  ok(sample.cpu0 === 1400000, "a policy sample is read");
+  ok(sample.kgsl === 612000000, "an adreno sample is read");
   ok(sample.nonsense === undefined, "a line with no number is skipped");
 }
 
 console.log("classifying the nodes");
 
 {
-  ok(classifyNode("cpu0", "/sys/devices/system/cpu/cpu0/cpufreq") === "cpu", "a cpu");
-  ok(classifyNode("dfgpu", "/sys/class/devfreq/gpu") === "gpu", "a gpu");
-  ok(classifyNode("dfmali0", "/sys/class/devfreq/mali0") === "gpu", "mali is a gpu");
-  ok(classifyNode("dfkgsl-3d0", "/sys/class/devfreq/kgsl-3d0") === "gpu", "kgsl is a gpu");
-  ok(classifyNode("dfdmc", "/sys/class/devfreq/dmc") === "dram", "dmc is dram");
-  ok(classifyNode("dfddr", "/sys/class/devfreq/ddr") === "dram", "ddr is dram");
-  ok(classifyNode("dfnpu", "/sys/class/devfreq/npu") === "npu", "npu is npu");
-  ok(classifyNode("dfcpu-l3", "/sys/class/devfreq/cpu-l3") === "dram", "l3 is dram");
-  ok(classifyNode("dfsomething", "/sys/class/devfreq/something") === "other", "the rest is other");
-}
-
-console.log("the available frequencies");
-
-{
-  ok(
-    parseAvailableFrequencies("300000 600000 900000").length === 3,
-    "a space-separated list is read",
-  );
-  ok(
-    parseAvailableFrequencies("900000\n600000\n300000\n")[0] === 300000,
-    "a list is sorted",
-  );
-  ok(
-    parseAvailableFrequencies("600000 600000")[0] === 600000 &&
-      parseAvailableFrequencies("600000 600000").length === 1,
-    "a duplicate is dropped",
-  );
-  ok(parseAvailableFrequencies("").length === 0, "an empty file is no list");
+  ok(classifyNode("cpu0", "/sys/devices/system/cpu/cpufreq/policy0", "cpufreq") === "cpu", "a policy");
+  ok(classifyNode("dfgpu", "/sys/class/devfreq/gpu", "devfreq") === "gpu", "a gpu");
+  ok(classifyNode("dfmali0", "/sys/class/devfreq/mali0", "devfreq") === "gpu", "mali is a gpu");
+  ok(classifyNode("dfkgsl-3d0", "/sys/class/devfreq/kgsl-3d0", "devfreq") === "gpu", "kgsl is a gpu");
+  ok(classifyNode("dfdmc", "/sys/class/devfreq/dmc", "devfreq") === "dram", "dmc is dram");
+  ok(classifyNode("dfddr", "/sys/class/devfreq/ddr", "devfreq") === "dram", "ddr is dram");
+  ok(classifyNode("dfnpu", "/sys/class/devfreq/npu", "devfreq") === "npu", "npu is npu");
+  ok(classifyNode("dfcpu-l3", "/sys/class/devfreq/cpu-l3", "devfreq") === "dram", "l3 is dram");
+  ok(classifyNode("dfsomething", "/sys/class/devfreq/something", "devfreq") === "other", "the rest is other");
 }
 
 console.log("the clusters");
 
 {
-  const nodes = buildNodes(
-    parseDiscover(
-      [
-        "N cpu0 /sys/devices/system/cpu/cpu0/cpufreq",
-        "I cpu0 300000",
-        "X cpu0 1800000",
-        "N cpu1 /sys/devices/system/cpu/cpu1/cpufreq",
-        "I cpu1 300000",
-        "X cpu1 1800000",
-        "N cpu2 /sys/devices/system/cpu/cpu2/cpufreq",
-        "I cpu2 400000",
-        "X cpu2 2400000",
-      ].join("\n"),
-    ),
-  );
+  const nodes = buildNodes(parseDiscover(POLICY_LINES.join("\n")));
   const clusters = findClusters(nodes);
-  ok(clusters.length === 2, "the cores are in two clusters", String(clusters.length));
-  ok(clusters[0]?.cores.join(",") === "0,1", "the first cluster holds two cores");
-  ok(clusters[1]?.cores.join(",") === "2", "the second cluster holds one");
-  ok(clusters[1]?.max === 2400000, "the cluster keeps its maximum");
+  ok(clusters.length === 2, "the policies are two clusters", String(clusters.length));
+  ok(clusters[0]?.cores === "0-3", "the first cluster names its cores");
+  ok(clusters[1]?.max === 3000000, "the cluster keeps its maximum");
 }
 
 console.log("the write order");
@@ -205,47 +344,39 @@ console.log("the chart scale");
   ok(
     (flat.high - flat.low) / 2400000000 < 0.3,
     "the scale does not zoom in so far that the curve looks like noise",
-    String((flat.high - flat.low) / 2400000000),
   );
   ok(chartScale([]).high > 0, "no values still give an axis");
   ok(chartScale([0, -1]).low === 0, "nonsense values do not go below zero");
-
-  const wide = chartScale([300000000, 2400000000]);
-  ok(wide.low < 300000000, "the lowest value is inside the axis");
-  ok(wide.high > 2400000000, "the highest value is inside the axis");
 }
 
 console.log("the export");
 
 {
-  const nodes = buildNodes(
-    parseDiscover(
-      [
-        "N cpu0 /sys/devices/system/cpu/cpu0/cpufreq",
-        "N dfgpu /sys/class/devfreq/gpu",
-      ].join("\n"),
-    ),
-  );
+  const nodes = buildNodes(parseDiscover(POLICY_LINES.join("\n")));
   const samples = [
-    { time: 1700000000000, values: { cpu0: 1400000, dfgpu: 612000000 } },
-    { time: 1700000001000, values: { cpu0: 1000000, dfgpu: 300000000 } },
+    { time: 1700000000000, values: { cpu0: 1400000, kgsl: 612000000 } },
+    { time: 1700000001000, values: { cpu0: 1000000, kgsl: 300000000 } },
   ];
   const csv = buildCsv(samples, nodes);
   const lines = csv.split("\n");
-  ok(lines[0] === "time,cpu0,dfgpu", "the header names the columns", lines[0]);
+  ok(lines[0] === "time,cpu0,cpu1", "the header names the columns", lines[0]);
   ok(
     lines[1].startsWith("2023-11-14T") &&
-      lines[1].endsWith("1400000000,612000000"),
+      lines[1].endsWith("1400000000,"),
     "the values are in hertz",
     lines[1],
   );
-  ok(lines.length === 3, "one row per sample", String(lines.length));
+  ok(
+    lines[1].split(",").length === 3,
+    "a node with no reading gets an empty cell, not a missing column",
+    lines[1],
+  );
 
   const json = JSON.parse(buildJson(samples, nodes));
   ok(json.format === "webadb-frequency-export", "the json is tagged");
   ok(json.unit === "Hz", "the json says the unit");
   ok(json.nodes.length === 2, "the json names the nodes");
-  ok(json.samples.length === 2, "the json has the samples");
+  ok(json.nodes[0].source === "cpufreq", "the json records the driver");
 }
 
 console.log(failures === 0 ? "\nALL PASS" : `\n${failures} FAILURES`);

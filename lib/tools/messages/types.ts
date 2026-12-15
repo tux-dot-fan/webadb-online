@@ -652,6 +652,7 @@ export interface FreqMessages {
     clusters: string;
     nodes: string;
     samples: string;
+    nothingFound: string;
   };
   /** The group headings. */
   groups: Record<"cpu" | "gpu" | "dram" | "npu" | "other", string>;
@@ -667,6 +668,7 @@ export interface FreqMessages {
     hardware: string;
     pick: string;
     noList: string;
+    noLimits: string;
     lock: string;
     locking: string;
     unlock: string;
