@@ -572,4 +572,34 @@ console.log("the index title");
   }
 }
 
+console.log("the social cards");
+
+{
+  const CARDS = [
+    "uninstall-preinstalled-apps",
+    "export-messages",
+    "identity-editor",
+    "property-lab",
+    "apk-analyzer",
+    "frequency-lab",
+  ];
+
+  for (const locale of TOOL_LOCALES) {
+    for (const id of CARDS) {
+      const path = join(root, "public", "og", `${id}-${locale}.jpg`);
+      ok(existsSync(path), `${locale} · ${id} has a card`, path);
+    }
+  }
+
+  // The generator must know about every tool, or a new tool would
+  // ship without a card.
+  const generator = readFileSync(
+    join(root, "scripts", "og-cards.py"),
+    "utf8",
+  );
+  for (const id of CARDS) {
+    ok(generator.includes(`"${id}"`), `${id} is in the card generator`);
+  }
+}
+
 console.log("\nall tools checks passed");

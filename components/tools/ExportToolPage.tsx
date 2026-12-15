@@ -83,7 +83,8 @@ export function exportToolMetadata(
       siteName: "WebADB Tools",
       images: [
         {
-          url: "/og-image.png",
+          // The tool's own card, in the page's own language.
+          url: `/og/export-messages-${locale}.jpg`,
           width: 1200,
           height: 630,
           alt: messages.export.metaTitle,
@@ -124,6 +125,7 @@ export function exportToolJsonLd(
     operatingSystem: "Android (via Chrome, Edge or Opera on desktop)",
     browserRequirements:
       "Requires WebUSB support. Chromium-based browsers (Chrome, Edge, Opera) on desktop.",
+    sameAs: ["https://github.com/tux-dot-fan/webadb-online"],
     featureList: messages.export.features,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     isAccessibleForFree: true,
