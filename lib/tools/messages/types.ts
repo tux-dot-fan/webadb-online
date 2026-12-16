@@ -741,6 +741,398 @@ export interface CommonMessages {
   };
 }
 
+/**
+ * The message blocks of the five tools added in the second wave.
+ *
+ * They follow the shape the first wave established: a flat set of
+ * page-level strings (title, lead, badges, features, warning, how,
+ * limits, faq, closing) plus one nested block per interactive panel.
+ *
+ * The rule the whole catalogue follows: **a missing key is a compile
+ * error**, so these types are the contract between the page and the
+ * three locale files. Add a field here and every locale has to answer
+ * for it before the build is green.
+ */
+
+export interface DbMessages {
+  /** The capabilities, as a list of short phrases. */
+  features: string[];
+  metaTitle: string;
+  metaDescription: string;
+  title: string;
+  lead: string;
+  badges: { caution: string; local: string; backup: string };
+  warning: { heading: string; body: string; items: string[] };
+  how: { heading: string; lead: string; steps: { title: string; body: string }[] };
+  /** Picking the app whose data to open. */
+  app: {
+    heading: string;
+    lead: string;
+    connect: string;
+    connectHint: string;
+    search: string;
+    searchPlaceholder: string;
+    pick: string;
+    noApps: string;
+    accessHeading: string;
+    accessRoot: string;
+    accessDebuggable: string;
+    accessDenied: string;
+    accessCheck: string;
+  };
+  /** The file browser inside the app's data directory. */
+  files: {
+    heading: string;
+    databases: string;
+    sharedPrefs: string;
+    webview: string;
+    other: string;
+    noFiles: string;
+    open: string;
+    back: string;
+    unreadable: string;
+  };
+  /** The SQL browser. */
+  table: {
+    heading: string;
+    tables: string;
+    columns: string;
+    rows: string;
+    empty: string;
+    query: string;
+    queryPlaceholder: string;
+    run: string;
+    running: string;
+    queryError: string;
+    readOnly: string;
+    value: string;
+    search: string;
+    searchPlaceholder: string;
+    noMatch: string;
+    truncated: string;
+  };
+  /** The SharedPreferences editor. */
+  prefs: {
+    heading: string;
+    key: string;
+    value: string;
+    edit: string;
+    save: string;
+    cancel: string;
+    add: string;
+    remove: string;
+    backup: string;
+    backedUp: string;
+    written: string;
+    failed: string;
+    empty: string;
+    invalidKey: string;
+  };
+  limits: { heading: string; lead: string; items: { title: string; body: string }[] };
+  faq: { heading: string; lead: string; items: { q: string; a: string }[] };
+  closing: { heading: string; body: string; primary: string; secondary: string };
+}
+
+export interface CrashMessages {
+  features: string[];
+  metaTitle: string;
+  metaDescription: string;
+  title: string;
+  lead: string;
+  badges: { readOnly: string; local: string; aggregated: string };
+  warning: { heading: string; body: string; items: string[] };
+  how: { heading: string; lead: string; steps: { title: string; body: string }[] };
+  /** Where the crashes come from. */
+  collect: {
+    heading: string;
+    lead: string;
+    connect: string;
+    connectHint: string;
+    read: string;
+    reading: string;
+    sources: string;
+    crashBuffer: string;
+    dropbox: string;
+    tombstones: string;
+    noCrashes: string;
+    needsRoot: string;
+    source: string;
+    time: string;
+    package: string;
+    summary: string;
+    occurrences: string;
+    truncated: string;
+  };
+  /** The grouped view. */
+  group: {
+    heading: string;
+    lead: string;
+    signature: string;
+    occurrences: string;
+    lastSeen: string;
+    stack: string;
+    appFrames: string;
+    copy: string;
+    copied: string;
+    hideSystem: string;
+    showSystem: string;
+    noStack: string;
+  };
+  /** The export. */
+  export: {
+    heading: string;
+    lead: string;
+    json: string;
+    csv: string;
+    exported: string;
+    empty: string;
+  };
+  limits: { heading: string; lead: string; items: { title: string; body: string }[] };
+  faq: { heading: string; lead: string; items: { q: string; a: string }[] };
+  closing: { heading: string; body: string; primary: string; secondary: string };
+}
+
+export interface NetMessages {
+  features: string[];
+  metaTitle: string;
+  metaDescription: string;
+  title: string;
+  lead: string;
+  badges: { caution: string; readOnly: string; reversible: string };
+  warning: { heading: string; body: string; items: string[] };
+  how: { heading: string; lead: string; steps: { title: string; body: string }[] };
+  /** The read-only inventory. */
+  info: {
+    heading: string;
+    lead: string;
+    read: string;
+    reading: string;
+    addresses: string;
+    mac: string;
+    dns: string;
+    wifi: string;
+    wifiSsid: string;
+    wifiBssid: string;
+    wifiSignal: string;
+    wifiSpeed: string;
+    wifiFrequency: string;
+    wifiState: string;
+    noWifi: string;
+    bluetooth: string;
+    bluetoothState: string;
+    bluetoothName: string;
+    noBluetooth: string;
+    failed: string;
+  };
+  /** The switches. */
+  toggles: {
+    heading: string;
+    lead: string;
+    airplane: string;
+    airplaneState: string;
+    mobileData: string;
+    dataState: string;
+    wifi: string;
+    wifiState: string;
+    apply: string;
+    applying: string;
+    applied: string;
+    failed: string;
+    needsRoot: string;
+    noAirplane: string;
+  };
+  /** The packet capture. */
+  capture: {
+    heading: string;
+    lead: string;
+    start: string;
+    stop: string;
+    capturing: string;
+    seconds: string;
+    saved: string;
+    failed: string;
+    noTcpdump: string;
+    needsRoot: string;
+    pull: string;
+    size: string;
+    noPackets: string;
+  };
+  /** The host-side connection. */
+  host: {
+    heading: string;
+    lead: string;
+    serial: string;
+    model: string;
+    product: string;
+    device: string;
+    speed: string;
+    usb: string;
+    features: string;
+    unknown: string;
+  };
+  limits: { heading: string; lead: string; items: { title: string; body: string }[] };
+  faq: { heading: string; lead: string; items: { q: string; a: string }[] };
+  closing: { heading: string; body: string; primary: string; secondary: string };
+}
+
+export interface BatteryMessages {
+  features: string[];
+  metaTitle: string;
+  metaDescription: string;
+  title: string;
+  lead: string;
+  badges: { readOnly: string; caution: string; reversible: string };
+  warning: { heading: string; body: string; items: string[] };
+  how: { heading: string; lead: string; steps: { title: string; body: string }[] };
+  /** The battery's own numbers. */
+  status: {
+    heading: string;
+    lead: string;
+    read: string;
+    reading: string;
+    level: string;
+    state: string;
+    health: string;
+    temperature: string;
+    voltage: string;
+    current: string;
+    technology: string;
+    plugType: string;
+    capacity: string;
+    cycleCount: string;
+    chargeFull: string;
+    chargeFullDesign: string;
+    healthPercent: string;
+    uptime: string;
+    noSysfs: string;
+    failed: string;
+  };
+  /** Who drained the battery. */
+  drain: {
+    heading: string;
+    lead: string;
+    rank: string;
+    app: string;
+    uid: string;
+    wakeups: string;
+    score: string;
+    noData: string;
+    estimated: string;
+    note: string;
+  };
+  /** The fake low battery. */
+  simulate: {
+    heading: string;
+    lead: string;
+    level: string;
+    setLevel: string;
+    resetting: string;
+    reset: string;
+    applied: string;
+    failed: string;
+    warn: string;
+  };
+  /** The charge ceiling. */
+  charge: {
+    heading: string;
+    lead: string;
+    limit: string;
+    setLimit: string;
+    clearLimit: string;
+    node: string;
+    unsupported: string;
+    needsRoot: string;
+    applied: string;
+    failed: string;
+  };
+  limits: { heading: string; lead: string; items: { title: string; body: string }[] };
+  faq: { heading: string; lead: string; items: { q: string; a: string }[] };
+  closing: { heading: string; body: string; primary: string; secondary: string };
+}
+
+export interface SensorMessages {
+  features: string[];
+  metaTitle: string;
+  metaDescription: string;
+  title: string;
+  lead: string;
+  badges: { caution: string; reversible: string; version: string };
+  warning: { heading: string; body: string; items: string[] };
+  how: { heading: string; lead: string; steps: { title: string; body: string }[] };
+  /** The sensor inventory. */
+  sensors: {
+    heading: string;
+    lead: string;
+    read: string;
+    reading: string;
+    name: string;
+    type: string;
+    vendor: string;
+    version: string;
+    power: string;
+    resolution: string;
+    maxRange: string;
+    noSensors: string;
+    mode: string;
+    modeNormal: string;
+    modeInjection: string;
+    modeRestricted: string;
+    modeUnknown: string;
+  };
+  /** The mock GPS provider. */
+  gps: {
+    heading: string;
+    lead: string;
+    provider: string;
+    latitude: string;
+    longitude: string;
+    accuracy: string;
+    set: string;
+    setting: string;
+    applied: string;
+    failed: string;
+    route: string;
+    addPoint: string;
+    removePoint: string;
+    clearPoints: string;
+    play: string;
+    stop: string;
+    playing: string;
+    step: string;
+    points: string;
+    noPoints: string;
+    enable: string;
+    disable: string;
+    enabled: string;
+    needsAndroid12: string;
+    active: string;
+    notEnabled: string;
+  };
+  /** The data-injection mode. */
+  injection: {
+    heading: string;
+    lead: string;
+    package: string;
+    placeholder: string;
+    enable: string;
+    disable: string;
+    applied: string;
+    failed: string;
+    explain: string;
+  };
+  /** What the shell cannot do. */
+  shake: {
+    heading: string;
+    lead: string;
+    unavailable: string;
+    reason: string;
+    alternative: string;
+  };
+  limits: { heading: string; lead: string; items: { title: string; body: string }[] };
+  faq: { heading: string; lead: string; items: { q: string; a: string }[] };
+  closing: { heading: string; body: string; primary: string; secondary: string };
+}
+
 export interface ToolsMessages {
   index: IndexMessages;
   uninstall: UninstallMessages;
@@ -749,5 +1141,10 @@ export interface ToolsMessages {
   props: PropsMessages;
   apk: ApkMessages;
   freq: FreqMessages;
+  db: DbMessages;
+  crash: CrashMessages;
+  net: NetMessages;
+  battery: BatteryMessages;
+  sensor: SensorMessages;
   common: CommonMessages;
 }

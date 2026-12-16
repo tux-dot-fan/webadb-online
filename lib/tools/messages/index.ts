@@ -14,7 +14,14 @@
 import { en } from "./en";
 import { zhCN } from "./zh-CN";
 import { ja } from "./ja";
-import type { ToolsMessages } from "./types";
+import type {
+  BatteryMessages,
+  CrashMessages,
+  DbMessages,
+  NetMessages,
+  SensorMessages,
+  ToolsMessages,
+} from "./types";
 import type { Locale } from "@/lib/i18n/locales";
 
 export const TOOL_MESSAGES: Record<Locale, ToolsMessages> = {
@@ -44,4 +51,11 @@ export function interpolate(
   );
 }
 
-export type { ToolsMessages };
+export type {
+  BatteryMessages,
+  CrashMessages,
+  DbMessages,
+  NetMessages,
+  SensorMessages,
+  ToolsMessages,
+};

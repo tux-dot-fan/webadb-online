@@ -567,6 +567,39 @@
   background: var(--tk-success);
 }
 
+/* A badge that names a risk. The chip says how careful to be, so it
+   has to look different from the neutral ones — a danger badge that
+   renders like every other badge is a badge nobody reads. */
+.tk-badge-danger {
+  border-color: color-mix(in srgb, var(--tk-danger) 45%, transparent);
+  background: var(--tk-danger-soft);
+  color: var(--tk-danger);
+}
+
+.tk-badge-danger .tk-badge-dot {
+  background: var(--tk-danger);
+}
+
+.tk-badge-caution {
+  border-color: color-mix(in srgb, var(--tk-warning) 45%, transparent);
+  background: var(--tk-warning-soft);
+  color: var(--tk-warning);
+}
+
+.tk-badge-caution .tk-badge-dot {
+  background: var(--tk-warning);
+}
+
+.tk-badge-readonly {
+  border-color: color-mix(in srgb, var(--tk-info) 40%, transparent);
+  background: var(--tk-info-soft);
+  color: var(--tk-info);
+}
+
+.tk-badge-readonly .tk-badge-dot {
+  background: var(--tk-info);
+}
+
 .tk-hero-actions {
   display: flex;
   flex-wrap: wrap;

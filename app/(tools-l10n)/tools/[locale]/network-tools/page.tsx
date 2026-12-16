@@ -1,0 +1,48 @@
+import type { Metadata } from "next";
+
+import {
+  NetworkToolsPage,
+  networkToolsJsonLd,
+  networkToolsMetadata,
+} from "@/components/tools/NetworkToolsPage";
+import { messagesFor } from "@/lib/tools/messages";
+import type { Locale } from "@/lib/i18n/locales";
+
+const LOCALES: Locale[] = ["zh-CN", "ja"];
+
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return LOCALES.map((locale) => ({ locale }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale } = await params;
+  const lang = (LOCALES.includes(locale as Locale) ? locale : "en") as Locale;
+  return networkToolsMetadata(lang, messagesFor(lang));
+}
+
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  const lang = (LOCALES.includes(locale as Locale) ? locale : "en") as Locale;
+  const messages = messagesFor(lang);
+  return (
+    <>
+      <NetworkToolsPage locale={lang} messages={messages} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: networkToolsJsonLd(lang, messages),
+        }}
+      />
+    </>
+  );
+}

@@ -60,6 +60,11 @@ MARKS = {
     "property-lab": "\U0001F6E0\uFE0F",
     "apk-analyzer": "\U0001F573",
     "frequency-lab": "\U0001F4C8",
+    "database-viewer": "\U0001F5C3\uFE0F",
+    "crash-collector": "\U0001F6A8",
+    "network-tools": "\U0001F4E1",
+    "battery-doctor": "\U0001F50B",
+    "sensor-simulator": "\U0001F3AE",
 }
 
 

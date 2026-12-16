@@ -92,6 +92,31 @@ export const TOOLS: readonly ToolEntry[] = [
     path: "/tools/frequency-lab/",
     risk: "danger",
   },
+  {
+    id: "database-viewer",
+    path: "/tools/database-viewer/",
+    risk: "caution",
+  },
+  {
+    id: "crash-collector",
+    path: "/tools/crash-collector/",
+    risk: "safe",
+  },
+  {
+    id: "network-tools",
+    path: "/tools/network-tools/",
+    risk: "caution",
+  },
+  {
+    id: "battery-doctor",
+    path: "/tools/battery-doctor/",
+    risk: "caution",
+  },
+  {
+    id: "sensor-simulator",
+    path: "/tools/sensor-simulator/",
+    risk: "caution",
+  },
 ];
 
 /**
