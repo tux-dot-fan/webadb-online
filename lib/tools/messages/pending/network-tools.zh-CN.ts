@@ -7,9 +7,9 @@ export const networkToolsZhCN: NetMessages = {
     "飞行模式与移动数据，开关之后读回验证",
     "在手机上抓一次包",
   ],
-  metaTitle: "网络工具",
+  metaTitle: "在电脑上关掉手机的无线与移动数据",
   metaDescription:
-    "查看手机的地址、DNS 服务器、无线与蓝牙，切换飞行模式与移动数据，用 tcpdump 抓包，并查看 USB 链路。",
+    "读取手机的网络地址、DNS 服务器、无线与蓝牙状态，切换飞行模式、移动数据与无线，用 tcpdump 抓包，并查看 USB 链路——浏览器通过 USB 完成。",
   title: "网络工具",
   lead: "手机对自己的网络知道的一切，以及那些能改变它的开关。有一件事得先说清楚：浏览器打不开原始套接字，所以这个工具读的是、改的是手机自己的网络接口，它没法扮演一个网络客户端。",
   badges: {
@@ -173,6 +173,6 @@ export const networkToolsZhCN: NetMessages = {
  */
 export const index = {
   name: "网络工具",
-  summary: "查看手机的网络地址、无线与蓝牙，切换各路开关，还能抓包。",
+  summary: "在电脑上切换手机的各个无线电开关。",
   short: "网络工具",
 };

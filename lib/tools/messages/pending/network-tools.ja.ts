@@ -7,9 +7,9 @@ export const networkToolsJa: NetMessages = {
     "飛行モードとモバイルデータを切り替え、状態を読み戻す",
     "端末側で取ったパケットキャプチャ",
   ],
-  metaTitle: "ネットワークツール",
+  metaTitle: "パソコンから端末の無線とモバイルデータを切り替える",
   metaDescription:
-    "端末のアドレス・DNS サーバー・Wi-Fi・Bluetooth を確認し、飛行モードとモバイルデータを切り替え、tcpdump でパケットを採取して USB 接続を調べます。",
+    "アドレス、DNS サーバー、Wi-Fi、Bluetooth を確認し、飛行モード、モバイルデータ、Wi-Fi を切り替え、tcpdump でパケットを採取して USB 接続を調べます。ブラウザから USB だけで。",
   title: "ネットワークツール",
   lead: "端末自身のネットワークについて知っていることのすべてと、それを変えるスイッチ。先に断っておくと、ブラウザはソケットを開けません。よってこのツールが触るのは端末のインターフェース — ネットワーククライアントになることはできません。",
   badges: {
@@ -173,6 +173,6 @@ export const networkToolsJa: NetMessages = {
  */
 export const index = {
   name: "ネットワークツール",
-  summary: "端末のアドレス、Wi-Fi、Bluetooth を確認し、無線を切り替え、パケットを採取します。",
+  summary: "パソコンから端末の無線スイッチを切り替える。",
   short: "ネットワーク",
 };

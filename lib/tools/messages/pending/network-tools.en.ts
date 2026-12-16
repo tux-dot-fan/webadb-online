@@ -7,9 +7,9 @@ export const networkToolsEn: NetMessages = {
     "Airplane mode and mobile data, switched and read back",
     "A packet capture, taken on the phone",
   ],
-  metaTitle: "Network tools",
+  metaTitle: "Turn off Wi-Fi and mobile data from your computer",
   metaDescription:
-    "Read the phone's addresses, DNS servers, Wi-Fi and Bluetooth, switch airplane mode and mobile data, capture packets with tcpdump and inspect the USB link.",
+    "Read a phone's addresses, DNS servers, Wi-Fi and Bluetooth, switch the airplane mode, the mobile data and the Wi-Fi, capture packets with tcpdump and inspect the USB link — over USB, from a browser.",
   title: "Network tools",
   lead: "Everything the phone knows about its own network, and the switches that change it. The catch is worth saying up front: a browser cannot open a socket, so this reads and configures the phone's interfaces — it cannot act as a network client.",
   badges: {
@@ -173,6 +173,6 @@ export const networkToolsEn: NetMessages = {
  */
 export const index = {
   name: "Network tools",
-  summary: "Read the phone's addresses, Wi-Fi and Bluetooth, switch the radios, and capture packets.",
+  summary: "Switch the radios on the phone from your computer.",
   short: "Network tools",
 };

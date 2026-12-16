@@ -119,18 +119,102 @@ def strip_fallback(catalog: str, key: str, tool_id: str) -> str:
     return "\n".join(out)
 
 
+def indent_literal(literal: str) -> str:
+    """The block's contents are two spaces deeper than its key."""
+    lines = literal.split("\n")
+    return lines[0] + "".join(
+        "\n" + ("  " + line if line.strip() else line) for line in lines[1:]
+    )
+
+
+def block_end(lines: list[str], start: int) -> int:
+    """The line the block that starts at `start` ends on.
+
+    The braces are counted, but the ones inside a string are not:
+    the placeholders in the copy are `{name}`, and they are text.
+    """
+    depth = 0
+    in_string = False
+    escape = False
+    for index in range(start, len(lines)):
+        for character in lines[index]:
+            if in_string:
+                if escape:
+                    escape = False
+                elif character == "\\":
+                    escape = True
+                elif character == '"':
+                    in_string = False
+                continue
+            if character == '"':
+                in_string = True
+            elif character == "{":
+                depth += 1
+            elif character == "}":
+                depth -= 1
+                if depth == 0:
+                    return index
+    return len(lines) - 1
+
+
+def replace_block(catalog: str, key: str, literal: str) -> str:
+    """Put the message block in the catalogue, replacing what was there.
+
+    The blocks are two-space indented and their contents are deeper,
+    so the end of a block is the next line that is exactly "  },".
+    """
+    lines = catalog.split("\n")
+    out: list[str] = []
+    index = 0
+    total = len(lines)
+    while index < total:
+        line = lines[index]
+        if line == f"  {key}: {{":
+            end = block_end(lines, index)
+            out.append(f"  {key}: {indent_literal(literal)},")
+            index = end + 1
+            continue
+        out.append(line)
+        index += 1
+    return "\n".join(out)
+
+
 def add_block(catalog: str, key: str, literal: str) -> str:
     """The message block, just before `common`, which is always last."""
     if f"\n  {key}: {{" in catalog:
-        return catalog
+        return replace_block(catalog, key, literal)
     anchor = catalog.index("\n  common: {")
-    return catalog[:anchor] + f"\n  {key}: {literal}," + catalog[anchor:]
+    return (
+        catalog[:anchor]
+        + f"\n  {key}: {indent_literal(literal)},"
+        + catalog[anchor:]
+    )
+
+
+def replace_index(catalog: str, tool_id: str, entry: str) -> str:
+    """The index entry of a tool, replacing the one that was there."""
+    lines = catalog.split("\n")
+    out: list[str] = []
+    index = 0
+    total = len(lines)
+    while index < total:
+        line = lines[index]
+        if line.strip() == f'"{tool_id}": {{':
+            end = index + 1
+            while end < total and lines[end].strip() not in ("},", "}"):
+                end += 1
+            out.append(f'      "{tool_id}": {entry},')
+            index = end + 1
+            continue
+        out.append(line)
+        index += 1
+    return "\n".join(out)
 
 
 def add_index(catalog: str, tool_id: str, entry: str) -> str:
     """The name, the summary and the short label of a tool."""
     if f'"{tool_id}": {{' in catalog:
-        return catalog
+        return replace_index(catalog, tool_id, entry)
     anchor = catalog.index("\n    navHeading:")
     # `index.tools` ends immediately above `navHeading`.
     at = catalog.rindex("\n    },", 0, anchor) + 1

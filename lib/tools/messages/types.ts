@@ -1083,6 +1083,30 @@ export interface SensorMessages {
   gps: {
     heading: string;
     lead: string;
+    /** The ways of getting a position in. */
+    inputHeading: string;
+    inputLead: string;
+    methodMap: string;
+    methodSearch: string;
+    methodLink: string;
+    methodHere: string;
+    methodManual: string;
+    mapHint: string;
+    mapLoading: string;
+    mapNote: string;
+    mapFailed: string;
+    mapCredit: string;
+    searchPlaceholder: string;
+    searchButton: string;
+    searchNote: string;
+    searchEmpty: string;
+    linkPlaceholder: string;
+    linkButton: string;
+    linkFailed: string;
+    hereButton: string;
+    hereFailed: string;
+    nudgeLabel: string;
+    manualNote: string;
     provider: string;
     latitude: string;
     longitude: string;

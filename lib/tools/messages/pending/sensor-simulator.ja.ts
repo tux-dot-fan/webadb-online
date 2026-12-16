@@ -7,9 +7,9 @@ export const sensorSimulatorJa: SensorMessages = {
     "模擬経路に沿って端末を移動",
     "センサーサービスを注入モードへ切り替え",
   ],
-  metaTitle: "センサーシミュレーション",
+  metaTitle: "アプリを入れずに Android の GPS を偽装する",
   metaDescription:
-    "端末のセンサー一覧を読み取り、模擬 GPS 位置を設定して経路に沿って動かします。センサーサービスのデータ注入モードへの切り替えも可能です。",
+    "すべてのアプリが信じる偽の GPS 位置を設定します。地図で選ぶ、地名で検索する、地図のリンクを貼り付ける、経路に沿って動かす、センサーサービスを注入モードに切り替える。モック位置のアプリも root も不要です。",
   title: "センサーシミュレーション",
   lead: "センサーは端末の中で決して目に見えない部分です。このツールは一覧を読み取り、端末が本当と信じる GPS 位置を作り出し、テストアプリが数値を注入するモードにセンサーサービスを切り替えます。",
   badges: {
@@ -64,6 +64,34 @@ export const sensorSimulatorJa: SensorMessages = {
     modeUnknown: "不明",
   },
   gps: {
+    inputHeading: "偽の位置はどこにしますか？",
+    inputLead:
+      "ふつう、持っているのは座標の数字ではなく、場所を持っています。地図で選び、地名で検索し、地図アプリのリンクを貼り付けます。端末の現在位置から始めてもかまいません。",
+    methodMap: "地図",
+    methodSearch: "地名で検索",
+    methodLink: "地図のリンク",
+    methodHere: "端末の現在地",
+    methodManual: "座標",
+    mapHint: "地図をクリックして針を落とします。",
+    mapLoading: "このネットワークで応える地図の配信元を探しています……",
+    mapNote:
+      "地図は OpenStreetMap のものです。ネットワークで一つの配信元が塞がれていても、別の配信元が使われます。端末のことは何も知らされません。",
+    mapFailed:
+      "地図を読み込めませんでした。どの配信元も塞がれています。ほかの入れ方はそのまま使えます。",
+    mapCredit: "© OpenStreetMap 貢献者",
+    searchPlaceholder: "住所、市名、目印になる場所",
+    searchButton: "検索する",
+    searchNote:
+      "検索は Photon に送られます。Photon は OpenStreetMap のデータを使うジオコーダです。受け取るのは入力した文字だけで、座標も端末も識別情報も渡りません。",
+    searchEmpty: "その語では何も見つかりませんでした。",
+    linkPlaceholder: "Google マップ、Apple マップ、OpenStreetMap のリンクを貼り付けてください",
+    linkButton: "このリンクを使う",
+    linkFailed: "そのリンクに座標がありません。",
+    hereButton: "端末の現在位置を使う",
+    hereFailed: "端末はまだ自分の場所を知りません。",
+    nudgeLabel: "微調整",
+    manualNote:
+      "十進度数でも度分秒でもかまいません。37°25'17.4\"N のような書き方も使えます。",
     heading: "偽の位置",
     lead: "端末が信じているテストプロバイダーです。設定した位置をすべてのアプリが見ます。",
     provider: "プロバイダー",
@@ -173,6 +201,6 @@ export const sensorSimulatorJa: SensorMessages = {
  */
 export const index = {
   name: "センサーシミュレーション",
-  summary: "センサーを読み取り、経路に沿って模擬 GPS 位置を動かし、センサーサービスを注入モードに切り替えます。",
+  summary: "端末に、別の場所にいると思わせる。",
   short: "センサー制御",
 };

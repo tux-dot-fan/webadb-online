@@ -7,9 +7,9 @@ export const batteryDoctorZhCN: BatteryMessages = {
     "谁在耗电，按排序列出",
     "模拟低电量，以及充电上限",
   ],
-  metaTitle: "电池医生",
+  metaTitle: "查看安卓电池健康度与循环次数",
   metaDescription:
-    "读取电池的电量、温度、健康状态与循环次数，排出耗电排行，模拟低电量，并在手机支持时设置充电上限。",
+    "读取电池的电量、温度、电压与健康状态，用设计容量算出电池有多老，排出耗电排行，模拟低电量，并在手机支持时设置充电上限。",
   title: "电池医生",
   lead: "手机的电池能告诉你的，比状态栏里那个百分比多得多。这个工具读电池自己的数字，算出电池到底有多老，排出谁在耗电，还能让手机说自己快没电了。",
   badges: {
@@ -165,6 +165,6 @@ export const batteryDoctorZhCN: BatteryMessages = {
  */
 export const index = {
   name: "电池医生",
-  summary: "查看电池健康与温度，排出耗电排行，还能模拟低电量。",
+  summary: "看电池有多老，以及谁在耗电。",
   short: "电池医生",
 };

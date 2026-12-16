@@ -2817,3 +2817,93 @@
   background: var(--tk-accent);
   opacity: 0.85;
 }
+
+/* The map picker.
+
+   Three tiles across, at 256 pixels a tile. The box keeps its size on
+   purpose: the click maths works in pixels, and the wrapper scrolls on
+   a narrow screen. */
+.tk-mapwrap {
+  overflow-x: auto;
+  max-width: 100%;
+  padding-bottom: 4px;
+}
+
+.tk-map {
+  position: relative;
+  width: 768px;
+  height: 768px;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: crosshair;
+  background: var(--tk-neutral-soft);
+  border: 1px solid var(--tk-border-strong);
+  box-shadow: var(--tk-shadow-sm);
+}
+
+.tk-map-tile {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.tk-map-pin {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: var(--tk-danger);
+  box-shadow: 0 0 0 2px var(--tk-surface-solid), 0 1px 6px rgba(16, 24, 40, 0.4);
+  pointer-events: none;
+}
+
+/* The nudge buttons: four directions and a distance. */
+.tk-nudge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tk-nudge .tk-btn {
+  padding: 6px 10px;
+  min-width: 34px;
+}
+
+/* A button that is really a link in a list of places. */
+.tk-btn-link {
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  height: auto;
+  padding: 8px 12px;
+  font-weight: 500;
+  color: var(--tk-text-dim);
+}
+
+.tk-btn-link:hover:not(:disabled) {
+  color: var(--tk-accent);
+}
+
+.tk-map-credit {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--tk-text-faint);
+}
+
+.tk-map-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 24px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--tk-text-dim);
+  background: var(--tk-neutral-soft);
+}

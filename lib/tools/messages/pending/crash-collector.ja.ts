@@ -7,9 +7,9 @@ export const crashCollectorJa: CrashMessages = {
     "フレームワークではなくアプリのコードだけを示す",
     "JSON と CSV に書き出す",
   ],
-  metaTitle: "クラッシュコレクター",
+  metaTitle: "何もインストールせずに Android のクラッシュログを読む",
   metaDescription:
-    "クラッシュバッファ・dropbox・tombstone から端末のクラッシュを集め、原因ごとにまとめ、スタックを読み取って書き出します。",
+    "クラッシュバッファ、dropbox、tombstone からクラッシュを集め、時刻ではなく原因でまとめ、スタックを読んで書き出します。",
   title: "クラッシュコレクター",
   lead: "端末は自分のクラッシュを記録しています。このツールはシステムが保存している三つの場所からそれらを集め、時刻ではなく原因でまとめ、フレームワークのフレームではなくアプリのフレームを見せます。",
   badges: {
@@ -146,6 +146,6 @@ export const crashCollectorJa: CrashMessages = {
  */
 export const index = {
   name: "クラッシュコレクター",
-  summary: "端末のクラッシュを集め、原因ごとにまとめて書き出します。",
+  summary: "端末のクラッシュを読んで、原因ごとにまとめる。",
   short: "クラッシュ収集",
 };

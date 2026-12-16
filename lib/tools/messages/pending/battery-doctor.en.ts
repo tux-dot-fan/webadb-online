@@ -7,9 +7,9 @@ export const batteryDoctorEn: BatteryMessages = {
     "What drained the battery, ranked",
     "A fake low battery, and a charge ceiling",
   ],
-  metaTitle: "Battery doctor",
+  metaTitle: "Check Android battery health and cycle count",
   metaDescription:
-    "Read the battery's charge, temperature, health and cycle count, rank what drained it, simulate a low battery and set a charge limit where the phone supports one.",
+    "Read the battery's charge, temperature, voltage and health, work out how worn the cells are from the design capacity, rank what drained it, simulate a low battery and set a charge limit where the phone supports one.",
   title: "Battery doctor",
   lead: "A phone's battery tells you more than the percentage in the status bar. This tool reads the battery's own numbers, works out how worn the cells are, ranks what drained it, and can make the phone say it is nearly empty.",
   badges: {
@@ -165,6 +165,6 @@ export const batteryDoctorEn: BatteryMessages = {
  */
 export const index = {
   name: "Battery doctor",
-  summary: "Read the battery's health and heat, rank what drained it, and simulate a low battery.",
+  summary: "See how worn the battery is, and what drained it.",
   short: "Battery doctor",
 };

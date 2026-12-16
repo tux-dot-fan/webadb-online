@@ -7,9 +7,9 @@ export const sensorSimulatorZhCN: SensorMessages = {
     "让手机沿着模拟路线走",
     "把传感器服务切到注入模式",
   ],
-  metaTitle: "传感器模拟",
+  metaTitle: "不装 App 也能模拟安卓 GPS",
   metaDescription:
-    "读取手机的传感器清单，设置一个模拟 GPS 位置并沿路线移动，还能把传感器服务切到数据注入模式。",
+    "给手机设一个它深信不疑的假 GPS 位置：可以在地图上点、按地名搜、粘贴地图链接、沿路线移动，还能把传感器服务切到数据注入模式。不用模拟定位 App，不用 root。",
   title: "传感器模拟",
   lead: "传感器是手机上你永远看不见的那一部分。这个工具能读出完整清单，能给出一个手机深信不疑的假 GPS 位置，也能把传感器服务切到测试应用注入数值时所用的模式。",
   badges: {
@@ -64,6 +64,32 @@ export const sensorSimulatorZhCN: SensorMessages = {
     modeUnknown: "未知",
   },
   gps: {
+    inputHeading: "让手机以为自己在哪里？",
+    inputLead:
+      "多数人心里装的是个地方，不是一串数字。可以在地图上点出来、按地名搜、粘贴地图 App 的链接，或者从手机现在的位置开始。",
+    methodMap: "地图",
+    methodSearch: "地名",
+    methodLink: "地图链接",
+    methodHere: "手机当前位置",
+    methodManual: "经纬度",
+    mapHint: "点一下地图，图钉就落在那里。",
+    mapLoading: "正在找一个在你的网络里能用的地图服务器……",
+    mapNote:
+      "地图来自 OpenStreetMap。如果你的网络屏蔽了其中一个瓦片服务器，会自动换一个。它们都看不到与你的手机有关的任何东西。",
+    mapFailed: "地图没能加载出来：所有瓦片服务器都被挡住了。其它输入方式仍然可用。",
+    mapCredit: "© OpenStreetMap 贡献者",
+    searchPlaceholder: "街道地址、城市、地标",
+    searchButton: "搜索",
+    searchNote:
+      "搜索会发给 Photon——一个用 OpenStreetMap 数据做地理编码的服务。它只拿到你输入的字词：没有坐标、没有设备、没有标识。",
+    searchEmpty: "没有找到匹配的地方。",
+    linkPlaceholder: "粘贴 Google 地图、Apple 地图或 OpenStreetMap 的链接",
+    linkButton: "用这个链接",
+    linkFailed: "这个链接里没有坐标。",
+    hereButton: "用手机自己的位置",
+    hereFailed: "手机还不知道自己在哪。",
+    nudgeLabel: "微调",
+    manualNote: "十进制度数，或者度分秒——37°25'17.4\"N 这样的写法也可以。",
     heading: "假位置",
     lead: "手机深信不疑的测试提供者。你设的位置，每个应用都看得到。",
     provider: "提供者",
@@ -173,6 +199,6 @@ export const sensorSimulatorZhCN: SensorMessages = {
  */
 export const index = {
   name: "传感器模拟",
-  summary: "读取传感器，沿路线驱动模拟 GPS 定位，并把传感器服务切到注入模式。",
+  summary: "让手机以为自己到了别的地方。",
   short: "传感器模拟",
 };

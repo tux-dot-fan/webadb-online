@@ -47,6 +47,19 @@ import {
   type SensorInfo,
   type SensorMode,
 } from "@/lib/tools/sensor";
+import {
+  formatCoordinate,
+  latLngToTile,
+  nudge,
+  parseCoordinate,
+  parseMapUrl,
+  parsePlaceResults,
+  placeSearchUrl,
+  pointOffset,
+  tileToLatLng,
+  tileUrls,
+  type PlaceResult,
+} from "@/lib/tools/geo";
 import { trackToolEvent } from "@/lib/tools/posthog";
 
 export interface SensorSimulatorProps {
@@ -62,6 +75,9 @@ const MODE_LABEL: Record<SensorMode, keyof ToolsMessages["sensor"]["sensors"]> =
   REPLAY_DATA_INJECTION: "modeInjection",
   HAL_BYPASS_REPLAY_DATA_INJECTION: "modeInjection",
 };
+
+/** The map is three tiles across, at 256 pixels a tile. */
+const MAP_SIZE = 768;
 
 export function SensorSimulator({ locale, messages: m }: SensorSimulatorProps) {
   const [state, setState] = useState<ConnectionState>({ kind: "disconnected" });
@@ -87,6 +103,23 @@ export function SensorSimulator({ locale, messages: m }: SensorSimulatorProps) {
   );
   const providerRef = useRef<string | null>(null);
 
+  // ---- The ways in. Typing a pair of numbers is the worst way in,
+  // so there are four others.
+  const [inputMethod, setInputMethod] = useState<
+    "map" | "search" | "link" | "here" | "manual"
+  >("map");
+  const [mapCentre, setMapCentre] = useState({
+    latitude: 37.4215,
+    longitude: -122.0843,
+  });
+  const [mapZoom, setMapZoom] = useState(3);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<PlaceResult[]>([]);
+  const [mapLink, setMapLink] = useState("");
+  const [tileHost, setTileHost] = useState(0);
+  const [probedHost, setProbedHost] = useState<number | null>(null);
+  const [mapFailed, setMapFailed] = useState(false);
+
   // ---- The injection mode.
   const [injectionPackage, setInjectionPackage] = useState("");
 
@@ -103,6 +136,56 @@ export function SensorSimulator({ locale, messages: m }: SensorSimulatorProps) {
    * position to every app on the phone, and nothing else will remove
    * it.
    */
+  /**
+   * Which tile server answers on this network.
+   *
+   * A blocked host does not refuse the connection, it swallows it, so
+   * the image never fails and the browser never moves on to the next
+   * one. The servers are therefore asked first, in parallel, with a
+   * short deadline.
+   */
+  useEffect(() => {
+    if (inputMethod !== "map") return;
+    let cancelled = false;
+
+    const probe = async () => {
+      const hosts = tileUrls(0, 0, 1);
+      const answers = await Promise.all(
+        hosts.map(async (url) => {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 2500);
+          try {
+            await fetch(url, {
+              mode: "no-cors",
+              signal: controller.signal,
+              cache: "force-cache",
+            });
+            return true;
+          } catch {
+            return false;
+          } finally {
+            clearTimeout(timer);
+          }
+        }),
+      );
+      if (cancelled) return;
+      const first = answers.findIndex((ok) => ok);
+      if (first === -1) {
+        setProbedHost(-1);
+        setMapFailed(true);
+        return;
+      }
+      setProbedHost(first);
+      setTileHost(first);
+      setMapFailed(false);
+    };
+
+    void probe();
+    return () => {
+      cancelled = true;
+    };
+  }, [inputMethod]);
+
   useEffect(() => {
     return () => {
       const provider = providerRef.current;
@@ -282,11 +365,132 @@ export function SensorSimulator({ locale, messages: m }: SensorSimulatorProps) {
     [injectionPackage, readSensors, m.injection.applied, m.injection.failed],
   );
 
+  /** Put a point into the two fields. */
+  const setPoint = useCallback(
+    (point: { latitude: number; longitude: number }) => {
+      setLatitude(String(Number(point.latitude.toFixed(6))));
+      setLongitude(String(Number(point.longitude.toFixed(6))));
+    },
+    [],
+  );
+
+  /** The point the fields currently hold. */
+  const currentPoint = useCallback(() => {
+    const lat = parseCoordinate(latitude);
+    const lon = parseCoordinate(longitude);
+    if (lat === null || lon === null) return null;
+    if (!isValidLatitude(lat) || !isValidLongitude(lon)) return null;
+    return { latitude: lat, longitude: lon };
+  }, [latitude, longitude]);
+
+  /** Pick a point on the map. */
+  const pickOnMap = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      const box = event.currentTarget.getBoundingClientRect();
+      const size = Math.min(box.width, box.height);
+      if (size <= 0) return;
+      const centre = latLngToTile(mapCentre, mapZoom);
+      const x = centre.x + (event.clientX - box.left - size / 2) / size;
+      const y = centre.y + (event.clientY - box.top - size / 2) / size;
+      const point = tileToLatLng(x, y, mapZoom);
+      // The map stays where it is: a map that jumps under the cursor
+      // while you are clicking it is worse than useless.
+      setPoint(point);
+    },
+    [mapCentre, mapZoom, setPoint],
+  );
+
+  /** Search for a place by name. */
+  const searchPlaces = useCallback(async () => {
+    const query = searchQuery.trim();
+    if (!query) return;
+    setBusy("search");
+    setError(null);
+    try {
+      const response = await fetch(placeSearchUrl(query), {
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      const payload = await response.json();
+      const results = parsePlaceResults(payload);
+      setSearchResults(results);
+      if (results.length === 0) setError(m.gps.searchEmpty);
+    } catch (e) {
+      setSearchResults([]);
+      setError(String(e));
+    } finally {
+      setBusy(null);
+    }
+  }, [searchQuery, m.gps.searchEmpty]);
+
+  /** Use the coordinates out of a link from a map app. */
+  const useMapLink = useCallback(() => {
+    const point = parseMapUrl(mapLink);
+    if (!point) {
+      setError(m.gps.linkFailed);
+      return;
+    }
+    setError(null);
+    setPoint(point);
+    setMapCentre(point);
+  }, [mapLink, setPoint, m.gps.linkFailed]);
+
+  /** Start from where the phone already thinks it is. */
+  const useCurrentPosition = useCallback(async () => {
+    setBusy("here");
+    setError(null);
+    try {
+      const out = await getAdbClient().shellExec([
+        "sh",
+        "-c",
+        "dumpsys location | grep 'last location' | head -1",
+      ]);
+      const point = parseLastLocation(out);
+      if (!point) {
+        setError(m.gps.hereFailed);
+        return;
+      }
+      setPoint(point);
+      setMapCentre(point);
+      setPosition(point);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(null);
+    }
+  }, [setPoint, m.gps.hereFailed]);
+
+  /** Move the point by a number of metres. */
+  const nudgeBy = useCallback(
+    (north: number, east: number) => {
+      const point = currentPoint();
+      if (!point) return;
+      setPoint(nudge(point, north, east));
+    },
+    [currentPoint, setPoint],
+  );
+
   const connected = state.kind === "connected";
 
-  const lat = Number(latitude);
-  const lon = Number(longitude);
+  const lat = parseCoordinate(latitude) ?? Number.NaN;
+  const lon = parseCoordinate(longitude) ?? Number.NaN;
   const acc = Number(accuracy);
+
+  // The map is three tiles across, at 256 pixels a tile.
+  const centreTile = latLngToTile(mapCentre, mapZoom);
+  const mapTiles = [-1, 0, 1].flatMap((dx) =>
+    [-1, 0, 1].map((dy) => {
+      const x = centreTile.x + dx;
+      const y = centreTile.y + dy;
+      return { x, y, urls: tileUrls(x, y, mapZoom) };
+    }),
+  );
+  const marker = pointOffset(
+    currentPoint() ?? mapCentre,
+    mapCentre,
+    mapZoom,
+    MAP_SIZE,
+  );
 
   return (
     <>
@@ -380,6 +584,176 @@ export function SensorSimulator({ locale, messages: m }: SensorSimulatorProps) {
               ))}
             </select>
 
+            <h3 className="tk-subheading">{m.gps.inputHeading}</h3>
+            <p className="tk-panel-lead">{m.gps.inputLead}</p>
+
+            <div className="tk-row tk-editor-actions">
+              {(
+                [
+                  ["map", m.gps.methodMap],
+                  ["search", m.gps.methodSearch],
+                  ["link", m.gps.methodLink],
+                  ["here", m.gps.methodHere],
+                  ["manual", m.gps.methodManual],
+                ] as const
+              ).map(([method, label]) => (
+                <button
+                  key={method}
+                  type="button"
+                  className={
+                    inputMethod === method ? "tk-btn tk-btn-primary" : "tk-btn"
+                  }
+                  onClick={() => setInputMethod(method)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {inputMethod === "map" && (
+              <div className="tk-mapwrap">
+                <p className="tk-hint">{m.gps.mapHint}</p>
+                <div className="tk-map" onClick={pickOnMap} role="presentation">
+                  {probedHost === null && (
+                    <p className="tk-map-loading">{m.gps.mapLoading}</p>
+                  )}
+                  {probedHost !== null &&
+                    mapTiles.map((tile) => (
+                    <img
+                      key={`${tile.x}-${tile.y}`}
+                      className="tk-map-tile"
+                      src={tile.urls[tileHost] ?? tile.urls[0]}
+                      loading="eager"
+                      alt=""
+                      width={256}
+                      height={256}
+                      style={{
+                        left: `${(tile.x - centreTile.x + 1) * 256}px`,
+                        top: `${(tile.y - centreTile.y + 1) * 256}px`,
+                      }}
+                      onError={() => {
+                        // The next tile server, and the next after that.
+                        if (tileHost < tile.urls.length - 1) {
+                          setTileHost(tileHost + 1);
+                        } else {
+                          setMapFailed(true);
+                        }
+                      }}
+                    />
+                    ))}
+                  <span
+                    className="tk-map-pin"
+                    style={{ left: `${marker.x}px`, top: `${marker.y}px` }}
+                    aria-hidden="true"
+                  />
+                </div>
+                {mapFailed && <p className="tk-hint">{m.gps.mapFailed}</p>}
+                <p className="tk-map-credit">{m.gps.mapCredit}</p>
+                <div className="tk-row tk-editor-actions">
+                  <button
+                    type="button"
+                    className="tk-btn"
+                    onClick={() => setMapZoom((z) => Math.min(18, z + 1))}
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    className="tk-btn"
+                    onClick={() => setMapZoom((z) => Math.max(2, z - 1))}
+                  >
+                    −
+                  </button>
+                  <span className="tk-hint">{m.gps.mapNote}</span>
+                </div>
+              </div>
+            )}
+
+            {inputMethod === "search" && (
+              <div className="tk-form">
+                <input
+                  className="tk-input"
+                  placeholder={m.gps.searchPlaceholder}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void searchPlaces();
+                    }
+                  }}
+                />
+                <div className="tk-form-actions">
+                  <button
+                    type="button"
+                    className="tk-btn tk-btn-primary"
+                    onClick={() => void searchPlaces()}
+                    disabled={busy === "search" || !searchQuery.trim()}
+                  >
+                    {m.gps.searchButton}
+                  </button>
+                </div>
+                <p className="tk-hint">{m.gps.searchNote}</p>
+                {searchResults.length > 0 && (
+                  <ul className="tk-plain-list">
+                    {searchResults.map((place) => (
+                      <li key={`${place.latitude},${place.longitude}`}>
+                        <button
+                          type="button"
+                          className="tk-btn tk-btn-link"
+                          onClick={() => {
+                            setPoint(place);
+                            setMapCentre(place);
+                          }}
+                        >
+                          {place.name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {inputMethod === "link" && (
+              <div className="tk-form">
+                <input
+                  className="tk-input"
+                  placeholder={m.gps.linkPlaceholder}
+                  value={mapLink}
+                  onChange={(e) => setMapLink(e.target.value)}
+                />
+                <div className="tk-form-actions">
+                  <button
+                    type="button"
+                    className="tk-btn tk-btn-primary"
+                    onClick={useMapLink}
+                  >
+                    {m.gps.linkButton}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {inputMethod === "here" && (
+              <div className="tk-form">
+                <div className="tk-form-actions">
+                  <button
+                    type="button"
+                    className="tk-btn tk-btn-primary"
+                    onClick={() => void useCurrentPosition()}
+                    disabled={busy === "here"}
+                  >
+                    {m.gps.hereButton}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {inputMethod === "manual" && (
+              <p className="tk-hint">{m.gps.manualNote}</p>
+            )}
+
             <div className="tk-form-row">
               <div>
                 <label className="tk-form-label" htmlFor="tk-sensor-lat">
@@ -414,6 +788,43 @@ export function SensorSimulator({ locale, messages: m }: SensorSimulatorProps) {
                   onChange={(e) => setAccuracy(e.target.value)}
                 />
               </div>
+            </div>
+
+            <div className="tk-row tk-editor-actions">
+              <span className="tk-hint">{m.gps.nudgeLabel}</span>
+              {[10, 100].map((metres) => (
+                <span className="tk-nudge" key={metres}>
+                  <button
+                    type="button"
+                    className="tk-btn"
+                    onClick={() => nudgeBy(metres, 0)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="tk-btn"
+                    onClick={() => nudgeBy(0, metres)}
+                  >
+                    →
+                  </button>
+                  <button
+                    type="button"
+                    className="tk-btn"
+                    onClick={() => nudgeBy(-metres, 0)}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    className="tk-btn"
+                    onClick={() => nudgeBy(0, -metres)}
+                  >
+                    ←
+                  </button>
+                  <span className="tk-hint tk-mono">{metres} m</span>
+                </span>
+              ))}
             </div>
 
             <div className="tk-form-actions">

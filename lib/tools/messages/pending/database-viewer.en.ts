@@ -7,9 +7,9 @@ export const databaseViewerEn: DbMessages = {
     "Edit a SharedPreferences file, with a backup",
     "Read an app's WebView data",
   ],
-  metaTitle: "App database viewer",
+  metaTitle: "Read an app's database without root",
   metaDescription:
-    "Open an app's SQLite databases in the browser, run read-only SQL, browse tables and columns, and edit SharedPreferences with a backup first.",
+    "Open an Android app's SQLite databases in your browser, run read-only SQL against a copy, browse the tables and columns, and edit SharedPreferences with a backup taken first. No root, no install.",
   title: "App database viewer",
   lead: "Every Android app keeps its data in one directory: SQLite databases, SharedPreferences files, and the WebView profile. This tool opens them in your browser. The SQL runs against a copy, so nothing reaches the phone unless you ask it to.",
   badges: {
@@ -168,6 +168,6 @@ export const databaseViewerEn: DbMessages = {
  */
 export const index = {
   name: "App database viewer",
-  summary: "Browse an app's databases, run read-only SQL, and edit its preferences.",
+  summary: "Open an app's database and run SQL on it, without root.",
   short: "Database viewer",
 };

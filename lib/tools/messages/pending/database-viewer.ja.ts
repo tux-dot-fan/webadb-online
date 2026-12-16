@@ -7,9 +7,9 @@ export const databaseViewerJa: DbMessages = {
     "SharedPreferences を編集（下書きの前にバックアップ）",
     "アプリの WebView データを確認",
   ],
-  metaTitle: "アプリデータベース閲覧",
+  metaTitle: "root なしでアプリのデータベースを読む",
   metaDescription:
-    "アプリの SQLite データベースをブラウザで開き、読み取り専用の SQL を実行して表と列を調べ、SharedPreferences はバックアップしてから編集します。",
+    "アプリの SQLite データベースをブラウザで開き、写しに対して読み取り専用 SQL を実行し、表と列を一覧し、設定をバックアップしてから編集できます。root もインストールも不要です。",
   title: "アプリデータベース閲覧",
   lead: "Android のアプリはデータを一つのディレクトリにまとめます。SQLite データベース、SharedPreferences ファイル、そして WebView の設定です。このツールはそれらをブラウザで開きます。SQL はコピーの上で動くので、明示的に頼まない限り端末には何も書き戻りません。",
   badges: {
@@ -168,6 +168,6 @@ export const databaseViewerJa: DbMessages = {
  */
 export const index = {
   name: "アプリデータベース閲覧",
-  summary: "アプリのデータベースを閲覧し、読み取り専用 SQL を実行して設定を編集します。",
+  summary: "root なしでアプリのデータベースを開いて SQL を実行する。",
   short: "データベース閲覧",
 };

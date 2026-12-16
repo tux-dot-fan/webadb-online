@@ -7,9 +7,9 @@ export const crashCollectorZhCN: CrashMessages = {
     "只显示应用自己的栈帧，不显示框架的",
     "导出成 JSON 或 CSV",
   ],
-  metaTitle: "崩溃收集器",
+  metaTitle: "不装任何东西也能读安卓崩溃日志",
   metaDescription:
-    "从崩溃缓冲区、dropbox 与 tombstone 收集手机上的崩溃，按成因归类，读取堆栈并导出。",
+    "从崩溃缓冲区、dropbox 与 tombstone 收集安卓手机的崩溃，按成因而不是按时间归类，读取堆栈并导出。",
   title: "崩溃收集器",
   lead: "手机会记录自己的崩溃。这个工具从系统保存它们的三处把它们收集起来，按成因而不是按时间分组，并且只把属于应用的栈帧摆给你看，而不是框架的那些。",
   badges: {
@@ -146,6 +146,6 @@ export const crashCollectorZhCN: CrashMessages = {
  */
 export const index = {
   name: "崩溃收集器",
-  summary: "收集手机里的崩溃，按原因归类，然后导出全部。",
+  summary: "读出手机上的崩溃，并按成因归类。",
   short: "崩溃收集器",
 };

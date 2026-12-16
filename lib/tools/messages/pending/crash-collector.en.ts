@@ -7,9 +7,9 @@ export const crashCollectorEn: CrashMessages = {
     "Show the app's own frames, not the framework's",
     "Export everything as JSON or CSV",
   ],
-  metaTitle: "Crash collector",
+  metaTitle: "Read Android crash logs without installing anything",
   metaDescription:
-    "Collect the crashes on your phone from the crash buffer, the dropbox and the tombstones, group them by cause, read the stack traces and export them.",
+    "Collect the crashes on an Android phone from the crash buffer, the dropbox and the tombstones, group them by the cause instead of the timestamp, read the stack traces and export them.",
   title: "Crash collector",
   lead: "A phone records its own crashes. This tool collects them from the three places the system keeps them, groups them by the cause instead of by the timestamp, and shows you the frames that belong to the app rather than to the framework.",
   badges: {
@@ -146,6 +146,6 @@ export const crashCollectorEn: CrashMessages = {
  */
 export const index = {
   name: "Crash collector",
-  summary: "Collect crashes from the phone, group them by cause, and export the lot.",
+  summary: "Read the crashes on the phone and group them by cause.",
   short: "Crash collector",
 };

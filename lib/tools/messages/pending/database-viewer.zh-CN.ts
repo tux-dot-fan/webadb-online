@@ -7,9 +7,9 @@ export const databaseViewerZhCN: DbMessages = {
     "编辑 SharedPreferences，写前先备份",
     "查看应用的 WebView 数据",
   ],
-  metaTitle: "应用数据库查看器",
+  metaTitle: "不 root 也能查看应用数据库",
   metaDescription:
-    "在浏览器里打开应用的 SQLite 数据库，执行只读 SQL，浏览数据表与字段，并在编辑 SharedPreferences 前先做备份。",
+    "在浏览器里打开安卓应用的 SQLite 数据库，对副本执行只读 SQL，浏览表结构与字段，还能编辑 SharedPreferences（改前先备份）。不用 root，不用装东西。",
   title: "应用数据库查看器",
   lead: "每个 Android 应用都把数据放在同一个目录里：SQLite 数据库、SharedPreferences 文件，还有 WebView 的配置。这个工具在浏览器里把它们打开。SQL 跑在副本上，所以除非你明确要求，什么都不会写回手机。",
   badges: {
@@ -168,6 +168,6 @@ export const databaseViewerZhCN: DbMessages = {
  */
 export const index = {
   name: "应用数据库查看器",
-  summary: "浏览应用的数据库、执行只读 SQL、编辑它的偏好设置。",
+  summary: "不 root 也能打开应用数据库并执行 SQL。",
   short: "数据库查看器",
 };

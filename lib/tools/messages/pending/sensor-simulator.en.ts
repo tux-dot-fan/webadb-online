@@ -7,9 +7,9 @@ export const sensorSimulatorEn: SensorMessages = {
     "Walk a mock route through the phone",
     "Switch the sensor service into injection mode",
   ],
-  metaTitle: "Sensor simulator",
+  metaTitle: "Mock GPS on Android without installing an app",
   metaDescription:
-    "Read the phone's sensor inventory, set a mock GPS position and walk it along a route, and switch the sensor service into data-injection mode.",
+    "Set a fake GPS position that every app on the phone believes: pick it on a map, search for a place, paste a map link, walk it along a route, and switch the sensor service into data-injection mode. No mock location app, no root.",
   title: "Sensor simulator",
   lead: "A phone's sensors are the part of it you can never see. This tool reads the whole inventory, fakes a GPS position that every app on the phone believes, and switches the sensor service into the mode a test app injects into.",
   badges: {
@@ -64,6 +64,34 @@ export const sensorSimulatorEn: SensorMessages = {
     modeUnknown: "Unknown",
   },
   gps: {
+    inputHeading: "Where should the phone think it is?",
+    inputLead:
+      "Most people have a place in mind, not a pair of numbers. Pick it on the map, search for it by name, paste the link from a map app, or start from where the phone already is.",
+    methodMap: "Map",
+    methodSearch: "Place name",
+    methodLink: "A map link",
+    methodHere: "Where the phone is",
+    methodManual: "Coordinates",
+    mapHint: "Click the map to drop a pin.",
+    mapLoading: "Finding a map server that answers on this network…",
+    mapNote:
+      "The map is OpenStreetMap's. If one tile server is blocked on your network another one is used. None of them sees anything about your phone.",
+    mapFailed:
+      "The map could not be loaded: every tile server was blocked. The other ways in still work.",
+    mapCredit: "© OpenStreetMap contributors",
+    searchPlaceholder: "A street address, a city, a landmark",
+    searchButton: "Search",
+    searchNote:
+      "The search goes to Photon, a geocoder that runs on OpenStreetMap's data. It gets the words and nothing else: no coordinate, no device, no identifier.",
+    searchEmpty: "Nothing was found for that.",
+    linkPlaceholder: "Paste a link from Google Maps, Apple Maps or OpenStreetMap",
+    linkButton: "Use this link",
+    linkFailed: "There are no coordinates in that link.",
+    hereButton: "Use the phone's own position",
+    hereFailed: "The phone does not know where it is yet.",
+    nudgeLabel: "Nudge",
+    manualNote:
+      "Decimal degrees, or degrees, minutes and seconds — 37°25'17.4\"N works too.",
     heading: "The fake position",
     lead: "A test provider that the phone believes. Every app on it sees the position you set.",
     provider: "Provider",
@@ -173,6 +201,6 @@ export const sensorSimulatorEn: SensorMessages = {
  */
 export const index = {
   name: "Sensor simulator",
-  summary: "Read the sensors, drive a mock GPS location along a route, and switch the sensor service into injection mode.",
+  summary: "Make the phone think it is somewhere else.",
   short: "Sensor simulator",
 };

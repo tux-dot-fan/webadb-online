@@ -275,6 +275,17 @@ const LATIN_ALLOWLIST = [
   "Li-ion",
   "µAh",
   "mAh",
+  // The map and the geocoder.
+  "OpenStreetMap",
+  "Apple",
+  "Nominatim",
+  "Photon",
+  // The chip makers, whose names have no translation.
+  "Snapdragon",
+  "Exynos",
+  "Dimensity",
+  "MediaTek",
+  "Tensor",
 ];
 
 /**
