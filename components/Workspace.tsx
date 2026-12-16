@@ -650,9 +650,7 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
             dock against a clean desktop rather than the marketing
             page. The `isLandingMode` derivation already factors in
             `session === null`, so we just reuse it. */}
-        {isLandingMode && (
-          <LandingHero onLaunchApp={openWindow} />
-        )}
+        {isLandingMode && <LandingHero />}
 
         <div className="windows-layer">
           {[...windows.values()].map((win) => {

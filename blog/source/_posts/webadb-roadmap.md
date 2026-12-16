@@ -141,12 +141,28 @@ to design badly.
 
 ### Wireless ADB out of the box
 
-The **Wi-Fi ADB** panel exists and works for devices that
-already have wireless debugging enabled. We can't toggle
-wireless debugging on by default because the API to do so
-(`adb shell settings put global adb_wifi_enabled 1`) is gated
-behind either root or a specific permission that Xiaomi doesn't
-grant over USB. This isn't a web limit — it's an Android one.
+**Connect your phone with a USB cable.** There is no wireless
+option, and we have stopped pretending otherwise.
+
+The landing page used to offer a "Connect over Wi-Fi" dialog that
+asked for an IP address and a port. It was built on Chrome's
+Direct Sockets API, which needs a feature flag that no stable
+browser ships with, so on a normal Chrome the button could never
+work. We pulled it instead of shipping a dead end.
+
+There is a second, deeper limit. Even with Direct Sockets, the
+browser would still have to run the ADB authentication handshake
+against the phone's TCP port, and a phone that has never been
+paired over USB has no trusted RSA fingerprint — that first-time
+authorization dialog only happens on USB. The Wi-Fi ADB panel that
+existed earlier toggled `adb_wifi_enabled` so a *host* ADB client
+could connect, but webadb's own transport was USB-only, so that
+panel was a way to enable a workflow the page itself could not
+join.
+
+If you want wireless ADB, use `adb connect <ip>:5555` from a
+terminal with a real ADB client. webadb will be a USB-only tool
+until the browser ships a socket API we can rely on.
 
 ### Multi-touch input
 

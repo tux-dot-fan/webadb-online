@@ -17,13 +17,19 @@ WebADB is a browser-based ADB client. It speaks the ADB protocol directly to a c
 - **Live logcat** — Stream the system log with ANSI color support and tag filters
 - **Per-core system monitor** — CPU usage, memory pressure, battery, storage
 - **Installed-app manager** — List, launch, and uninstall installed packages
-- **Wi-Fi ADB enable** — Toggle wireless ADB on the connected device
 - **Multi-device switching** — Switch between multiple connected devices
 
 ## Browser support
 
 - **Required**: Chrome 94+, Edge 94+, or Opera 80+ on desktop (WebUSB + WebCodecs API)
 - **Not supported**: Firefox, Safari, mobile browsers, incognito mode (WebUSB disabled)
+
+## Connecting
+
+**A USB cable is required.** The browser talks to the phone over
+WebUSB, which is a USB connection. There is no wireless option: the
+phone and the computer talk to each other over the cable, and the
+browser speaks the ADB protocol directly to the phone's USB endpoint.
 
 ## Privacy
 

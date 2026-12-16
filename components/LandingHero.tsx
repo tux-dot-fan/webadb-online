@@ -15,21 +15,14 @@
  * for users who arrive without a device already paired.
  */
 
-import { useEffect, useState } from "react";
 import { REGISTERED_APPS } from "@/lib/app-registry";
 import { useAdbState, useAdbSession, useAdbSupported } from "@/lib/use-adb";
 import { useConnectActions } from "@/lib/use-connect-actions";
 import { useI18n } from "@/lib/i18n/provider";
 import { Trans } from "@/lib/i18n/trans";
 
-interface LandingHeroProps {
-  /** Open an app window from the registry (used by the Wi-Fi setup modal). */
-  onLaunchApp?: (appId: string) => void;
-}
-
-export function LandingHero({ onLaunchApp }: LandingHeroProps = {}) {
+export function LandingHero() {
   const { t } = useI18n();
-  const [wifiModalOpen, setWifiModalOpen] = useState(false);
   const features = REGISTERED_APPS.filter((a) => a.isOverlay !== true);
 
   return (
@@ -38,9 +31,9 @@ export function LandingHero({ onLaunchApp }: LandingHeroProps = {}) {
         <div className="landing-icon">🧊</div>
         <h1 className="landing-title">{t("WebADB")}</h1>
         <p className="landing-tagline">
-          {t("Run ADB on your Android device entirely from your browser. No install, no drivers, no platform-specific tooling.")}</p>
+          {t("Run ADB on your Android device entirely from your browser, over a USB cable. No install, no drivers, no platform-specific tooling.")}</p>
         <p className="landing-sub">
-          {t("A full file manager, one-click APK install, a multi-window ADB terminal with saved shell shortcuts, a live device screencast with mouse control, an instant device screenshot button, live logcat with ANSI colors, per-core system monitor, and an installed-app manager — all from a single tab in Chrome, Edge, or Opera. No install, no drivers, runs entirely over WebUSB.")}</p>
+          {t("A full file manager, one-click APK install, a multi-window ADB terminal with saved shell shortcuts, a live device screencast with mouse control, an instant device screenshot button, live logcat with ANSI colors, per-core system monitor, and an installed-app manager — all from a single tab in Chrome, Edge, or Opera. No install, no drivers — plug in a USB cable and it runs entirely over WebUSB.")}</p>
         <div className="landing-cta">
           <a className="landing-cta-link" href="/blog/">
             <Trans id="📝 Read the blog{0}" values={{ 0: <span className="landing-cta-link-arrow" aria-hidden="true">
@@ -58,7 +51,7 @@ export function LandingHero({ onLaunchApp }: LandingHeroProps = {}) {
         </div>
       </header>
 
-      <ConnectCallout onShowWifiModal={() => setWifiModalOpen(true)} />
+      <ConnectCallout />
 
       <h2 className="landing-section-title">{t("What you can do")}</h2>
       <ul className="landing-features" aria-label={t("Features")}>
@@ -90,10 +83,6 @@ export function LandingHero({ onLaunchApp }: LandingHeroProps = {}) {
       <p className="landing-foot">
         {t("WebADB is open source and runs entirely client-side. Your USB traffic never leaves the browser; nothing is uploaded to any server.")}</p>
 
-      <WifiConnectModal
-        open={wifiModalOpen}
-        onClose={() => setWifiModalOpen(false)}
-      />
     </section>
   );
 }
@@ -110,11 +99,7 @@ export function LandingHero({ onLaunchApp }: LandingHeroProps = {}) {
 // `useConnectActions` shares its `busy` / `error` state with the
 // topbar so opening two prompts at once is impossible.
 
-interface ConnectCalloutProps {
-  onShowWifiModal: () => void;
-}
-
-function ConnectCallout({ onShowWifiModal }: ConnectCalloutProps) {
+function ConnectCallout() {
   const { t } = useI18n();
   const state = useAdbState();
   const session = useAdbSession();
@@ -163,14 +148,6 @@ function ConnectCallout({ onShowWifiModal }: ConnectCalloutProps) {
       >
         {busy ? <BusyLabel state={state} /> : "🔗 Connect device"}
       </button>
-      {state.kind === "disconnected" && !busy && (
-        <button
-          type="button"
-          className="connect-callout-wifi-btn"
-          onClick={onShowWifiModal}
-        >
-          {t("📶 Connect over Wi-Fi")}</button>
-      )}
       {!supported && (
         <div className="banner warn connect-callout-warn">
           {t("WebUSB is not available in this browser. Use Chrome, Edge, or Opera on desktop.")}</div>
@@ -190,7 +167,11 @@ function ConnectCallout({ onShowWifiModal }: ConnectCalloutProps) {
       )}
       {state.kind === "disconnected" && !error && (
         <p className="connect-callout-hint">
-          <Trans id="Plug your phone into USB first, then tap above. Already on the same Wi-Fi? Tap {0} to see how to enable wireless debugging." values={{ 0: <strong>{t("Connect over Wi-Fi")}</strong> }} /></p>
+          <Trans
+            id="A {0} is required. Plug your phone into the computer and tap Connect above — webadb talks to your phone over USB only, there is no wireless connection."
+            values={{ 0: <strong>{t("USB cable")}</strong> }}
+          />
+        </p>
       )}
     </div>
   );
@@ -205,410 +186,4 @@ function BusyLabel({
   if (state.kind === "requesting") return <>{t("Awaiting device…")}</>;
   if (state.kind === "connecting") return <>{t("Connecting…")}</>;
   return <>{t("Working…")}</>;
-}
-
-// ── WifiConnectModal ────────────────────────────────────────────────────
-//
-// Connect to a phone that is already listening for ADB over TCP. Uses
-// the Chrome Direct Sockets API (navigator.openTCPSocket) to open a raw
-// socket from the browser — no native bridge, no server.
-//
-// One-time setup on the phone (only required the very first time):
-//   1. Enable USB debugging (Developer options).
-//   2. Plug into USB once, accept the RSA fingerprint on the phone.
-//   3. Enable Wireless debugging (Developer options) on the phone.
-//
-// After step 3 the phone listens on TCP 5555 by default and the user
-// enters the device's IP + port in the form below. From then on
-// webadb connects without needing the cable.
-//
-// Requirements:
-//   - Chrome 142+
-//   - Direct Sockets flag enabled:
-//     chrome://flags/#enable-experimental-web-platform-features
-//     (or the Direct Sockets Origin Trial token, or enterprise policy)
-//   - The page must already be cross-origin isolated (webadb.online is)
-
-interface WifiConnectModalProps {
-  open: boolean;
-  onClose: () => void;
-}
-
-function WifiConnectModal({ open, onClose }: WifiConnectModalProps) {
-  const { t } = useI18n();
-  const [host, setHost] = useState("");
-  const [port, setPort] = useState(5555);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const supported =
-    typeof navigator !== "undefined" &&
-    typeof navigator.openTCPSocket === "function";
-  const [browserInfo, setBrowserInfo] = useState<{
-    chromeVersion: string | null;
-    fullVersion: string | null;
-    platform: string | null;
-    isChromium: boolean;
-  } | null>(null);
-  const [copiedFlag, setCopiedFlag] = useState(false);
-
-  // Resolve Chrome / Chromium version once when the modal opens.
-  // navigator.userAgentData is the modern API (Chrome 90+) and gives
-  // reliable version info; fall back to parsing navigator.userAgent.
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    (async () => {
-      const uaData = (
-        navigator as Navigator & {
-          userAgentData?: {
-            brands: { brand: string; version: string }[];
-            platform: string;
-            getHighEntropyValues?: (
-              hints: string[],
-            ) => Promise<{ fullVersionList: { brand: string; version: string }[] }>;
-          };
-        }
-      ).userAgentData;
-      let chromeVersion: string | null = null;
-      let fullVersion: string | null = null;
-      let platform: string | null = null;
-      let isChromium = false;
-      if (uaData) {
-        platform = uaData.platform;
-        const chromium = uaData.brands.find(
-          (b) => b.brand === "Chromium" || b.brand === "Google Chrome",
-        );
-        chromeVersion = chromium?.version ?? null;
-        isChromium = !!chromium;
-        try {
-          if (uaData.getHighEntropyValues) {
-            const hi = await uaData.getHighEntropyValues(["fullVersionList"]);
-            const match = hi.fullVersionList.find(
-              (b) => b.brand === "Chromium" || b.brand === "Google Chrome",
-            );
-            fullVersion = match?.version ?? null;
-          }
-        } catch {
-          /* not allowed in this context — fine, brand.version is enough */
-        }
-      }
-      if (!chromeVersion) {
-        // Fallback: parse the legacy UA string. Matches both
-        // "Chrome/150.0.7871.114" and "Edg/150.0.x" etc.
-        const m = navigator.userAgent.match(
-          /(?:Chrome|Chromium|Edg)\/(\d+)/,
-        );
-        if (m) chromeVersion = m[1];
-      }
-      if (!cancelled) {
-        setBrowserInfo({ chromeVersion, fullVersion, platform, isChromium });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
-
-  async function copyFlagUrl() {
-    const url = "chrome://flags/#enable-experimental-web-platform-features";
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedFlag(true);
-      window.setTimeout(() => setCopiedFlag(false), 1800);
-    } catch {
-      // Clipboard API can be blocked (insecure context, permissions,
-      // focus). Fall back to a legacy execCommand + a visible URL so
-      // the user can still copy it manually.
-      const ta = document.createElement("textarea");
-      ta.value = url;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand("copy");
-        setCopiedFlag(true);
-        window.setTimeout(() => setCopiedFlag(false), 1800);
-      } catch {
-        // give up — the URL is still visible on screen
-      } finally {
-        document.body.removeChild(ta);
-      }
-    }
-  }
-
-  if (!open) return null;
-
-  async function handleConnect() {
-    setBusy(true);
-    setError(null);
-    try {
-      const { getAdbClient } = await import("@/lib/adb-client");
-      await getAdbClient().connectOverTcp(host.trim(), port);
-      // On success the AppState transitions to connected and the
-      // landing page unmounts — no need to close the modal here.
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="wifi-modal-title"
-      onClick={busy ? undefined : onClose}
-    >
-      <div
-        className="modal-window wifi-setup-modal"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-titlebar">
-          <span className="modal-title-icon" aria-hidden="true">📶</span>
-          <span id="wifi-modal-title" className="modal-title">
-            {t("Connect over Wi-Fi")}</span>
-          <button
-            type="button"
-            className="window-ctrl window-ctrl-close modal-close"
-            onClick={onClose}
-            disabled={busy}
-            aria-label={t("Close")}
-          />
-        </div>
-
-        <div className="modal-body">
-          <p className="wifi-modal-lede">
-            {t("Enter the device's IP address and port. The phone must already be listening for ADB over TCP — see the prerequisites below.")}</p>
-
-          {!supported && (
-            <DirectSocketsSetupGuide
-              browserInfo={browserInfo}
-              copiedFlag={copiedFlag}
-              onCopyFlag={copyFlagUrl}
-            />
-          )}
-
-          <form
-            className="wifi-modal-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (supported && host.trim() && !busy) void handleConnect();
-            }}
-          >
-            <label className="wifi-modal-field">
-              <span>{t("IP address")}</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="192.168.1.42"
-                value={host}
-                onChange={(e) => setHost(e.target.value)}
-                disabled={!supported || busy}
-                required
-              />
-            </label>
-            <label className="wifi-modal-field wifi-modal-field-port">
-              <span>{t("Port")}</span>
-              <input
-                type="number"
-                min={1}
-                max={65535}
-                value={port}
-                onChange={(e) =>
-                  setPort(Number.parseInt(e.target.value, 10) || 5555)
-                }
-                disabled={!supported || busy}
-                required
-              />
-            </label>
-            <button
-              type="submit"
-              className="primary wifi-modal-connect-btn"
-              disabled={!supported || !host.trim() || busy}
-            >
-              {(busy ? t("Connecting…") : t("Connect"))}
-            </button>
-          </form>
-
-          {error && (
-            <div className="banner error" style={{ marginTop: 12 }}>
-              <span>{error}</span>
-              <button
-                type="button"
-                className="banner-dismiss"
-                onClick={() => setError(null)}
-                aria-label={t("Dismiss error")}
-              >
-                ✕
-              </button>
-            </div>
-          )}
-
-          <details className="wifi-modal-prereqs">
-            <summary>{t("Prerequisites on the phone")}</summary>
-            <ol>
-              <li>
-                <Trans id="Enable {0} in Developer options." values={{ 0: <strong>{t("USB debugging")}</strong> }} /></li>
-              <li>
-                <Trans id="Plug into USB {0}, accept the RSA fingerprint on the phone, and tick {1}." values={{ 0: <strong>{t("once")}</strong>, 1: <em>{t("Always allow from this computer")}</em> }} /></li>
-              <li>
-                <Trans id="Enable {0} in Developer options (Xiaomi / HyperOS: under {1}). The phone will display its IP address and a port — usually {2}." values={{ 0: <strong>{t("Wireless debugging")}</strong>, 1: <em>{t("Debugging")}</em>, 2: <code>5555</code> }} /></li>
-              <li>
-                {t("Unplug the USB cable. The phone keeps listening on the wireless-debug port until you toggle it off or reboot.")}</li>
-            </ol>
-          </details>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── DirectSocketsSetupGuide ──────────────────────────────────────────────
-//
-// Shown inside the Wi-Fi modal when navigator.openTCPSocket is not
-// available. The most likely reasons are:
-//   - Browser is not Chrome 142+
-//   - Chrome 142+ but the experimental-web-platform-features flag
-//     has not been enabled (or the browser hasn't been relaunched
-//     since enabling it)
-//   - Page is not cross-origin isolated (would also break here, but
-//     webadb.online is configured for COI)
-//
-// We try to surface which one it is. `browserInfo` gives us the
-// Chrome major version (from navigator.userAgentData); if it's < 142
-// we tell the user to upgrade, otherwise we point at the flag and
-// give them a one-click copy of the chrome://flags URL.
-
-interface DirectSocketsSetupGuideProps {
-  browserInfo: {
-    chromeVersion: string | null;
-    fullVersion: string | null;
-    platform: string | null;
-    isChromium: boolean;
-  } | null;
-  copiedFlag: boolean;
-  onCopyFlag: () => void;
-}
-
-function DirectSocketsSetupGuide({
-  browserInfo,
-  copiedFlag,
-  onCopyFlag,
-}: DirectSocketsSetupGuideProps) {
-  const { t } = useI18n();
-  const major = browserInfo?.chromeVersion
-    ? Number.parseInt(browserInfo.chromeVersion, 10)
-    : null;
-  const isChromium = browserInfo?.isChromium ?? false;
-  const tooOld = major !== null && major < 142;
-  const nonChrome = browserInfo !== null && !isChromium;
-
-  return (
-    <div className="banner warn direct-sockets-guide" role="alert">
-      <div className="direct-sockets-guide-header">
-        <Trans id="{0} webadb needs the browser's raw TCP socket API to talk to your phone over Wi-Fi." values={{ 0: <strong>{t("Direct Sockets is not available.")}</strong> }} /></div>
-
-      <table className="direct-sockets-browserinfo">
-        <tbody>
-          <tr>
-            <th>{t("Browser")}</th>
-            <td>
-              {browserInfo === null ? (
-                <span className="muted">{t("Detecting…")}</span>
-              ) : isChromium ? (
-                <>{t("Chromium-based browser")}</>
-              ) : (
-                <>
-                  {t("Not a Chromium-based browser{0}", { 0: browserInfo.platform
-                    ? ` (${browserInfo.platform})`
-                    : "" })}
-                </>
-              )}
-            </td>
-          </tr>
-          <tr>
-            <th>{t("Chrome version")}</th>
-            <td>
-              {browserInfo === null ? (
-                <span className="muted">{t("Detecting…")}</span>
-              ) : browserInfo.chromeVersion ? (
-                <>
-                  <span className="mono">
-                    {browserInfo.fullVersion ??
-                      browserInfo.chromeVersion}
-                  </span>
-                  {major !== null && (
-                    <span
-                      className={
-                        tooOld
-                          ? "badge bad"
-                          : "badge ok"
-                      }
-                    >
-                      {tooOld
-                        ? `needs ≥ 142`
-                        : `OK (≥ 142)`}
-                    </span>
-                  )}
-                </>
-              ) : (
-                <span className="muted">unknown</span>
-              )}
-            </td>
-          </tr>
-          <tr>
-            <th>{t("Feature flag")}</th>
-            <td>
-              <span className="badge bad">off</span>{" "}
-              <code className="mono small">
-                enable-experimental-web-platform-features
-              </code>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      {nonChrome && (
-        <p className="direct-sockets-explainer">
-          {t("Direct Sockets is only available in Chromium-based browsers (Chrome, Edge, Opera, Brave, Arc…). If you're using Firefox or Safari, you'll need to switch to Chrome 142 or later to use ADB over Wi-Fi.")}</p>
-      )}
-
-      {!nonChrome && tooOld && (
-        <p className="direct-sockets-explainer">
-          {t("Your Chrome is older than 142. Upgrade to a recent Chrome and you'll get Direct Sockets as an experimental feature.")}</p>
-      )}
-
-      {!nonChrome && !tooOld && (
-        <>
-          <p className="direct-sockets-explainer">
-            {t("Your browser version is recent enough. The Direct Sockets API ships behind a feature flag in stable Chrome — enable it and restart:")}</p>
-          <ol className="direct-sockets-steps">
-            <li>
-              <Trans id="{0} We can't link to {1} directly (the browser blocks clicks from regular pages), but click the button below to copy the URL, then paste it into Chrome's address bar." values={{ 0: <strong>{t("Open Chrome's flags page.")}</strong>, 1: <code>chrome://…</code> }} /></li>
-            <li>
-              <Trans id="Find {0}, switch it to {1}, then click the blue {2} button at the bottom." values={{ 0: <em>{t("Experimental Web Platform features")}</em>, 1: <strong>{t("Enabled")}</strong>, 2: <strong>{t("Relaunch")}</strong> }} /></li>
-            <li>
-              <Trans id="Come back to this page and try {0} again." values={{ 0: <strong>{t("Connect")}</strong> }} /></li>
-          </ol>
-
-          <div className="direct-sockets-actions">
-            <button
-              type="button"
-              className="primary"
-              onClick={onCopyFlag}
-            >
-              {(copiedFlag ? t("✓ Copied! Paste in address bar") : t("Copy flags URL"))}
-            </button>
-            <code className="direct-sockets-flagurl mono small">
-              chrome://flags/#enable-experimental-web-platform-features
-            </code>
-          </div>
-        </>
-      )}
-    </div>
-  );
 }

@@ -6,6 +6,7 @@
  * `lib/i18n/i18n.test.ts` fails the build when a key is missing here.
  */
 export const zhCN: Record<string, string> = {
+  "USB cable": "USB 数据线",
   "Browser doesn't expose navigator.clipboard.readText": "浏览器未提供 navigator.clipboard.readText",
   "Device doesn't support Shell V2 protocol": "设备不支持 Shell V2 协议",
   "Device returned no clipboard text.\n\nThis is common on devices where the ROM restricts non-system apps from reading the clipboard. Try copying some text on the device first, then click Read again.": "设备没有返回剪贴板文本。\n\n这在限制非系统应用读取剪贴板的设备上很常见。请先在设备上复制一些文本，然后再次点击“读取”。",
@@ -95,8 +96,8 @@ export const zhCN: Record<string, string> = {
   "✓ {0} file{1?} uploaded": "✓ 已上传 {0} 个文件",
   "(est.)": "（估算）",
   "+ Upload {0}": "+ 上传 {0}",
-  "A full file manager, one-click APK install, a multi-window ADB terminal with saved shell shortcuts, a live device screencast with mouse control, an instant device screenshot button, live logcat with ANSI colors, per-core system monitor, and an installed-app manager — all from a single tab in Chrome, Edge, or Opera. No install, no drivers, runs entirely over WebUSB.":
-    "完整的文件管理器、一键安装 APK、可多窗口使用的 ADB 终端（支持保存常用命令）、带鼠标控制的实时设备屏幕投射、即时设备截图按钮、带 ANSI 颜色的实时 logcat、逐核心系统监控，以及已安装应用管理器 —— 全部来自 Chrome、Edge 或 Opera 的一个标签页。无需安装，无需驱动，完全通过 WebUSB 运行。",
+  "A full file manager, one-click APK install, a multi-window ADB terminal with saved shell shortcuts, a live device screencast with mouse control, an instant device screenshot button, live logcat with ANSI colors, per-core system monitor, and an installed-app manager — all from a single tab in Chrome, Edge, or Opera. No install, no drivers — plug in a USB cable and it runs entirely over WebUSB.":
+    "完整的文件管理器、一键安装 APK、可多窗口使用的 ADB 终端（支持保存常用命令）、带鼠标控制的实时设备屏幕投射、即时设备截图按钮、带 ANSI 颜色的实时 logcat、逐核心系统监控，以及已安装应用管理器 —— 全部来自 Chrome、Edge 或 Opera 的一个标签页。无需安装，无需驱动 —— 插上一根 USB 线即可，完全通过 WebUSB 运行。",
   "APK path": "APK 路径",
   "About": "关于",
   "About WebADB": "关于 WebADB",
@@ -104,7 +105,6 @@ export const zhCN: Record<string, string> = {
   "All CPUs": "所有 CPU",
   "Allow": "允许",
   "All{0}": "全部{0}",
-  "Always allow from this computer": "始终允许来自此电脑",
   "App": "应用",
   "App is disabled": "应用已停用",
   "Appearance": "外观",
@@ -116,7 +116,6 @@ export const zhCN: Record<string, string> = {
   "Browse / upload / preview / pin folders on the device.":
     "在设备上浏览 / 上传 / 预览 / 固定文件夹。",
   "Browse all available apps (Launchpad-style).": "浏览所有可用应用（Launchpad 风格）。",
-  "Browser": "浏览器",
   "Buffer": "缓冲区",
   "Buffers": "缓冲区",
   "Build": "构建",
@@ -141,8 +140,6 @@ export const zhCN: Record<string, string> = {
   "Choose APK": "选择 APK",
   "Choose the language of the interface.": "选择界面语言。",
   "Choose what is collected and what is shown": "选择要采集和显示的内容",
-  "Chrome version": "Chrome 版本",
-  "Chromium-based browser": "基于 Chromium 的浏览器",
   "Clear": "清空",
   "Click a command to inject it into the current PTY. Hover an entry to see the command it runs, or use {0} to manage the list.":
     "点击命令即可注入当前 PTY。将鼠标悬停在条目上可查看它实际执行的命令，或使用 {0} 管理列表。",
@@ -161,33 +158,24 @@ export const zhCN: Record<string, string> = {
   "Close window": "关闭窗口",
   "Collapse all": "全部折叠",
   "Collect": "采集",
-  "Come back to this page and try {0} again.": "回到本页后再次尝试 {0}。",
   "Command palette": "命令面板",
   "Components ({0})": "组件（{0}）",
   "Configure which apps appear and launch on startup.":
     "配置要显示的应用以及启动时自动运行的应用。",
   "Confirm delete": "确认删除",
-  "Connect": "连接",
   "Connect device": "连接设备",
-  "Connect over Wi-Fi": "通过 Wi-Fi 连接",
   "Connecting…": "连接中…",
-  "Copy flags URL": "复制 flags URL",
   "Create": "创建",
   "Create new local file": "创建新的本地文件",
   "Creating…": "创建中…",
   "DEBUG": "DEBUG",
   "Data collection settings": "数据采集设置",
-  "Debugging": "调试",
   "Delete": "删除",
   "Delete this local file": "删除此本地文件",
   "Deleting…": "删除中…",
-  "Detecting…": "检测中…",
   "Device directory": "设备目录",
   "Device screenrecord started": "设备屏幕录制已启动",
   "Dimensions": "尺寸",
-  "Direct Sockets is not available.": "Direct Sockets 不可用。",
-  "Direct Sockets is only available in Chromium-based browsers (Chrome, Edge, Opera, Brave, Arc…). If you're using Firefox or Safari, you'll need to switch to Chrome 142 or later to use ADB over Wi-Fi.":
-    "Direct Sockets 仅在基于 Chromium 的浏览器（Chrome、Edge、Opera、Brave、Arc…）中可用。如果你使用 Firefox 或 Safari，需要切换到 Chrome 142 或更高版本，才能通过 Wi-Fi 使用 ADB。",
   "Dirty": "脏",
   "Disable": "停用",
   "Disabled": "已停用",
@@ -212,20 +200,12 @@ export const zhCN: Record<string, string> = {
   "Enable USB debugging": "启用 USB 调试",
   "Enable or disable features. Disabled apps leave the Dock and their windows close. Changes save automatically.":
     "启用或停用功能。停用的应用会从程序坞移除，其窗口也会关闭。更改会自动保存。",
-  "Enable {0} in Developer options (Xiaomi / HyperOS: under {1}). The phone will display its IP address and a port — usually {2}.":
-    "在开发者选项中启用 {0}（小米 / HyperOS：位于 {1} 下）。手机会显示它的 IP 地址和端口 —— 通常是 {2}。",
-  "Enable {0} in Developer options.": "在开发者选项中启用 {0}。",
-  "Enabled": "已启用",
-  "Enter the device's IP address and port. The phone must already be listening for ADB over TCP — see the prerequisites below.":
-    "输入设备的 IP 地址和端口。手机必须已在 TCP 上监听 ADB —— 见下方的前提条件。",
   "Expand all": "全部展开",
-  "Experimental Web Platform features": "实验性 Web 平台功能",
   "Export": "导出",
   "Export format": "导出格式",
   "Export recorded data": "导出已记录数据",
   "Export the recorded data as a file": "将记录的数据导出为文件",
   "FATAL": "FATAL",
-  "Feature flag": "功能开关",
   "Features": "功能",
   "File Manager": "文件管理器",
   "File Manager Settings": "文件管理器设置",
@@ -238,8 +218,6 @@ export const zhCN: Record<string, string> = {
   "Filter message text…": "过滤消息内容…",
   "Filter…": "过滤…",
   "Find apps, files, commands": "查找应用、文件、命令",
-  "Find {0}, switch it to {1}, then click the blue {2} button at the bottom.":
-    "找到 {0}，切换到 {1}，然后点击底部的蓝色 {2} 按钮。",
   "First frame decoded": "首帧已解码",
   "Format": "格式",
   "Free": "空闲",
@@ -259,7 +237,6 @@ export const zhCN: Record<string, string> = {
   "How many recent lines to dump in History mode": "在历史模式下导出最近多少行",
   "How to connect": "如何连接",
   "INFO": "INFO",
-  "IP address": "IP 地址",
   "Icon view": "图标视图",
   "Init segment appended to decoder": "init 段已追加到解码器",
   "Install APK": "安装 APK",
@@ -333,7 +310,6 @@ export const zhCN: Record<string, string> = {
   "No per-core stats available.": "没有可用的逐核心数据。",
   "No permissions declared.": "未声明任何权限。",
   "No preview available for this file type.": "该文件类型没有可用预览。",
-  "Not a Chromium-based browser{0}": "不是基于 Chromium 的浏览器{0}",
   "Not available on this device — no readable power sensor.":
     "此设备不可用 —— 没有可读取的电源传感器。",
   "Not available on this device — the cpufreq nodes are not readable.":
@@ -352,7 +328,6 @@ export const zhCN: Record<string, string> = {
   "One row per sample, one column per reading — opens in a spreadsheet.":
     "每个样本一行，每个读数一列 —— 可在表格软件中打开。",
   "Open": "打开",
-  "Open Chrome's flags page.": "打开 Chrome 的 flags 页面。",
   "Open every section": "展开所有分区",
   "Open this directory": "打开此目录",
   "Parent folder": "上级文件夹",
@@ -376,14 +351,10 @@ export const zhCN: Record<string, string> = {
   "Pin current path": "固定当前路径",
   "Playing": "播放中",
   "Plug into USB": "插入 USB",
-  "Plug into USB {0}, accept the RSA fingerprint on the phone, and tick {1}.":
-    "插入 USB {0}，在手机上接受 RSA 指纹，并勾选 {1}。",
-  "Plug your phone into USB first, then tap above. Already on the same Wi-Fi? Tap {0} to see how to enable wireless debugging.":
-    "先把手机插入 USB，然后再点上面的按钮。已经在同一个 Wi-Fi 上了？点击 {0} 查看如何启用无线调试。",
-  "Port": "端口",
+  "A {0} is required. Plug your phone into the computer and tap Connect above — webadb talks to your phone over USB only, there is no wireless connection.":
+    "必须用{0}。把手机插到电脑上，然后点上面的 Connect —— webadb 只通过 USB 和手机通信，没有无线连接。",
   "Power": "电源",
   "Power and temperature": "电源与温度",
-  "Prerequisites on the phone": "手机端的前提条件",
   "Press Start to begin streaming.": "点击“开始”以开始推流。",
   "Press {0} to stream whatever is on the device screen, or {1} to choose an installed app to launch first. Click and drag on the stream to control the device.":
     "按 {0} 可推送设备屏幕当前画面，按 {1} 可先选择一个已安装的应用运行。在画面上点击并拖动即可控制设备。",
@@ -404,7 +375,6 @@ export const zhCN: Record<string, string> = {
   "Refresh interval": "刷新间隔",
   "Refresh listing": "刷新列表",
   "Refresh now": "立即刷新",
-  "Relaunch": "重新启动",
   "Reload package list": "重新加载应用列表",
   "Remove pin": "取消固定",
   "Resize the app list column": "调整应用列表列宽",
@@ -422,7 +392,7 @@ export const zhCN: Record<string, string> = {
   "Run": "运行",
   "Run ADB on your Android device entirely from your browser.":
     "完全在浏览器中运行 Android 设备上的 ADB。",
-  "Run ADB on your Android device entirely from your browser. No install, no drivers, no platform-specific tooling.":
+  "Run ADB on your Android device entirely from your browser, over a USB cable. No install, no drivers, no platform-specific tooling.":
     "完全在浏览器中运行 Android 设备上的 ADB。无需安装，无需驱动，无需平台专用工具。",
   "Run everything as root": "全部以 root 身份运行",
   "Running everything through su": "全部通过 su 运行",
@@ -503,11 +473,8 @@ export const zhCN: Record<string, string> = {
   "Thumbnail size": "缩略图尺寸",
   "Total": "总计",
   "Turn off root mode": "关闭 root 模式",
-  "USB debugging": "USB 调试",
   "Uninstall": "卸载",
   "Unpin current path": "取消固定当前路径",
-  "Unplug the USB cable. The phone keeps listening on the wireless-debug port until you toggle it off or reboot.":
-    "拔掉 USB 线。手机会继续监听无线调试端口，直到你关闭它或重启。",
   "Unsaved changes": "未保存的更改",
   "Untitled": "未命名",
   "Updated": "已更新",
@@ -532,18 +499,12 @@ export const zhCN: Record<string, string> = {
   "Which build of WebADB this is.": "这是哪个 WebADB 构建版本。",
   "Window controls": "窗口控件",
   "Wipe app data (pm clear)": "清除应用数据 (pm clear)",
-  "Wireless debugging": "无线调试",
   "Working…": "处理中…",
-  "Your Chrome is older than 142. Upgrade to a recent Chrome and you'll get Direct Sockets as an experimental feature.":
-    "你的 Chrome 版本低于 142。升级到较新的 Chrome 即可获得实验性功能 Direct Sockets。",
   "Your browser does not support audio playback.": "你的浏览器不支持音频播放。",
   "Your browser does not support this video format.": "你的浏览器不支持该视频格式。",
-  "Your browser version is recent enough. The Direct Sockets API ships behind a feature flag in stable Chrome — enable it and restart:":
-    "你的浏览器版本足够新。Direct Sockets API 在稳定版 Chrome 中以功能开关形式提供 —— 启用后重启：",
   "adb root": "adb root",
   "adbd is running as root": "adbd 正以 root 身份运行",
   "always on": "始终开启",
-  "once": "一次",
   "auto-scroll": "自动滚动",
   "back to shell": "返回 shell",
   "device screenshot": "设备截图",
@@ -556,8 +517,6 @@ export const zhCN: Record<string, string> = {
   "tag spec (e.g. *:E MyTag:V) — applied at start":
     "tag 规范（例如 *:E MyTag:V）—— 在启动时应用",
   "{0} B": "{0} 字节",
-  "{0} We can't link to {1} directly (the browser blocks clicks from regular pages), but click the button below to copy the URL, then paste it into Chrome's address bar.":
-    "{0} 我们无法直接跳转到 {1}（浏览器会拦截普通页面的点击），请点击下方按钮复制 URL，然后粘贴到 Chrome 地址栏。",
   "{0} and pick the “File transfer / MTP” mode on the phone prompt.":
     "{0}，并在手机提示中选择“文件传输 / MTP”模式。",
   "{0} chars": "{0} 字符",
@@ -568,8 +527,6 @@ export const zhCN: Record<string, string> = {
   "{0} on your Android phone ({1}).": "在 Android 手机上{0}（{1}）。",
   "{0} process{1?}": "{0} 个进程",
   "{0} selected": "已选择 {0} 项",
-  "{0} webadb needs the browser's raw TCP socket API to talk to your phone over Wi-Fi.":
-    "{0} webadb 需要浏览器的原始 TCP socket API 才能通过 Wi-Fi 与手机通信。",
   "{0} · ⌘/Ctrl+Enter to save": "{0} · ⌘/Ctrl+Enter 保存",
   "{0}Details": "{0}详情",
   "{0}{1} navigate {2} open {3} clear": "{0}{1} 导航 {2} 打开 {3} 清除",
@@ -593,7 +550,6 @@ export const zhCN: Record<string, string> = {
   "✅ Connected": "✅ 已连接",
   "✎ Edit script…": "✎ 编辑脚本…",
   "✎ Rename…": "✎ 重命名…",
-  "✓ Copied! Paste in address bar": "✓ 已复制！粘贴到地址栏",
   "✓ Enable": "✓ 启用",
   "✕ Clear": "✕ 清空",
   "✕ Close": "✕ 关闭",
@@ -607,7 +563,6 @@ export const zhCN: Record<string, string> = {
   "📜 Scripts": "📜 脚本",
   "📝 Read the blog{0}": "📝 阅读博客{0}",
   "📱 Device": "📱 设备",
-  "📶 Connect over Wi-Fi": "📶 通过 Wi-Fi 连接",
   "🔁 Switch device": "🔁 切换设备",
   "🔌 Disconnect": "🔌 断开连接",
   "🔎 Pick an app": "🔎 选择应用",

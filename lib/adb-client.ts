@@ -29,11 +29,6 @@ import {
   AdbWebCryptoCredentialManager,
   TangoLocalStorage,
 } from "@yume-chan/adb-credential-web";
-import {
-  connectOverTcp,
-  isDirectSocketsSupported,
-} from "@/lib/adb-daemon-tcp";
-
 /**
  * Thrown when the WebUSB chooser closed without a device being picked —
  * the user cancelled, or nothing matched. Distinct from a transport
@@ -410,59 +405,6 @@ export class AdbClient {
     });
   }
 
-  /**
-   * Connect to a device that is listening for ADB over TCP (typically
-   * after `adb tcpip 5555` or after toggling Wireless debugging in
-   * Developer options). Uses the Chrome Direct Sockets API to open a
-   * raw TCP socket from the browser — no native bridge or server.
-   *
-   * IMPORTANT: This only works after the device has already been
-   * paired via USB at least once (so the RSA fingerprint is trusted).
-   * The Direct Sockets approach cannot trigger the device's first-time
-   * authorization dialog, because that flow only happens on USB.
-   *
-   * The caller passes the device's IP (and optional port; defaults to
-   * 5555). The browser must have Chrome 142+ with Direct Sockets
-   * enabled (origin trial or flag) AND cross-origin isolation on. See
-   * lib/adb-daemon-tcp.ts for the full requirements.
-   */
-  async connectOverTcp(host: string, port: number): Promise<void> {
-    if (this.session) return;
-    if (!isDirectSocketsSupported()) {
-      throw new Error(
-        "Direct Sockets is not available in this browser. Open this page in Chrome 142+ with the Direct Sockets flag enabled, or fall back to a USB connection.",
-      );
-    }
-    this.setState({ kind: "connecting", deviceLabel: `${host}:${port}` });
-    try {
-      const connection = await connectOverTcp(host, port);
-      const transport = await adbDaemonAuthenticate({
-        // No USB serial for TCP — we get it from the banner instead.
-        serial: `${host}:${port}`,
-        connection,
-        credentialManager: CREDENTIAL_MANAGER,
-      });
-      const adb = new Adb(transport);
-      const session: AdbSession = {
-        adb,
-        device: null,
-        transport,
-        disconnected: this.watchTcpDisconnect(transport, connection),
-      };
-      this.session = session;
-      this.setState({
-        kind: "connected",
-        serial: adb.serial,
-        banner: `${adb.banner.product} ${adb.banner.model} (${adb.banner.device}) — over TCP ${host}:${port}`,
-      });
-    } catch (err) {
-      this.session = null;
-      const msg = err instanceof Error ? err.message : String(err);
-      this.setState({ kind: "disconnected" });
-      throw new Error(msg);
-    }
-  }
-
   /** Disconnect from the current session (USB or TCP). */
   async disconnect(): Promise<void> {
     const s = this.session;
@@ -486,21 +428,6 @@ export class AdbClient {
   async switchDevice(): Promise<void> {
     await this.disconnect();
     return this.connect();
-  }
-
-  /**
-   * Enable ADB-over-WiFi on the connected device. Returns the IP and port the
-   * device will listen on. After this returns, the user can unplug USB and
-   * connect via TCP from another adb client using
-   *   adb connect <ip>:<port>
-   *
-   * Note: this only flips the daemon to listen on TCP. It does NOT replace the
-   * current WebUSB session — the WebADB session remains USB-based. To switch
-   * WebADB to WiFi you'd need a TCP transport, which is out of scope here.
-   */
-  async enableWifiAdb(port = 5555): Promise<string> {
-    const s = this.requireSession();
-    return s.adb.tcpip.setPort(port);
   }
 
   /**
@@ -618,45 +545,6 @@ export class AdbClient {
       await new Promise((r) => setTimeout(r, delayMs));
     }
     return false;
-  }
-
-  /** Disable ADB-over-WiFi on the device. */
-  async disableWifiAdb(): Promise<string> {
-    const s = this.requireSession();
-    return s.adb.tcpip.disable();
-  }
-
-  /**
-   * Get the IP address the device is advertising on its interfaces. Runs
-   * `ip route` and grabs the default gateway's source address — works on
-   * Android without root.
-   */
-  async getDeviceIp(): Promise<string | null> {
-    const s = this.requireSession();
-    try {
-      const out = await spawnText(s.adb, [
-        "sh",
-        "-c",
-        // `ip -o addr` gives one line per addr; we grep for global IPv4 and
-        // grab the local address from the `src` field. Skips loopback.
-        "ip -o addr show scope global 2>/dev/null | " +
-          "awk '{print $4}' | cut -d/ -f1 | head -n1",
-      ]);
-      const ip = out.trim();
-      // Validate it looks like an IPv4.
-      if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return ip;
-    } catch {
-      // Fall through to the legacy approach.
-    }
-    // Fallback: parse `ip addr` output (older Android).
-    try {
-      const out = await spawnText(s.adb, ["ip", "addr"]);
-      const m = out.match(/inet (\d{1,3}(?:\.\d{1,3}){3})\//);
-      if (m) return m[1];
-    } catch {
-      // ignore
-    }
-    return null;
   }
 
   /**
@@ -2144,27 +2032,6 @@ export class AdbClient {
       throw new Error("Not connected to a device");
     }
     return this.session;
-  }
-
-  /**
-   * Watch for transport-level disconnection when the session is over
-   * TCP instead of USB. Just forwards the transport's own disconnected
-   * promise — there's no USB device to listen for.
-   */
-  private watchTcpDisconnect(
-    transport: AdbDaemonTransport,
-    connection: { close: () => Promise<void> },
-  ): Promise<void> {
-    return new Promise<void>((resolve) => {
-      let settled = false;
-      const finish = () => {
-        if (settled) return;
-        settled = true;
-        connection.close().catch(() => {});
-        resolve();
-      };
-      transport.disconnected.then(finish).catch(finish);
-    });
   }
 
   private watchDisconnect(

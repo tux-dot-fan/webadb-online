@@ -155,7 +155,9 @@ webadb does not run `adb`. It implements the ADB host protocol directly over Web
 
 The `libadbusb` story is the clearest example. Chromium's WebUSB stack has its own device-attachment model, and the "device vanished after an in-place reset" class of bug is the same class of bug regardless of who owns the USB stack. When `libadbusb` polls the bus every second rather than trusting hotplug, it is accepting that the OS's hotplug signal is a best-effort notification, not a guarantee. A WebUSB implementation that keys off `navigator.usb` connection events is making the same bet.
 
-The `adb pair --qr` change is more directly comparable to something webadb does not yet do: webadb's Wi-Fi ADB panel reaches the device over the local network by IP address, but pairing itself still requires the user to type a code.
+The `adb pair --qr` change is more directly comparable to something webadb does not yet do: reaching the device over the local network by IP address, which pairing itself still requires the user to type a code for.
+
+*(Editorial note, added later: webadb had a Wi-Fi ADB panel when this was written. It was removed — a browser cannot open the TCP socket to `adbd` without Chrome's Direct Sockets flag, so the button could never work on a normal Chrome. webadb is USB-only.)*
 
 The `adb install --fastdeploy` deprecation is the one to watch for breakage. Fast Deploy — the incremental APK install that pushes only the changed dex files — is being retired in favour of the new `android install` command. webadb's APK install path currently does a full push-and-install through `adb install` semantics; it does not use Fast Deploy and never has. But the deprecation is a signal about where Google's ADB CLI is going: the `adb` subcommand surface is being consolidated under an `android` command, which is a much larger CLI than `adb` ever was.
 

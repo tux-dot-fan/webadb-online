@@ -28,6 +28,14 @@ The single hard requirement is a Chromium-based browser with WebUSB
 support. As of 2026, this means Chrome 94+, Edge 94+, or Opera 80+
 on desktop. Firefox and Safari do not support WebUSB.
 
+**A USB cable is required.** WebUSB *is* a USB connection: the browser
+speaks the ADB protocol directly to the phone's USB endpoint. There
+is no wireless path. An earlier build of the landing page offered a
+"Connect over Wi-Fi" dialog that asked for an IP address and port and
+used Chrome's Direct Sockets API; it was removed, because Direct
+Sockets needs a feature flag that no stable browser ships with, and a
+button that cannot work is worse than no button.
+
 ## 2. Feature reference
 
 ### 2.1 File Manager
@@ -90,11 +98,6 @@ on desktop. Firefox and Safari do not support WebUSB.
 - One-click launch (`am start -n <package>/<activity>`).
 - One-click uninstall (`pm uninstall <package>`).
 - Clear-data button.
-
-### 2.9 Wi-Fi ADB
-- Toggle wireless ADB on the connected device.
-- Shows the `adb connect <ip>:5555` command for use from a host ADB
-  client if the user wants that workflow.
 
 ### 2.10 Text Editor
 - Open any text file on the device, edit, save back.

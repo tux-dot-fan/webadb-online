@@ -94,7 +94,7 @@ export function propertyLabJsonLd(
       applicationCategory: "UtilitiesApplication",
       operatingSystem: "Android (via Chrome, Edge or Opera on desktop)",
       browserRequirements:
-        "Requires WebUSB support. Chromium-based browsers (Chrome, Edge, Opera) on desktop.",
+        "Requires WebUSB support and a USB cable. Chromium-based browsers (Chrome, Edge, Opera) on desktop.",
       sameAs: ["https://github.com/tux-dot-fan/webadb-online"],
       featureList: messages.props.features,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },

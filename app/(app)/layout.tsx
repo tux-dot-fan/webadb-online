@@ -13,13 +13,16 @@ export const metadata: Metadata = {
     template: "%s · WebADB",
   },
   description:
-    "Browser-based ADB client: full file manager, one-click APK install, multi-window terminal with saved shortcuts, instant device screenshot, live logcat, system monitor, and app manager. No install, no drivers.",
+    "Browser-based ADB client: full file manager, one-click APK install, multi-window terminal with saved shortcuts, instant device screenshot, live logcat, system monitor, and app manager. Connects over a USB cable — no install, no drivers.",
   applicationName: "WebADB",
   keywords: [
     "ADB",
     "Android",
     "Android Debug Bridge",
     "WebUSB",
+    "USB cable",
+    "USB debugging",
+    "ADB over USB",
     "browser ADB",
     "web ADB",
     "APK install",
@@ -56,7 +59,7 @@ export const metadata: Metadata = {
     url: SITE_URL,
     title: "WebADB — Run ADB fully in your browser",
     description:
-      "Browser-based ADB client: full file manager, one-click APK install, multi-window terminal with saved shortcuts, instant device screenshot, live logcat, system monitor, and app manager. No install, no drivers.",
+      "Browser-based ADB client: full file manager, one-click APK install, multi-window terminal with saved shortcuts, instant device screenshot, live logcat, system monitor, and app manager. Connects over a USB cable — no install, no drivers.",
     siteName: "WebADB",
     images: [
       {
@@ -71,7 +74,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "WebADB — Run ADB fully in your browser",
     description:
-      "Browser-based ADB client: full file manager, one-click APK install, multi-window terminal with saved shortcuts, instant device screenshot, live logcat, system monitor, and app manager. No install, no drivers.",
+      "Browser-based ADB client: full file manager, one-click APK install, multi-window terminal with saved shortcuts, instant device screenshot, live logcat, system monitor, and app manager. Connects over a USB cable — no install, no drivers.",
     images: [OG_IMAGE],
   },
   robots: {
@@ -110,7 +113,7 @@ const jsonLd = {
   applicationSubCategory: "Android Debug Bridge Client",
   operatingSystem: "Chrome OS, Windows, macOS, Linux",
   description:
-    "Browser-based ADB client: full file manager, one-click APK install, multi-window terminal with saved shortcuts, instant device screenshot, live logcat, system monitor, and app manager. No install, no drivers.",
+    "Browser-based ADB client: full file manager, one-click APK install, multi-window terminal with saved shortcuts, instant device screenshot, live logcat, system monitor, and app manager. Connects over a USB cable — no install, no drivers.",
   url: SITE_URL,
   image: OG_IMAGE,
   offers: {
@@ -127,10 +130,12 @@ const jsonLd = {
     "Live logcat stream with ANSI colors",
     "System monitor (CPU, memory, battery, storage)",
     "Installed app manager (list, launch, uninstall)",
-    "Wi-Fi ADB enable",
+    "Live device screencast with mouse control",
+    "Two-way clipboard read and write",
     "Multi-device switching",
   ],
-  browserRequirements: "Requires WebUSB support. Chromium-based browsers (Chrome, Edge, Opera) on desktop.",
+  browserRequirements:
+    "Requires WebUSB support and a USB cable. Chromium-based browsers (Chrome, Edge, Opera) on desktop.",
 };
 
 export default function RootLayout({

@@ -6,6 +6,7 @@
  * `lib/i18n/i18n.test.ts` fails the build when a key is missing here.
  */
 export const ja: Record<string, string> = {
+  "USB cable": "USB ケーブル",
   "Browser doesn't expose navigator.clipboard.readText": "ブラウザーが navigator.clipboard.readText を提供していません",
   "Device doesn't support Shell V2 protocol": "端末は Shell V2 プロトコルをサポートしていません",
   "Device returned no clipboard text.\n\nThis is common on devices where the ROM restricts non-system apps from reading the clipboard. Try copying some text on the device first, then click Read again.": "端末からクリップボードのテキストが返されませんでした。\n\nROM がシステム以外のアプリからのクリップボード読み取りを制限している端末でよくある現象です。先に端末側でテキストをコピーしてから、「読み取り」をもう一度押してください。",
@@ -96,8 +97,8 @@ export const ja: Record<string, string> = {
   "✓ {0} file{1?} uploaded": "✓ {0} 個のファイルをアップロードしました",
   "(est.)": "（推定）",
   "+ Upload {0}": "+ {0} をアップロード",
-  "A full file manager, one-click APK install, a multi-window ADB terminal with saved shell shortcuts, a live device screencast with mouse control, an instant device screenshot button, live logcat with ANSI colors, per-core system monitor, and an installed-app manager — all from a single tab in Chrome, Edge, or Opera. No install, no drivers, runs entirely over WebUSB.":
-    "ファイルマネージャー、ワンクリック APK インストール、保存できるシェルショートカット付きマルチウィンドウ ADB ターミナル、マウス操作に対応したリアルタイム画面キャスト、ワンショットスクリーンショット、ANSI カラー対応のリアルタイム logcat、コアごとのシステムモニター、インストール済みアプリ管理 —— すべて Chrome、Edge、Opera の 1 つのタブから。インストール不要、ドライバー不要、動作は完全に WebUSB 経由です。",
+  "A full file manager, one-click APK install, a multi-window ADB terminal with saved shell shortcuts, a live device screencast with mouse control, an instant device screenshot button, live logcat with ANSI colors, per-core system monitor, and an installed-app manager — all from a single tab in Chrome, Edge, or Opera. No install, no drivers — plug in a USB cable and it runs entirely over WebUSB.":
+    "ファイルマネージャー、ワンクリック APK インストール、保存できるシェルショートカット付きマルチウィンドウ ADB ターミナル、マウス操作に対応したリアルタイム画面キャスト、ワンショットスクリーンショット、ANSI カラー対応のリアルタイム logcat、コアごとのシステムモニター、インストール済みアプリ管理 —— すべて Chrome、Edge、Opera の 1 つのタブから。インストール不要、ドライバー不要 —— USB ケーブルを挿すだけ、動作は完全に WebUSB 経由です。",
   "APK path": "APK のパス",
   "About": "概要",
   "About WebADB": "WebADB について",
@@ -105,7 +106,6 @@ export const ja: Record<string, string> = {
   "All CPUs": "すべての CPU",
   "Allow": "許可",
   "All{0}": "すべて{0}",
-  "Always allow from this computer": "このコンピューターからの接続を常に許可",
   "App": "アプリ",
   "App is disabled": "アプリは無効になっています",
   "Appearance": "外観",
@@ -117,7 +117,6 @@ export const ja: Record<string, string> = {
   "Browse / upload / preview / pin folders on the device.":
     "デバイス上のフォルダーを参照 / アップロード / プレビュー / 固定できます。",
   "Browse all available apps (Launchpad-style).": "利用可能なすべてのアプリを参照します（Launchpad 風）。",
-  "Browser": "ブラウザー",
   "Buffer": "バッファ",
   "Buffers": "バッファ",
   "Build": "ビルド",
@@ -142,8 +141,6 @@ export const ja: Record<string, string> = {
   "Choose APK": "APK を選択",
   "Choose the language of the interface.": "インターフェースの言語を選択します。",
   "Choose what is collected and what is shown": "収集する項目と表示する項目を選択します",
-  "Chrome version": "Chrome のバージョン",
-  "Chromium-based browser": "Chromium ベースのブラウザー",
   "Clear": "クリア",
   "Click a command to inject it into the current PTY. Hover an entry to see the command it runs, or use {0} to manage the list.":
     "コマンドをクリックすると現在の PTY に挿入されます。項目にホバーすると実行されるコマンドが表示され、{0} を使ってリストを管理できます。",
@@ -162,33 +159,24 @@ export const ja: Record<string, string> = {
   "Close window": "ウィンドウを閉じる",
   "Collapse all": "すべて折りたたむ",
   "Collect": "収集",
-  "Come back to this page and try {0} again.": "このページに戻って {0} をもう一度お試しください。",
   "Command palette": "コマンドパレット",
   "Components ({0})": "コンポーネント（{0}）",
   "Configure which apps appear and launch on startup.":
     "表示するアプリと起動時に自動実行するアプリを設定します。",
   "Confirm delete": "削除を確認",
-  "Connect": "接続",
   "Connect device": "デバイスを接続",
-  "Connect over Wi-Fi": "Wi-Fi で接続",
   "Connecting…": "接続中…",
-  "Copy flags URL": "flags の URL をコピー",
   "Create": "作成",
   "Create new local file": "新しいローカルファイルを作成",
   "Creating…": "作成中…",
   "DEBUG": "DEBUG",
   "Data collection settings": "データ収集の設定",
-  "Debugging": "デバッグ",
   "Delete": "削除",
   "Delete this local file": "このローカルファイルを削除",
   "Deleting…": "削除中…",
-  "Detecting…": "検出中…",
   "Device directory": "デバイスのディレクトリ",
   "Device screenrecord started": "デバイスの画面録画を開始しました",
   "Dimensions": "解像度",
-  "Direct Sockets is not available.": "Direct Sockets を利用できません。",
-  "Direct Sockets is only available in Chromium-based browsers (Chrome, Edge, Opera, Brave, Arc…). If you're using Firefox or Safari, you'll need to switch to Chrome 142 or later to use ADB over Wi-Fi.":
-    "Direct Sockets は Chromium ベースのブラウザー（Chrome、Edge、Opera、Brave、Arc…）でのみ利用できます。Firefox や Safari を使っている場合は、Wi-Fi 経由の ADB を使うために Chrome 142 以降に切り替える必要があります。",
   "Dirty": "変更あり",
   "Disable": "無効化",
   "Disabled": "無効",
@@ -213,20 +201,12 @@ export const ja: Record<string, string> = {
   "Enable USB debugging": "USB デバッグを有効にする",
   "Enable or disable features. Disabled apps leave the Dock and their windows close. Changes save automatically.":
     "機能の有効・無効を切り替えます。無効にしたアプリは Dock から外れ、ウィンドウも閉じます。変更は自動的に保存されます。",
-  "Enable {0} in Developer options (Xiaomi / HyperOS: under {1}). The phone will display its IP address and a port — usually {2}.":
-    "開発者オプションで {0} を有効にします（Xiaomi / HyperOS では {1} の下にあります）。端末に IP アドレスとポートが表示され、通常は {2} です。",
-  "Enable {0} in Developer options.": "開発者オプションで {0} を有効にします。",
-  "Enabled": "有効",
-  "Enter the device's IP address and port. The phone must already be listening for ADB over TCP — see the prerequisites below.":
-    "デバイスの IP アドレスとポートを入力します。端末が TCP 上の ADB を待ち受けている必要があります。前提条件は下を参照してください。",
   "Expand all": "すべて展開",
-  "Experimental Web Platform features": "実験的な Web プラットフォーム機能",
   "Export": "エクスポート",
   "Export format": "エクスポート形式",
   "Export recorded data": "記録したデータをエクスポート",
   "Export the recorded data as a file": "記録したデータをファイルとしてエクスポート",
   "FATAL": "FATAL",
-  "Feature flag": "機能フラグ",
   "Features": "機能",
   "File Manager": "ファイルマネージャー",
   "File Manager Settings": "ファイルマネージャー設定",
@@ -239,8 +219,6 @@ export const ja: Record<string, string> = {
   "Filter message text…": "メッセージ本文で絞り込み…",
   "Filter…": "絞り込み…",
   "Find apps, files, commands": "アプリ・ファイル・コマンドを検索",
-  "Find {0}, switch it to {1}, then click the blue {2} button at the bottom.":
-    "{0} を探し、{1} に切り替えて、下の青い {2} ボタンをクリックします。",
   "First frame decoded": "最初のフレームをデコードしました",
   "Format": "形式",
   "Free": "空き",
@@ -260,7 +238,6 @@ export const ja: Record<string, string> = {
   "How many recent lines to dump in History mode": "履歴モードで何行分の直近ログを出力するか",
   "How to connect": "接続方法",
   "INFO": "INFO",
-  "IP address": "IP アドレス",
   "Icon view": "アイコン表示",
   "Init segment appended to decoder": "init セグメントをデコーダーに追加しました",
   "Install APK": "APK をインストール",
@@ -340,7 +317,6 @@ export const ja: Record<string, string> = {
   "No permissions declared.": "宣言された権限はありません。",
   "No preview available for this file type.":
     "このファイル種類のプレビューはありません。",
-  "Not a Chromium-based browser{0}": "Chromium ベースのブラウザーではありません{0}",
   "Not available on this device — no readable power sensor.":
     "この端末では利用できません — 読み取り可能な電源センサーがありません。",
   "Not available on this device — the cpufreq nodes are not readable.":
@@ -359,7 +335,6 @@ export const ja: Record<string, string> = {
   "One row per sample, one column per reading — opens in a spreadsheet.":
     "サンプル 1 行につき計測値 1 列 — スプレッドシートで開けます。",
   "Open": "開く",
-  "Open Chrome's flags page.": "Chrome の flags ページを開きます。",
   "Open every section": "すべてのセクションを開く",
   "Open this directory": "このディレクトリを開く",
   "Parent folder": "親フォルダー",
@@ -385,14 +360,10 @@ export const ja: Record<string, string> = {
   "Pin current path": "現在のパスを固定",
   "Playing": "再生中",
   "Plug into USB": "USB に挿す",
-  "Plug into USB {0}, accept the RSA fingerprint on the phone, and tick {1}.":
-    "USB を挿して（{0}）、端末で RSA フィンガープリントを承認し、{1} にチェックを入れます。",
-  "Plug your phone into USB first, then tap above. Already on the same Wi-Fi? Tap {0} to see how to enable wireless debugging.":
-    "まず端末を USB に挿してから、上のボタンを押してください。同じ Wi-Fi にいますか？{0} をタップすると無線デバッグの有効化方法が分かります。",
-  "Port": "ポート",
+  "A {0} is required. Plug your phone into the computer and tap Connect above — webadb talks to your phone over USB only, there is no wireless connection.":
+    "{0}が必要です。端末をパソコンに差し込んで、上の Connect を押してください。webadb は USB で端末と通信します。無線接続はありません。",
   "Power": "電源",
   "Power and temperature": "電源と温度",
-  "Prerequisites on the phone": "端末側の前提条件",
   "Press Start to begin streaming.":
     "「開始」を押すと配信が始まります。",
   "Press {0} to stream whatever is on the device screen, or {1} to choose an installed app to launch first. Click and drag on the stream to control the device.":
@@ -415,7 +386,6 @@ export const ja: Record<string, string> = {
   "Refresh interval": "更新間隔",
   "Refresh listing": "一覧を更新",
   "Refresh now": "今すぐ更新",
-  "Relaunch": "再起動",
   "Reload package list": "パッケージ一覧を再読み込み",
   "Remove pin": "固定を解除",
   "Resize the app list column": "アプリ一覧の列幅を変更",
@@ -433,7 +403,7 @@ export const ja: Record<string, string> = {
   "Run": "実行",
   "Run ADB on your Android device entirely from your browser.":
     "Android 端末の ADB をブラウザー内だけで実行します。",
-  "Run ADB on your Android device entirely from your browser. No install, no drivers, no platform-specific tooling.":
+  "Run ADB on your Android device entirely from your browser, over a USB cable. No install, no drivers, no platform-specific tooling.":
     "Android 端末の ADB をブラウザー内だけで実行します。インストール不要、ドライバー不要、OS 固有のツールも不要です。",
   "Run everything as root": "すべて root として実行",
   "Running everything through su": "すべて su 経由で実行中",
@@ -515,11 +485,8 @@ export const ja: Record<string, string> = {
   "Thumbnail size": "サムネイルのサイズ",
   "Total": "合計",
   "Turn off root mode": "root モードを解除",
-  "USB debugging": "USB デバッグ",
   "Uninstall": "アンインストール",
   "Unpin current path": "現在のパスの固定を解除",
-  "Unplug the USB cable. The phone keeps listening on the wireless-debug port until you toggle it off or reboot.":
-    "USB ケーブルを抜きます。端末は無線デバッグ用のポートで待ち受けを続けます。オフにするか再起動すると止まります。",
   "Unsaved changes": "未保存の変更",
   "Untitled": "無題",
   "Updated": "更新済み",
@@ -544,20 +511,14 @@ export const ja: Record<string, string> = {
   "Which build of WebADB this is.": "この WebADB のビルド番号です。",
   "Window controls": "ウィンドウ操作",
   "Wipe app data (pm clear)": "アプリデータを消去 (pm clear)",
-  "Wireless debugging": "無線デバッグ",
   "Working…": "処理中…",
-  "Your Chrome is older than 142. Upgrade to a recent Chrome and you'll get Direct Sockets as an experimental feature.":
-    "Chrome が 142 より古いです。新しい Chrome にアップグレードすると、Direct Sockets を実験的機能として利用できます。",
   "Your browser does not support audio playback.":
     "このブラウザーは音声再生に対応していません。",
   "Your browser does not support this video format.":
     "このブラウザーはこのビデオ形式に対応していません。",
-  "Your browser version is recent enough. The Direct Sockets API ships behind a feature flag in stable Chrome — enable it and restart:":
-    "ブラウザーのバージョンは十分新しいです。Direct Sockets API は安定版 Chrome では機能フラグの背後にあります。有効にして再起動してください:",
   "adb root": "adb root",
   "adbd is running as root": "adbd は root として実行中です",
   "always on": "常にオン",
-  "once": "1 回",
   "auto-scroll": "自動スクロール",
   "back to shell": "シェルに戻る",
   "device screenshot": "デバイスのスクリーンショット",
@@ -570,8 +531,6 @@ export const ja: Record<string, string> = {
   "tag spec (e.g. *:E MyTag:V) — applied at start":
     "タグ指定（例: *:E MyTag:V）— 開始時に適用されます",
   "{0} B": "{0} バイト",
-  "{0} We can't link to {1} directly (the browser blocks clicks from regular pages), but click the button below to copy the URL, then paste it into Chrome's address bar.":
-    "{0} {1} へ直接リンクすることはできません（通常のページからのクリックはブラウザーが遮断します）。下のボタンをクリックして URL をコピーし、Chrome のアドレス欄に貼り付けてください。",
   "{0} and pick the “File transfer / MTP” mode on the phone prompt.":
     "{0}、端末のダイアログで「ファイル転送 / MTP」モードを選んでください。",
   "{0} chars": "{0} 文字",
@@ -582,8 +541,6 @@ export const ja: Record<string, string> = {
   "{0} on your Android phone ({1}).": "Android 端末で {0}（{1}）。",
   "{0} process{1?}": "プロセス {0} 件",
   "{0} selected": "{0} 件選択中",
-  "{0} webadb needs the browser's raw TCP socket API to talk to your phone over Wi-Fi.":
-    "{0} webadb は Wi-Fi 経由で端末と通信するため、ブラウザーの生の TCP ソケット API が必要です。",
   "{0} · ⌘/Ctrl+Enter to save": "{0} · ⌘/Ctrl+Enter で保存",
   "{0}Details": "{0}詳細",
   "{0}{1} navigate {2} open {3} clear": "{0}{1} 移動 {2} 開く {3} クリア",
@@ -607,7 +564,6 @@ export const ja: Record<string, string> = {
   "✅ Connected": "✅ 接続済み",
   "✎ Edit script…": "✎ スクリプトを編集…",
   "✎ Rename…": "✎ 名前を変更…",
-  "✓ Copied! Paste in address bar": "✓ コピーしました。アドレス欄に貼り付けてください",
   "✓ Enable": "✓ 有効化",
   "✕ Clear": "✕ クリア",
   "✕ Close": "✕ 閉じる",
@@ -621,7 +577,6 @@ export const ja: Record<string, string> = {
   "📜 Scripts": "📜 スクリプト",
   "📝 Read the blog{0}": "📝 ブログを読む{0}",
   "📱 Device": "📱 デバイス",
-  "📶 Connect over Wi-Fi": "📶 Wi-Fi で接続",
   "🔁 Switch device": "🔁 デバイスを切り替え",
   "🔌 Disconnect": "🔌 切断",
   "🔎 Pick an app": "🔎 アプリを選択",
