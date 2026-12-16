@@ -7,7 +7,4 @@
  * This file is written by `scripts/merge-pending-messages.py`.
  */
 export const PENDING_TRANSLATION: string[] = [
-  "battery",
-  "crash",
-  "net",
 ];

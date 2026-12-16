@@ -95,6 +95,30 @@ def const_name(source: str) -> str:
     return match.group(1)
 
 
+def strip_fallback(catalog: str, key: str, tool_id: str) -> str:
+    """Remove the English fallback, so a real translation can take its place.
+
+    The fallback is a one-line block, an import, and a marker above it.
+    """
+    lines = catalog.split("\n")
+    out: list[str] = []
+    in_marker = False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("// TODO(i18n):"):
+            in_marker = True
+            continue
+        if in_marker and stripped.startswith("//"):
+            continue
+        in_marker = False
+        if re.match(rf"^{re.escape(key)}: \w+,$", stripped):
+            continue
+        if f'from "./pending/{tool_id}.en";' in stripped:
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+
 def add_block(catalog: str, key: str, literal: str) -> str:
     """The message block, just before `common`, which is always last."""
     if f"\n  {key}: {{" in catalog:
@@ -157,6 +181,7 @@ def merge(tool_id: str, locale: str, path: str, fallback: bool) -> None:
         print(f"  pending {tool_id}/{locale}")
         return
 
+    catalog = strip_fallback(catalog, key, tool_id)
     catalog = add_block(catalog, key, literal)
     catalog = add_index(catalog, tool_id, entry)
     open(catalog_path, "w", encoding="utf-8").write(catalog)
