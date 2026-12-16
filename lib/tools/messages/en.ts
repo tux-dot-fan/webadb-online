@@ -11,10 +11,10 @@ export const en: ToolsMessages = {
   index: {
     metaTitle: "Android tools that run entirely in your browser · WebADB Tools",
     metaDescription:
-      "Single-purpose web tools for your Android phone. Each one runs entirely in your browser, talks to your device over USB, and needs no install and no account.",
+      "Read an app's database, read the crash logs, check the battery, mock the GPS, switch the radios — Android tools that run entirely in your browser, over USB, with no install, no root and no upload.",
     title: "Tools that do one thing, properly",
-    lead: "WebADB is the whole ADB client. These are the small jobs that deserve their own page: one problem, one screen, and an answer you can act on without reading a forum thread first.",
-    listHeading: "Available tools",
+    lead: "Every tool here answers a question you would otherwise answer with a hundred lines of adb: what is in this app's database, what just crashed, how worn the battery is, where the phone thinks it is.",
+    listHeading: "What do you want to do?",
     toolName: "Uninstall preinstalled apps",
     toolSummary:
       "See what your phone shipped with, what each app actually does, and remove the bloatware without rooting and without bricking anything.",
