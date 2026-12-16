@@ -156,3 +156,15 @@ export const batteryDoctorEn: BatteryMessages = {
     secondary: "All tools",
   },
 };
+
+/**
+ * The name, the summary and the short navigation label.
+ *
+ * They live here rather than in the merge script, so that the
+ * script needs no table of tools.
+ */
+export const index = {
+  name: "Battery doctor",
+  summary: "Read the battery's health and heat, rank what drained it, and simulate a low battery.",
+  short: "Battery doctor",
+};

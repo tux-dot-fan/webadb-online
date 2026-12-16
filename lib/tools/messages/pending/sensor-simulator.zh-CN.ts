@@ -164,3 +164,15 @@ export const sensorSimulatorZhCN: SensorMessages = {
     secondary: "全部工具",
   },
 };
+
+/**
+ * The name, the summary and the short navigation label.
+ *
+ * They live here rather than in the merge script, so that the
+ * script needs no table of tools.
+ */
+export const index = {
+  name: "传感器模拟",
+  summary: "读取传感器，沿路线驱动模拟 GPS 定位，并把传感器服务切到注入模式。",
+  short: "传感器模拟",
+};

@@ -137,3 +137,15 @@ export const crashCollectorZhCN: CrashMessages = {
     secondary: "全部工具",
   },
 };
+
+/**
+ * The name, the summary and the short navigation label.
+ *
+ * They live here rather than in the merge script, so that the
+ * script needs no table of tools.
+ */
+export const index = {
+  name: "崩溃收集器",
+  summary: "收集手机里的崩溃，按原因归类，然后导出全部。",
+  short: "崩溃收集器",
+};

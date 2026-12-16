@@ -159,3 +159,15 @@ export const databaseViewerEn: DbMessages = {
     secondary: "All tools",
   },
 };
+
+/**
+ * The name, the summary and the short navigation label.
+ *
+ * They live here rather than in the merge script, so that the
+ * script needs no table of tools.
+ */
+export const index = {
+  name: "App database viewer",
+  summary: "Browse an app's databases, run read-only SQL, and edit its preferences.",
+  short: "Database viewer",
+};

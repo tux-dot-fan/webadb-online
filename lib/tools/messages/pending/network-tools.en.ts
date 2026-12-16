@@ -164,3 +164,15 @@ export const networkToolsEn: NetMessages = {
     secondary: "All tools",
   },
 };
+
+/**
+ * The name, the summary and the short navigation label.
+ *
+ * They live here rather than in the merge script, so that the
+ * script needs no table of tools.
+ */
+export const index = {
+  name: "Network tools",
+  summary: "Read the phone's addresses, Wi-Fi and Bluetooth, switch the radios, and capture packets.",
+  short: "Network tools",
+};

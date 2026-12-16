@@ -156,3 +156,15 @@ export const batteryDoctorZhCN: BatteryMessages = {
     secondary: "全部工具",
   },
 };
+
+/**
+ * The name, the summary and the short navigation label.
+ *
+ * They live here rather than in the merge script, so that the
+ * script needs no table of tools.
+ */
+export const index = {
+  name: "电池医生",
+  summary: "查看电池健康与温度，排出耗电排行，还能模拟低电量。",
+  short: "电池医生",
+};

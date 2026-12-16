@@ -159,3 +159,15 @@ export const databaseViewerJa: DbMessages = {
     secondary: "すべてのツール",
   },
 };
+
+/**
+ * The name, the summary and the short navigation label.
+ *
+ * They live here rather than in the merge script, so that the
+ * script needs no table of tools.
+ */
+export const index = {
+  name: "アプリデータベース閲覧",
+  summary: "アプリのデータベースを閲覧し、読み取り専用 SQL を実行して設定を編集します。",
+  short: "データベース閲覧",
+};

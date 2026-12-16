@@ -22,6 +22,7 @@ import { join } from "node:path";
 import { CATALOG, CATALOG_BY_ID, TIER_ORDER } from "./tools/catalog";
 import { NOTES, noteFor } from "./tools/notes";
 import { TOOL_MESSAGES, interpolate, messagesFor } from "./tools/messages";
+import { PENDING_TRANSLATION } from "./tools/messages/pending";
 import {
   TOOL_LOCALES,
   TOOL_PATHS,
@@ -313,11 +314,12 @@ console.log("translation contamination");
 /**
  * The tools whose Japanese is not written yet.
  *
- * Their Japanese block is the English copy, with a marker in
- * `ja.ts`. The guard skips them, so that a half-finished translation
- * is a visible TODO rather than a test failure.
+ * Their Japanese block is the English copy, with a marker in `ja.ts`.
+ * The guard skips them: a half-finished translation is a visible TODO
+ * rather than a test failure. The list comes from
+ * `lib/tools/messages/pending.ts`, which the merge script writes, so
+ * it never has to be kept in step by hand.
  */
-const PENDING_TRANSLATION = ["crash", "net", "battery"];
 
 for (const locale of LOCALES) {
   if (locale.id === "en") continue;
@@ -326,7 +328,9 @@ for (const locale of LOCALES) {
     locale.id === "ja"
       ? all.filter(
           ([path]) =>
-            !PENDING_TRANSLATION.some((block) => path.startsWith(`.${block}.`)),
+            !PENDING_TRANSLATION.some(
+              (block) => path.startsWith(`.${block}.`),
+            ),
         )
       : all;
 

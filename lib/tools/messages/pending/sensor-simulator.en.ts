@@ -164,3 +164,15 @@ export const sensorSimulatorEn: SensorMessages = {
     secondary: "All tools",
   },
 };
+
+/**
+ * The name, the summary and the short navigation label.
+ *
+ * They live here rather than in the merge script, so that the
+ * script needs no table of tools.
+ */
+export const index = {
+  name: "Sensor simulator",
+  summary: "Read the sensors, drive a mock GPS location along a route, and switch the sensor service into injection mode.",
+  short: "Sensor simulator",
+};

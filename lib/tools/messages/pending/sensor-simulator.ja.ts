@@ -164,3 +164,15 @@ export const sensorSimulatorJa: SensorMessages = {
     secondary: "すべてのツール",
   },
 };
+
+/**
+ * The name, the summary and the short navigation label.
+ *
+ * They live here rather than in the merge script, so that the
+ * script needs no table of tools.
+ */
+export const index = {
+  name: "センサーシミュレーション",
+  summary: "センサーを読み取り、経路に沿って模擬 GPS 位置を動かし、センサーサービスを注入モードに切り替えます。",
+  short: "センサー制御",
+};

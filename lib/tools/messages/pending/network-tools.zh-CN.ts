@@ -164,3 +164,15 @@ export const networkToolsZhCN: NetMessages = {
     secondary: "全部工具",
   },
 };
+
+/**
+ * The name, the summary and the short navigation label.
+ *
+ * They live here rather than in the merge script, so that the
+ * script needs no table of tools.
+ */
+export const index = {
+  name: "网络工具",
+  summary: "查看手机的网络地址、无线与蓝牙，切换各路开关，还能抓包。",
+  short: "网络工具",
+};

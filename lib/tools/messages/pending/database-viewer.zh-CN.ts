@@ -159,3 +159,15 @@ export const databaseViewerZhCN: DbMessages = {
     secondary: "全部工具",
   },
 };
+
+/**
+ * The name, the summary and the short navigation label.
+ *
+ * They live here rather than in the merge script, so that the
+ * script needs no table of tools.
+ */
+export const index = {
+  name: "应用数据库查看器",
+  summary: "浏览应用的数据库、执行只读 SQL、编辑它的偏好设置。",
+  short: "数据库查看器",
+};
