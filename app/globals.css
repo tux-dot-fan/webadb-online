@@ -972,6 +972,14 @@ pre {
   cursor: grabbing;
   opacity: 0.92;
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.28);
+  /* The drag moves the window via transform; promote it so the browser
+     can move the layer without repainting the terminal inside. */
+  will-change: transform;
+}
+.desktop-window.dragging .window-content {
+  /* Don't let xterm / file rows react to hover while the window is
+     being dragged — it's extra hit-testing and redraws on every move. */
+  pointer-events: none;
 }
 
 .desktop-window.resizing {

@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useState, useCallback, useRef, useEffect } from "react";
+import { Fragment, useState, useCallback, useRef, useEffect, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   useAdbSession,
   useAdbState,
@@ -473,6 +474,16 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
     startWinX: number; startWinY: number;
   } | null>(null);
 
+  /**
+   * While dragging we move the window with a CSS transform on the element
+   * instead of updating its `x`/`y` in state on every mousemove. Updating
+   * state re-renders Workspace and every window's panel on each mouse
+   * event; with two terminals mounted that is enough React work to make
+   * the drag stutter. The final position is committed once on mouseup.
+   */
+  const dragElRef = useRef<HTMLDivElement | null>(null);
+  const dragDeltaRef = useRef({ dx: 0, dy: 0 });
+
   const [resize, setResize] = useState<{
     id: WindowId; startX: number; startY: number;
     startW: number; startH: number;
@@ -486,15 +497,9 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
       if (drag) {
         const dx = e.clientX - drag.startX;
         const dy = e.clientY - drag.startY;
-        setWindows((prev) => {
-          const win = prev.get(drag.id);
-          if (!win) return prev;
-          return new Map(prev).set(drag.id, {
-            ...win,
-            x: drag.startWinX + dx,
-            y: drag.startWinY + dy,
-          });
-        });
+        dragDeltaRef.current = { dx, dy };
+        const el = dragElRef.current;
+        if (el) el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
       }
       if (resize) {
         const dx = e.clientX - resize.startX;
@@ -513,7 +518,24 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
       }
     };
 
-    const onUp = () => { setDrag(null); setResize(null); };
+    const onUp = () => {
+      if (drag) {
+        const { dx, dy } = dragDeltaRef.current;
+        if (dx !== 0 || dy !== 0) {
+          setWindows((prev) => {
+            const win = prev.get(drag.id);
+            if (!win) return prev;
+            return new Map(prev).set(drag.id, {
+              ...win,
+              x: drag.startWinX + dx,
+              y: drag.startWinY + dy,
+            });
+          });
+        }
+      }
+      setDrag(null);
+      setResize(null);
+    };
 
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
@@ -521,6 +543,21 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
+  }, [drag, resize]);
+
+  /**
+   * The drag transform has to come off after React has committed the new
+   * top/left, not before — otherwise the window flashes back to its old
+   * position for a frame. A layout effect runs between DOM mutation and
+   * paint, which is exactly the gap we need.
+   */
+  useLayoutEffect(() => {
+    if (drag || resize) return;
+    const el = dragElRef.current;
+    if (el) {
+      el.style.transform = "";
+      dragElRef.current = null;
+    }
   }, [drag, resize]);
 
   // ── Shell initial command state ──────────────────────────────────────────
@@ -679,6 +716,10 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
                   if (win.maximized) return;
                   e.preventDefault();
                   bringToFront(win.id);
+                  dragElRef.current = e.currentTarget.closest(
+                    ".desktop-window",
+                  ) as HTMLDivElement | null;
+                  dragDeltaRef.current = { dx: 0, dy: 0 };
                   setDrag({
                     id: win.id,
                     startX: e.clientX,
@@ -979,28 +1020,47 @@ function DockItem({ app, active, focused, onClick, onRightClick }: DockItemProps
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState({ x: 0, y: 0 });
   const menuRef = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
+  /** Only multi-window apps get a "New Window" menu item. */
+  const canOpenNewWindow = app.allowMultipleWindows !== false && !app.isOverlay;
 
   useEffect(() => {
     if (!menuOpen) return;
     const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
+      const target = e.target as Node;
+      if (wrapRef.current?.contains(target)) return;
+      if (menuRef.current?.contains(target)) return;
+      setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
     };
     document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", handler);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [menuOpen]);
 
   function handleContextMenu(e: React.MouseEvent) {
     e.preventDefault();
+    if (!canOpenNewWindow) return;
     const rect = btnRef.current?.getBoundingClientRect();
-    setMenuPos({ x: rect ? rect.left : e.clientX, y: rect ? rect.top - 8 : e.clientY - 48 });
+    // Keep the menu inside the viewport: open above the dock icon, but
+    // nudge it left when the icon is close to the right edge.
+    const menuWidth = 160;
+    const x = Math.min(
+      Math.max(8, rect ? rect.left : e.clientX),
+      Math.max(8, window.innerWidth - menuWidth - 8),
+    );
+    setMenuPos({ x, y: rect ? rect.top - 8 : e.clientY - 48 });
     setMenuOpen(true);
   }
 
   return (
-    <div className="dock-item-wrap" ref={menuRef}>
+    <div className="dock-item-wrap" ref={wrapRef}>
       <button
         className={[
           "dock-item",
@@ -1010,15 +1070,23 @@ function DockItem({ app, active, focused, onClick, onRightClick }: DockItemProps
         ref={btnRef}
         onClick={onClick}
         onContextMenu={handleContextMenu}
-        title={`${t(app.title)}\n${t("Right-click for New Window")}`}
+        title={
+          canOpenNewWindow
+            ? `${t(app.title)}\n${t("Right-click for New Window")}`
+            : t(app.title)
+        }
         aria-label={`${t("Open")} ${t(app.title)}`}
       >
         <span className="dock-icon">{app.icon}</span>
         {active && <span className="dock-dot" />}
       </button>
 
-      {menuOpen && (
+      {/* Portalled to <body>: .dock has a transform, which would otherwise
+          make a position:fixed child anchor to the dock instead of the
+          viewport and land the menu off-screen. */}
+      {menuOpen && createPortal(
         <div
+          ref={menuRef}
           className="dock-ctx-menu"
           style={{ left: menuPos.x, top: menuPos.y }}
           role="menu"
@@ -1032,7 +1100,8 @@ function DockItem({ app, active, focused, onClick, onRightClick }: DockItemProps
             role="menuitem"
           >
             {t("🪟 New Window")}</button>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
