@@ -346,6 +346,8 @@ export interface LegendItem {
   value: string;
   /** Highlighted — this is the core the chart is zoomed into. */
   active?: boolean;
+  /** Hidden — the series is switched off in the chart. */
+  hidden?: boolean;
 }
 
 interface ChartLegendProps {
@@ -356,13 +358,20 @@ interface ChartLegendProps {
    * legend to look at that core on its own.
    */
   onSelect?: (index: number) => void;
+  /**
+   * When given, each legend entry is a switch for its own series:
+   * clicking hides the series and clicking again brings it back. Hidden
+   * entries stay in the legend (dimmed) so they can be turned back on.
+   */
+  onToggle?: (index: number) => void;
 }
 
 /**
  * GNOME's legend: a coloured swatch, the name, and the current value,
  * laid out column-first (CPU1, CPU2, CPU3 down the first column).
  */
-export function ChartLegend({ items, onSelect }: ChartLegendProps) {
+export function ChartLegend({ items, onSelect, onToggle }: ChartLegendProps) {
+  const { t } = useI18n();
   if (!items.length) return null;
   const cols = Math.min(4, items.length);
   const rows = Math.ceil(items.length / cols);
@@ -377,13 +386,36 @@ export function ChartLegend({ items, onSelect }: ChartLegendProps) {
       {items.map((it, i) => (
         <button
           type="button"
-          className={`rc-legend-item${it.active ? " is-active" : ""}`}
+          className={`rc-legend-item${it.active ? " is-active" : ""}${
+            it.hidden ? " is-hidden" : ""
+          }`}
           key={it.label}
-          onClick={onSelect ? () => onSelect(i) : undefined}
-          disabled={!onSelect}
-          title={onSelect ? `Show only ${it.label}` : undefined}
+          onClick={
+            onToggle
+              ? () => onToggle(i)
+              : onSelect
+                ? () => onSelect(i)
+                : undefined
+          }
+          disabled={!onToggle && !onSelect}
+          aria-pressed={onToggle ? !it.hidden : undefined}
+          title={
+            onToggle
+              ? it.hidden
+                ? t("Show {0}", { 0: it.label })
+                : t("Hide {0}", { 0: it.label })
+              : onSelect
+                ? `Show only ${it.label}`
+                : undefined
+          }
         >
-          <span className="rc-swatch" style={{ background: it.color }} />
+          <span
+            className="rc-swatch"
+            style={{
+              background: it.hidden ? "transparent" : it.color,
+              borderColor: it.color,
+            }}
+          />
           <span className="rc-legend-label">{it.label}</span>
           <span className="rc-legend-value">{it.value}</span>
         </button>

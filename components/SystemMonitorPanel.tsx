@@ -1189,17 +1189,53 @@ function GeneralTab({
 }: GeneralTabProps) {
   const { t } = useI18n();
   const [cpuMode, setCpuMode] = useState<"all" | "total">("all");
-  /** Index of the core the chart is zoomed into, or null for all of them. */
-  const [focusCore, setFocusCore] = useState<number | null>(null);
+  /**
+   * Cores the reader switched off in the chart.
+   *
+   * The series is hidden, not dropped: the history keeps sampling it, so
+   * switching it back on shows the curve immediately instead of starting
+   * from nothing.
+   */
+  const [hiddenCores, setHiddenCores] = useState<Set<number>>(() => new Set());
+  /** Temperature components switched off in the temperature chart. */
+  const [hiddenTempCats, setHiddenTempCats] = useState<Set<TempCat>>(
+    () => new Set(),
+  );
 
   const cores = cpu?.perCpu ?? [];
   const coreCount = cores.length;
+  /** The cores whose bands are drawn — every core not switched off. */
+  const visibleCoreIndexes = useMemo(
+    () => cores.map((_, i) => i).filter((i) => !hiddenCores.has(i)),
+    [cores, hiddenCores],
+  );
+
+  /** Switch one core's curve on or off. */
+  const toggleCore = useCallback((i: number) => {
+    setHiddenCores((prev) => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
+  }, []);
+
+  /** Switch one temperature component's curve on or off. */
+  const toggleTempCat = useCallback((key: TempCat) => {
+    setHiddenTempCats((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
 
   // ── CPU series ───────────────────────────────────────────────────────────
   // "All CPUs" stacks one band per core (GNOME's Resources default).
-  // "Total" collapses them into a single band. Clicking a core in the
-  // legend zooms into just that one — with eight cores the stacked bands
-  // are thin, and this is how GNOME lets you actually read one of them.
+  // "Total" collapses them into a single band. Each legend entry is a
+  // switch for its own core: clicking hides that band, clicking again
+  // brings it back. Hidden cores stay in the legend (dimmed) so they can
+  // be turned back on.
   const cpuSeries = useMemo(() => {
     if (!coreCount) return [];
     if (cpuMode === "total") {
@@ -1215,23 +1251,13 @@ function GeneralTab({
         },
       ];
     }
-    if (focusCore !== null && focusCore < coreCount) {
-      return [
-        {
-          key: cores[focusCore].label,
-          label: `CPU${focusCore + 1}`,
-          color: coreColor(focusCore),
-          values: cpuHistory.map((row) => row[focusCore] ?? 0),
-        },
-      ];
-    }
-    return cores.map((core, i) => ({
-      key: core.label,
+    return visibleCoreIndexes.map((i) => ({
+      key: cores[i].label,
       label: `CPU${i + 1}`,
       color: coreColor(i),
       values: cpuHistory.map((row) => row[i] ?? 0),
     }));
-  }, [cpuHistory, coreCount, cpuMode, cores, focusCore]);
+  }, [cpuHistory, coreCount, cpuMode, cores, visibleCoreIndexes]);
 
   const legendItems = useMemo(() => {
     if (cpuMode === "total") return [];
@@ -1239,9 +1265,9 @@ function GeneralTab({
       label: `CPU${i + 1}`,
       color: coreColor(i),
       value: fmtPercent(cpuPct?.[i] ?? null),
-      active: focusCore === i,
+      hidden: hiddenCores.has(i),
     }));
-  }, [cores, cpuPct, cpuMode, focusCore]);
+  }, [cores, cpuPct, cpuMode, hiddenCores]);
 
   // ── Memory series ────────────────────────────────────────────────────────
   const memSeries = useMemo(
@@ -1323,20 +1349,22 @@ function GeneralTab({
   );
   // ── CPU frequency series ─────────────────────────────────────────────────
   // Independent lines, not a stack: eight cores at 1.8 GHz are not
-  // "14 GHz", they are eight readings of the same quantity.
+  // "14 GHz", they are eight readings of the same quantity. The same
+  // hidden-core set applies: switching a CPU off in the load chart also
+  // switches its clock line off, because it is the same CPU.
   const cpuFreqSeries = useMemo(
     () =>
-      cores.map((_, i) => ({
+      visibleCoreIndexes.map((i) => ({
         key: `cpu${i}-mhz`,
         label: `CPU${i + 1}`,
         color: coreColor(i),
         values: cpuFreqHistory.map((row) => row[i] ?? 0),
       })),
-    [cores, cpuFreqHistory],
+    [visibleCoreIndexes, cpuFreqHistory],
   );
   const cpuFreqMax = Math.max(
     1000,
-    niceMax(cpuFreqHistory.flat()),
+    niceMax(cpuFreqSeries.flatMap((s) => s.values)),
   );
   const cpuFreqNowValue = (i: number): string => {
     const f = cpuFreqNow?.find((x) => x.core === i);
@@ -1374,23 +1402,30 @@ function GeneralTab({
   // ── Temperature series ───────────────────────────────────────────────────
   // One line per component, independent (they are readings, not parts of
   // a total). Only components this device actually reports get a line.
+  // The components whose curves are drawn are the ones not switched off
+  // in the legend; the hidden ones still keep their readings in
+  // `tempHistory` so turning one back on shows the curve at once.
   const presentTempCats = useMemo(
     () => TEMP_CATS.filter((_, i) => tempHistory.some((row) => (row[i] ?? 0) > 0)),
     [tempHistory],
   );
+  const visibleTempCats = useMemo(
+    () => presentTempCats.filter((c) => !hiddenTempCats.has(c.key)),
+    [presentTempCats, hiddenTempCats],
+  );
   const tempSeries = useMemo(
     () =>
-      presentTempCats.map((c) => ({
+      visibleTempCats.map((c) => ({
         key: `temp-${c.key}`,
         label: c.label,
         color: c.color,
         values: tempHistory.map((row) => row[TEMP_CATS.indexOf(c)] ?? 0),
       })),
-    [presentTempCats, tempHistory],
+    [visibleTempCats, tempHistory],
   );
   const tempMax = Math.max(
     60,
-    Math.ceil(niceMax(tempHistory.flat()) / 10) * 10,
+    Math.ceil(niceMax(tempSeries.flatMap((s) => s.values)) / 10) * 10,
   );
   /**
    * Every zone, laid out in a fixed order: component first (the same
@@ -1466,33 +1501,36 @@ function GeneralTab({
               series={cpuSeries}
               /* Every core contributes up to 100 %, so the stack has to be
                  scaled by the core count for the top of it to read as the
-                 average load. This is what GNOME does. A single focused
-                 core is not scaled — it gets the full 0-100 % axis. */
+                 average load. This is what GNOME does. Only the cores
+                 being shown count: switch one off and the rest spread
+                 over the full axis, which is the same thing a single
+                 focused core gets. */
               scale={
-                cpuMode === "total" ? 1 : focusCore !== null ? 1 : coreCount
+                cpuMode === "total"
+                  ? 1
+                  : Math.max(1, visibleCoreIndexes.length)
               }
               max={100}
               height={170}
               ticks={[0, 20, 40, 60, 80, 100]}
               formatTick={(v) => `${Math.round(v)} %`}
               xLabels={WINDOW_LABELS}
+              emptyLabel={
+                cpuMode === "all" && visibleCoreIndexes.length === 0
+                  ? t("All curves are hidden")
+                  : t("Waiting for the second sample…")
+              }
               windowSec={WINDOW_SEC}
               sampleSec={sampleSec}
-              emptyLabel={t("Waiting for the second sample…")}
             />
             {cpuMode === "all" && (
-              <ChartLegend
-                items={legendItems}
-                onSelect={(i) =>
-                  setFocusCore((prev) => (prev === i ? null : i))
-                }
-              />
+              <ChartLegend items={legendItems} onToggle={toggleCore} />
             )}
-            {focusCore !== null && (
+            {cpuMode === "all" && hiddenCores.size > 0 && (
               <button
                 type="button"
                 className="monitor-focus-clear"
-                onClick={() => setFocusCore(null)}
+                onClick={() => setHiddenCores(new Set())}
               >
                 {t("Show all CPUs")}</button>
             )}
@@ -1602,14 +1640,20 @@ function GeneralTab({
                 xLabels={WINDOW_LABELS}
                 windowSec={WINDOW_SEC}
                 sampleSec={sampleSec}
-                emptyLabel={t("Waiting for the first reading…")}
+                emptyLabel={
+                  coreCount > 0 && visibleCoreIndexes.length === 0
+                    ? t("All curves are hidden")
+                    : t("Waiting for the first reading…")
+                }
               />
               <ChartLegend
                 items={cores.map((_, i) => ({
                   label: `CPU${i + 1}`,
                   color: coreColor(i),
                   value: cpuFreqNowValue(i),
+                  hidden: hiddenCores.has(i),
                 }))}
+                onToggle={toggleCore}
               />
             </>
           )}
@@ -1863,7 +1907,11 @@ function GeneralTab({
                 xLabels={WINDOW_LABELS}
                 windowSec={WINDOW_SEC}
                 sampleSec={sampleSec}
-                emptyLabel={t("Waiting for the first reading…")}
+                emptyLabel={
+                  presentTempCats.length > 0 && visibleTempCats.length === 0
+                    ? t("All curves are hidden")
+                    : t("Waiting for the first reading…")
+                }
               />
               <ChartLegend
                 items={presentTempCats.map((c) => {
@@ -1874,8 +1922,10 @@ function GeneralTab({
                     label: c.label,
                     color: c.color,
                     value: read ? `${read.celsius.toFixed(1)} °C` : "—",
+                    hidden: hiddenTempCats.has(c.key),
                   };
                 })}
+                onToggle={(i) => toggleTempCat(presentTempCats[i].key)}
               />
               {/* Every zone, not just the categories: a phone names them
                   after the part that is hot, and that name is the
