@@ -175,7 +175,7 @@ Android device
 ## 6b. The tools section
 
 `https://webadb.online/tools/` is a separate section of the site with
-six single-purpose tools. Each one is a full page with its own URL,
+eleven single-purpose tools. Each one is a full page with its own URL,
 its own metadata, its own JSON-LD and its own language versions under
 `/tools/<locale>/`. The left-hand column lists every tool, and the
 right-hand column renders the tool's own page.
@@ -192,10 +192,16 @@ package name, a serial number, a message — is sent anywhere.
 | Device property lab | `/tools/property-lab/` | Browses and searches every system property, edits one and reads the value back, backs up and restores `build.prop`, and shows or switches the SELinux mode (root only). |
 | APK analyzer | `/tools/apk-analyzer/` | Reads an APK's package, version, SDK levels, permissions (dangerous ones highlighted), components, resources, native libraries and signing certificate — parsed in the browser, never uploaded. |
 | CPU, GPU, DRAM and NPU frequency lab | `/tools/frequency-lab/` | Watches the live frequency of every core, the GPU, the memory controller and the NPU as a curve, lists the frequencies the driver allows, locks a part to one, and exports the recording as CSV or JSON. |
+| App database viewer | `/tools/database-viewer/` | Opens an app's SQLite databases in the browser, runs read-only SQL against a copy, browses the tables and columns, and edits the app's SharedPreferences with a backup taken first. No root, no install. |
+| Crash log collector | `/tools/crash-collector/` | Collects the crashes on the phone from the crash buffer, the dropbox and the tombstones, groups them by the cause rather than the timestamp, reads the stack traces and exports them. |
+| Network tools | `/tools/network-tools/` | Reads the addresses, DNS servers, Wi-Fi and Bluetooth, switches the airplane mode, the mobile data and the Wi-Fi, captures packets with tcpdump and inspects the USB link. |
+| Battery doctor | `/tools/battery-doctor/` | Reads the battery's charge, temperature, voltage and health, works out how worn the cells are from the design capacity, ranks what drained it, simulates a low battery and sets a charge limit where the phone supports one. |
+| Sensor simulator | `/tools/sensor-simulator/` | Sets a fake GPS position that every app on the phone believes: pick it on a map, search for a place, paste a map link, walk it along a route, and switch the sensor service into data-injection mode. No mock location app, no root. |
 
 The property lab, the identity editor and the frequency lab write to
 the device, so they need a root shell for the parts that change
-anything. The APK analyzer needs no phone at all.
+anything. The APK analyzer needs no phone at all. The database viewer
+needs a debug build, or root, to reach an app's private data.
 
 ## 7. SEO / discoverability
 
@@ -207,9 +213,9 @@ anything. The APK analyzer needs no phone at all.
 - `llms-full.txt` (verbose AI-readable reference at `/llms-full.txt`)
 - JSON-LD `SoftwareApplication` structured data for rich search results
 - Hexo blog at `/blog/` with tutorials and release notes
-- The tools section at `/tools/`: per-tool pages with `WebApplication`
-  and `FAQPage` JSON-LD, a `BreadcrumbList`, a `featureList`, an
-  `og:image`, and `hreflang` alternates for every language
+- The tools section at `/tools/`: per-tool pages with `WebApplication`,
+  `FAQPage` and `HowTo` JSON-LD, a `BreadcrumbList`, a `featureList`,
+  an `og:image`, and `hreflang` alternates for every language
 - All assets referenced in `robots.txt` are crawlable
 
 ## 8. FAQ

@@ -19,6 +19,8 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { TOOLS } from "./tools/registry";
+
 const root = join(__dirname, "..");
 
 let failures = 0;
@@ -93,6 +95,22 @@ for (const file of ["llms.txt", "llms-full.txt"]) {
   const text = readFileSync(join(root, "public", file), "utf-8");
   ok(text.includes("A USB cable is required"), `${file} states the USB requirement`);
   ok(!/Wi-Fi ADB enable/.test(text), `${file} does not list a Wi-Fi feature`);
+}
+
+// ---- 6. The AI-facing surface lists every tool.
+//
+// An llms.txt that lists six of the eleven tools is worse than one
+// that lists none: it is the file a crawler reads to decide what the
+// site has, and a tool it does not mention is a tool it will never
+// quote. The paths come from the registry, so the two cannot drift.
+for (const file of ["llms.txt", "llms-full.txt"]) {
+  const text = readFileSync(join(root, "public", file), "utf-8");
+  for (const tool of TOOLS) {
+    ok(
+      text.includes(tool.path),
+      `${file} lists ${tool.id}`,
+    );
+  }
 }
 
 if (failures > 0) {

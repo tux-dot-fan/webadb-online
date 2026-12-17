@@ -83,6 +83,28 @@ the page.
   controller and the NPU as a curve, find out which frequencies the
   driver allows, lock a part to one and unlock it again, and export
   the recording as CSV or JSON.
+- **App database viewer** — https://webadb.online/tools/database-viewer/
+  Open an app's SQLite databases in the browser, run read-only SQL
+  against a copy, browse the tables and columns, and edit the app's
+  SharedPreferences with a backup taken first. No root, no install.
+- **Crash log collector** — https://webadb.online/tools/crash-collector/
+  Collect the crashes on the phone from the crash buffer, the dropbox
+  and the tombstones, group them by the cause rather than the
+  timestamp, read the stack traces and export them.
+- **Network tools** — https://webadb.online/tools/network-tools/
+  Read the addresses, DNS servers, Wi-Fi and Bluetooth, switch the
+  airplane mode, the mobile data and the Wi-Fi, capture packets with
+  tcpdump and inspect the USB link.
+- **Battery doctor** — https://webadb.online/tools/battery-doctor/
+  Read the battery's charge, temperature, voltage and health, work out
+  how worn the cells are from the design capacity, rank what drained
+  it, simulate a low battery and set a charge limit where the phone
+  supports one.
+- **Sensor simulator** — https://webadb.online/tools/sensor-simulator/
+  Set a fake GPS position that every app on the phone believes: pick
+  it on a map, search for a place, paste a map link, walk it along a
+  route, and switch the sensor service into data-injection mode. No
+  mock location app, no root.
 
 Each tool has its own URL, its own metadata and its own language
 versions under `/tools/<locale>/`.
