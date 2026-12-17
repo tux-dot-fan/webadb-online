@@ -370,6 +370,93 @@ for (const locale of LOCALES) {
       chinese.length === 0,
       `ja has no Chinese text${chinese.length ? ` (${chinese[0][0]})` : ""}`,
     );
+
+    // The simplified characters above catch the easy cases. But a
+    // whole Chinese *word* can be written with characters Japanese
+    // also uses, and then nothing flags it: 手机, 工具, 电池, 看法
+    // and 百分率 all slipped through the character check and were
+    // sitting in the Japanese copy as if they were Japanese.
+    //
+    // So the words are checked by hand. This list is the vocabulary
+    // that a Chinese translator reaches for and a Japanese writer
+    // never would.
+    // Each of these is a word a Chinese translator reaches for and a
+    // Japanese writer never would: the Japanese equivalent is a
+    // different word or a loanword. Words that Japanese also uses
+    // outright — 保存, 更新, 安全 — are deliberately not here.
+    const CHINESE_WORDS = [
+      "手机", // スマホ
+      "工具", // ツール
+      "电池", // バッテリー
+      "百分率", // パーセント
+      "的看法", // 見られる
+      "健康状态", // 劣化度
+      "微信", // WeChat
+      "应用", // アプリ
+      "软件", // ソフトウェア
+      "数据", // データ
+      "文件", // ファイル
+      "设备", // 端末
+      "点击", // クリック
+      "搜索", // 検索
+      "下载", // ダウンロード
+      "上传", // アップロード
+      "登录", // ログイン
+      "账户", // アカウント
+      "默认", // デフォルト
+      "支持", // サポート
+      "内存", // メモリ
+      "屏幕", // 画面
+      "视频", // 映像
+      "图片", // 画像
+      "音乐", // 音楽
+      "游戏", // ゲーム
+      "消息", // メッセージ
+      "记录", // 記録
+      "查询", // 検索
+      "修改", // 修正
+      "删除", // 削除
+      "发送", // 送信
+      "接收", // 受信
+      "连接", // 接続
+      "断开", // 切断
+      "设置", // 設定
+      "选项", // 選択肢
+      "功能", // 機能
+      "版本", // バージョン
+      "安装", // インストール
+      "卸载", // アンインストール
+      "导出", // 書き出し
+      "导入", // 読み込み
+      "恢复", // 復元
+      "权限", // 権限
+      "验证", // 検証
+      "账号", // 番号
+      "密码", // パスワード
+      "提示", // 表示
+      "隐私", // プライバシー
+    ];
+    const leaked = entries.filter(([, text]) => {
+      const found = CHINESE_WORDS.find((word) => text.includes(word));
+      return !!found;
+    });
+    ok(
+      leaked.length === 0,
+      `ja has no Chinese words${leaked.length ? ` (${leaked[0][0]})` : ""}`,
+    );
+
+    // The Japanese punctuation is its own: ？ and 、 are full width,
+    // and the Chinese comma (，) never appears.
+    const fullWidthQuestion = entries.filter(([, text]) => text.includes("?"));
+    ok(
+      fullWidthQuestion.length === 0,
+      `ja uses the full-width question mark${fullWidthQuestion.length ? ` (${fullWidthQuestion[0][0]})` : ""}`,
+    );
+    const chineseComma = entries.filter(([, text]) => text.includes("，"));
+    ok(
+      chineseComma.length === 0,
+      `ja uses 、 rather than ，${chineseComma.length ? ` (${chineseComma[0][0]})` : ""}`,
+    );
   }
 
   // Latin words are only allowed from the allowlist. The placeholders

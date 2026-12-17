@@ -20,28 +20,28 @@ export const en: ToolsMessages = {
       "See what your phone shipped with, what each app actually does, and remove the bloatware without rooting and without bricking anything.",
     tools: {
       "uninstall-preinstalled-apps": {
-        name: "Uninstall preinstalled apps",
+        name: "Remove bloatware without root",
         summary:
           "Take the apps your phone came with off it, without root.",
-        short: "Uninstall apps",
+        short: "Remove apps",
       },
       "export-messages": {
-        name: "Export chat history, SMS and call logs",
+        name: "Export WeChat chats, SMS and call logs",
         summary:
           "Get WeChat chats, SMS and call logs off the phone as a file.",
         short: "Export messages",
       },
       "identity-editor": {
-        name: "Device identity editor",
+        name: "Change your phone's model and Android ID",
         summary:
           "Make the phone report a different model, brand or Android ID.",
-        short: "Identity editor",
+        short: "Change model",
       },
       "property-lab": {
-        name: "Device property lab",
+        name: "Read and edit Android system properties",
         summary:
           "Read every system property, and change the ones that can be changed.",
-        short: "Property lab",
+        short: "System properties",
       },
       "apk-analyzer": {
         name: "APK analyzer",
@@ -50,40 +50,40 @@ export const en: ToolsMessages = {
         short: "APK analyzer",
       },
       "frequency-lab": {
-        name: "CPU, GPU, DRAM and NPU frequency lab",
+        name: "Watch and lock the CPU and GPU clock",
         summary:
           "Watch the CPU, GPU and memory clock, and pin them where you want.",
-        short: "Frequency lab",
+        short: "Lock clock",
       },
 
       "database-viewer": {
-  name: "App database viewer",
+  name: "Open an app's SQLite database",
   summary: "Open an app's database and run SQL on it, without root.",
-  short: "Database viewer",
+  short: "Database",
 },
 
       "crash-collector": {
-  name: "Crash collector",
+  name: "Read Android crash logs",
   summary: "Read the crashes on the phone and group them by cause.",
-  short: "Crash collector",
+  short: "Crash logs",
 },
 
       "network-tools": {
-  name: "Network tools",
+  name: "Switch Wi-Fi and mobile data from your PC",
   summary: "Switch the radios on the phone from your computer.",
-  short: "Network tools",
+  short: "Network",
 },
 
       "battery-doctor": {
-  name: "Battery doctor",
+  name: "Check battery health and cycle count",
   summary: "See how worn the battery is, and what drained it.",
-  short: "Battery doctor",
+  short: "Battery health",
 },
 
       "sensor-simulator": {
-  name: "Sensor simulator",
+  name: "Mock GPS location on Android",
   summary: "Make the phone think it is somewhere else.",
-  short: "Sensor simulator",
+  short: "Mock GPS",
 },
     }, 
     navHeading: "Features",
@@ -113,10 +113,10 @@ export const en: ToolsMessages = {
       "Disable or remove it without root",
       "Put any change back",
     ],
-    metaTitle: "Uninstall preinstalled apps without root",
+    metaTitle: "Remove bloatware without root — uninstall preinstalled apps",
     metaDescription:
       "Remove the apps your Android phone shipped with. See what each one does, pick the bloatware, and uninstall it for your user profile — from your browser, over USB, with no root and nothing to install.",
-    title: "Uninstall the apps your phone came with",
+    title: "Remove the apps your phone came with",
     lead: "Most phones ship with a dozen apps you never installed: a carrier store, a second browser, three games, a video player you have never opened. This tool shows you exactly what is on the device, explains what each app does, and removes the ones you do not want.",
     promise:
       "Everything runs over USB in this tab. No root, no recovery image, and every removal can be undone.",
@@ -327,7 +327,7 @@ export const en: ToolsMessages = {
           a: "No. Uninstalling for your user profile is a normal, unprivileged operation — the phone asks you to allow it, the same way it asks for anything else over ADB. Root is only needed to delete the system APK itself, which this tool does not do.",
         },
         {
-          q: "Will removing a system app break my phone?",
+          q: "Will removing a system app brick my phone?",
           a: "Not if it is one of the apps the tool grades as safe. The packages that can stop a phone booting — the launcher, the telephony provider, the emergency-info app — are never offered for removal at all.",
         },
         {
@@ -370,7 +370,7 @@ export const en: ToolsMessages = {
       "Import SMS back into the phone",
       "Read the WeChat database on the phone itself",
     ],
-    metaTitle: "Export WeChat chats, SMS and call logs",
+    metaTitle: "Export WeChat chats, SMS and call logs without root",
     metaDescription:
       "Pull WeChat conversations, SMS messages and call logs off an Android phone into CSV, JSON or text. It runs in your browser over USB: nothing is uploaded, and nothing is decrypted on a server.",
     title: "Get the messages off your phone",
@@ -512,7 +512,7 @@ export const en: ToolsMessages = {
       lead: "The ones worth reading before you start.",
       items: [
         {
-          q: "Are the exported messages uploaded to a server?",
+          q: "Are the exported WeChat messages uploaded to a server?",
           a: "No. The phone is read over USB, the database is decrypted in this tab, and the file is written by your browser. Nothing is uploaded — not the messages, not the contacts, not the file index.",
         },
         {
@@ -524,7 +524,7 @@ export const en: ToolsMessages = {
           a: "SMS, yes — import a JSON export and each message keeps its original timestamp. WeChat, no: writing into its encrypted database is not safe, so the tool only reads.",
         },
         {
-          q: "Which export format should I choose?",
+          q: "Which WeChat export format should I choose?",
           a: "JSON for anything you might process or import again, CSV for a spreadsheet, and plain text for reading through.",
         },
         {
@@ -548,10 +548,10 @@ export const en: ToolsMessages = {
       "Change the carrier name",
       "Every change is backed up first",
     ],
-    metaTitle: "Change what your phone says it is",
+    metaTitle: "Change your Android phone's model, brand and Android ID",
     metaDescription:
       "Edit an Android phone's model, brand, manufacturer, Android ID, serial number, Bluetooth name and carrier. Every change is backed up first, and a permanent warning explains what can break.",
-    title: "Change what your phone says it is",
+    title: "Make your phone report a different model",
     lead: "The model name, the brand, the Android ID, the serial number: the phone carries all of them, and any of them can be rewritten. This tool reads them, lets you change them, and puts the original values back if that was a mistake.",
     promise:
       "Every change is backed up to the phone first, and every write is read back to confirm it worked. Nothing is changed without a backup, and nothing is reported as done unless it really was.",
@@ -697,7 +697,7 @@ export const en: ToolsMessages = {
       lead: "The ones worth reading before you change anything.",
       items: [
         {
-          q: "Can I undo a change to the device identity?",
+          q: "Can I undo a change to the phone's model or Android ID?",
           a: "Yes. Every apply writes a backup of the values and of the build.prop files to /data/local/tmp/webadb/ on the phone, and offers the same file as a download. The Restore button puts the original values back, and the downloaded file works on any machine.",
         },
         {
@@ -733,10 +733,10 @@ export const en: ToolsMessages = {
       "Back up and restore build.prop",
       "Show and switch the SELinux mode",
     ],
-    metaTitle: "Read and change Android system properties",
+    metaTitle: "Read and edit Android system properties with getprop",
     metaDescription:
       "Browse every getprop value on an Android phone, search them, edit the ones that can be changed, back up and restore build.prop, and check the SELinux mode — all from your browser over USB.",
-    title: "Every property the phone has",
+    title: "See every system property, and change what you can",
     lead: "getprop knows a few hundred things about your phone: the model, the carrier, the radio, the build, the sensors, a dozen settings nobody has a name for. This tool lists them all, lets you search them, and lets you change the ones that can be changed.",
     badges: {
       danger: "Dangerous",
@@ -836,7 +836,7 @@ export const en: ToolsMessages = {
       items: [
         {
           title: "Read-only properties stay read-only",
-          body: "The ro.* properties are what identify the phone and its hardware. The property service refuses to change them while the phone is running, and this tool does not pretend otherwise. The identity editor changes them the only way they can be changed: in build.prop, with a reboot.",
+          body: "The ro.* properties are what identify the phone and its hardware. The property service refuses to change them while the phone is running, and this tool does not pretend otherwise. The model editor changes them the only way they can be changed: in build.prop, with a reboot.",
         },
         {
           title: "A property that is not persistent is gone after a reboot",
@@ -862,7 +862,7 @@ export const en: ToolsMessages = {
       items: [
         {
           q: "Why does a system property say it is read-only?",
-          a: "Because the property service loaded it once at boot and now refuses to change it. The ro.* prefix marks those. Changing one means changing the file it came from — build.prop — and rebooting, which is what the identity editor does.",
+          a: "Because the property service loaded it once at boot and now refuses to change it. The ro.* prefix marks those. Changing one means changing the file it came from — build.prop — and rebooting, which is what the model editor does.",
         },
         {
           q: "How do I know whether a setprop change survives a reboot?",
@@ -877,8 +877,8 @@ export const en: ToolsMessages = {
           a: "Changing a property in memory cannot — the phone reboots and forgets it. Restoring build.prop could, if the file is written badly, which is why the backup is taken before anything is touched and the file is patched rather than replaced.",
         },
         {
-          q: "What is the difference between the property lab and the identity editor?",
-          a: "The identity editor changes the properties that make up the phone's identity — model, brand, serial — and it does it properly, through build.prop, with a backup and a reboot. This one is the lab: it shows everything, including the hundreds of properties nobody has a name for, and edits the ones that can be edited live.",
+          q: "What is the difference between the system property viewer and the model editor?",
+          a: "The model editor changes the properties that make up the phone's identity — model, brand, serial — and it does it properly, through build.prop, with a backup and a reboot. This one is the lab: it shows everything, including the hundreds of properties nobody has a name for, and edits the ones that can be edited live.",
         },
       ],
     },
@@ -897,10 +897,10 @@ export const en: ToolsMessages = {
       "Inspect the manifest, the resources and the native libraries",
       "Check the signing certificate — all in the browser",
     ],
-    metaTitle: "Analyze an APK without uploading it",
+    metaTitle: "Analyze an APK online — permissions, signature, manifest",
     metaDescription:
       "Drop an APK to read its package name, version, SDK levels, permissions, components, native libraries, assets, resources and signature. It is parsed in your browser; the file never leaves the machine.",
-    title: "Look inside an APK",
+    title: "See what is inside an APK",
     lead: "An APK is a zip file with a binary manifest inside it, and most people have no way to look. This one reads it properly: the package, the version, every permission with the dangerous ones marked, the components, the native code and the signature.",
     badges: {
       safe: "Safe",
@@ -1049,10 +1049,10 @@ export const en: ToolsMessages = {
       "Lock a part to a frequency, and unlock it again",
       "Draw the curve and export the recording",
     ],
-    metaTitle: "Watch and lock the CPU, GPU and memory clock",
+    metaTitle: "Watch and lock the CPU, GPU and memory clock on Android",
     metaDescription:
       "See the live frequency of every core, the GPU, the memory controller and the NPU, pin them to a frequency you choose, draw the curve and export the data. Snapdragon, Exynos and Dimensity devices alike.",
-    title: "See what the phone is running at",
+    title: "Watch the clock, and pin it where you want",
     lead: "Every core, the GPU, the memory controller and the NPU report their frequency to the kernel, and the kernel lets you pin them. This tool reads all of them, draws them as curves, lets you lock any of them to a frequency the driver says it supports, and exports the whole recording.",
     badges: {
       live: "Live",
@@ -1188,7 +1188,7 @@ export const en: ToolsMessages = {
           a: "Because a modern phone reports its frequencies per cluster, not per core: the cores in a cluster share one frequency and one governor, so the kernel keeps one set of files for all of them. The tool shows the clusters and the cores each one covers. An older phone that reports per core is shown per core.",
         },
         {
-          q: "Can I undo a frequency lock?",
+          q: "Can I undo a CPU frequency lock?",
           a: "Yes. The unlock button restores the limits that were in place before the lock, and the tool keeps them for exactly that reason.",
         },
       ],
@@ -1207,10 +1207,10 @@ export const en: ToolsMessages = {
       "Edit a SharedPreferences file, with a backup",
       "Read an app's WebView data",
     ],
-    metaTitle: "Read an app's database without root",
+    metaTitle: "Open an app's SQLite database on Android without root",
     metaDescription:
       "Open an Android app's SQLite databases in your browser, run read-only SQL against a copy, browse the tables and columns, and edit SharedPreferences with a backup taken first. No root, no install.",
-    title: "App database viewer",
+    title: "Open an app's database without root",
     lead: "Every Android app keeps its data in one directory: SQLite databases, SharedPreferences files, and the WebView profile. This tool opens them in your browser. The SQL runs against a copy, so nothing reaches the phone unless you ask it to.",
     badges: {
       caution: "Needs root or a debug build",
@@ -1335,7 +1335,7 @@ export const en: ToolsMessages = {
       lead: "The things people ask before opening an app's private data.",
       items: [
         {
-          q: "Can I read an app's database without root?",
+          q: "Can I read an app's SQLite database without root?",
           a: "For a release build, yes. For a debug build, no: run-as runs a command as the app itself, which is enough to read its own data. The panel tells you which case you are in before you open anything.",
         },
         {
@@ -1366,10 +1366,10 @@ export const en: ToolsMessages = {
       "Show the app's own frames, not the framework's",
       "Export everything as JSON or CSV",
     ],
-    metaTitle: "Read Android crash logs without installing anything",
+    metaTitle: "Read Android crash logs and tombstones without installing",
     metaDescription:
       "Collect the crashes on an Android phone from the crash buffer, the dropbox and the tombstones, group them by the cause instead of the timestamp, read the stack traces and export them.",
-    title: "Crash collector",
+    title: "Read the crashes, grouped by cause",
     lead: "A phone records its own crashes. This tool collects them from the three places the system keeps them, groups them by the cause instead of by the timestamp, and shows you the frames that belong to the app rather than to the framework.",
     badges: {
       readOnly: "Nothing is written to the phone",
@@ -1480,7 +1480,7 @@ export const en: ToolsMessages = {
           a: "By the first frame of the stack that belongs to the app. The framework frames above it are identical in every crash, so they tell you nothing.",
         },
         {
-          q: "Does reading the crashes change anything on the phone?",
+          q: "Does reading the crash logs change anything on the phone?",
           a: "No. Everything is read, and the export is built in the browser from what was read.",
         },
         {
@@ -1506,7 +1506,7 @@ export const en: ToolsMessages = {
     metaTitle: "Turn off Wi-Fi and mobile data from your computer",
     metaDescription:
       "Read a phone's addresses, DNS servers, Wi-Fi and Bluetooth, switch the airplane mode, the mobile data and the Wi-Fi, capture packets with tcpdump and inspect the USB link — over USB, from a browser.",
-    title: "Network tools",
+    title: "Switch the radios from your computer",
     lead: "Everything the phone knows about its own network, and the switches that change it. The catch is worth saying up front: a browser cannot open a socket, so this reads and configures the phone's interfaces — it cannot act as a network client.",
     badges: {
       caution: "The switches change the phone, not the browser",
@@ -1670,7 +1670,7 @@ export const en: ToolsMessages = {
     metaTitle: "Check Android battery health and cycle count",
     metaDescription:
       "Read the battery's charge, temperature, voltage and health, work out how worn the cells are from the design capacity, rank what drained it, simulate a low battery and set a charge limit where the phone supports one.",
-    title: "Battery doctor",
+    title: "How worn is the battery, and what drained it",
     lead: "A phone's battery tells you more than the percentage in the status bar. This tool reads the battery's own numbers, works out how worn the cells are, ranks what drained it, and can make the phone say it is nearly empty.",
     badges: {
       readOnly: "Reading changes nothing",
@@ -1823,10 +1823,10 @@ export const en: ToolsMessages = {
       "Walk a mock route through the phone",
       "Switch the sensor service into injection mode",
     ],
-    metaTitle: "Mock GPS on Android without installing an app",
+    metaTitle: "Mock GPS location on Android without installing an app",
     metaDescription:
       "Set a fake GPS position that every app on the phone believes: pick it on a map, search for a place, paste a map link, walk it along a route, and switch the sensor service into data-injection mode. No mock location app, no root.",
-    title: "Sensor simulator",
+    title: "Make the phone think it is somewhere else",
     lead: "A phone's sensors are the part of it you can never see. This tool reads the whole inventory, fakes a GPS position that every app on the phone believes, and switches the sensor service into the mode a test app injects into.",
     badges: {
       caution: "The fake position reaches every app",
