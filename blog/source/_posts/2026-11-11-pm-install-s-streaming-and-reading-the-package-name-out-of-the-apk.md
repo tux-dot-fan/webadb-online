@@ -94,7 +94,10 @@ The three candidate sources for a package name, and why the first two fail:
 
 `AndroidManifest.xml` inside an APK is not XML. It is **AXML** (Android binary XML): a chunked binary format that Android's resource system uses so that the manifest can be read on-device without a full XML parser.
 
-`lib/apk-package-name.ts` (393 lines) implements a small AXML reader. The layout it relies on, all little-endian:
+`lib/apk-package-name.ts` (393 lines) implements a small AXML reader.
+
+The same reader, turned into a page you can use on any APK you have, is the [APK analyzer](/tools/apk-analyzer/).
+ The layout it relies on, all little-endian:
 
 ```
 0x0000  u32  magic          = 0x00080003 (RES_XML_TYPE)

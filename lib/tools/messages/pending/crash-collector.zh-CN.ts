@@ -113,7 +113,7 @@ export const crashCollectorZhCN: CrashMessages = {
     lead: "面对一堆崩溃时最常被问到的几件事。",
     items: [
       {
-        q: "崩溃是从哪儿来的？",
+        q: "安卓的崩溃日志在哪里？",
         a: "三个地方：崩溃缓冲区，文本最全但会忘；dropbox，能跨重启保留；以及 tombstone，那是原生崩溃文件，需要 root。",
       },
       {
@@ -121,7 +121,7 @@ export const crashCollectorZhCN: CrashMessages = {
         a: "看栈里第一个属于应用的帧。上面的框架帧在每个崩溃里都一样，说明不了问题。",
       },
       {
-        q: "它会改手机上的东西吗？",
+        q: "读崩溃日志会改手机上的东西吗？",
         a: "不会。所有内容都是读出来的，导出文件在浏览器里用读到的内容拼出来。",
       },
       {

@@ -113,15 +113,15 @@ export const crashCollectorEn: CrashMessages = {
     lead: "The things people ask when they are looking at a pile of crashes.",
     items: [
       {
-        q: "Where do the crashes come from?",
+        q: "Where do I find Android crash logs on my phone?",
         a: "Three places: the crash buffer, which holds the full text but forgets; the dropbox, which survives a reboot; and the tombstones, which are the native crash files and need root.",
       },
       {
-        q: "How does it decide two crashes are the same?",
+        q: "How does the tool decide two crashes are the same?",
         a: "By the first frame of the stack that belongs to the app. The framework frames above it are identical in every crash, so they tell you nothing.",
       },
       {
-        q: "Does it change anything on the phone?",
+        q: "Does reading the crashes change anything on the phone?",
         a: "No. Everything is read, and the export is built in the browser from what was read.",
       },
       {

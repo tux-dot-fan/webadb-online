@@ -168,7 +168,7 @@ export const sensorSimulatorEn: SensorMessages = {
     lead: "The things people ask before they let a tool lie about their position.",
     items: [
       {
-        q: "Will my other apps see the fake position?",
+        q: "Will my other apps see the fake GPS position?",
         a: "Yes. That is the point of a test provider: it replaces the real one for the whole phone. The tool removes it when you stop it and when you leave the page.",
       },
       {
@@ -176,11 +176,11 @@ export const sensorSimulatorEn: SensorMessages = {
         a: "Not from a browser. Injecting a value into the accelerometer is an app-side API, and the shell has no command for it. What the tool can do is put the sensor service into injection mode so a test app on the phone can.",
       },
       {
-        q: "Why does it need Android 12?",
+        q: "Why does mock GPS need Android 12?",
         a: "The command that creates a test location provider was added to the location service in Android 12. Before that there was no way to ask it for a fake position from a shell.",
       },
       {
-        q: "Does it know where the phone really is?",
+        q: "Does the tool know where the phone really is?",
         a: "No. The tool never reads the real position — it only sets the fake one, and reads the position back to show you what the service now believes.",
       },
     ],

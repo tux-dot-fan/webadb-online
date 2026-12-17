@@ -329,6 +329,9 @@ answers "unknown command."
 
 ## Where the API level comes from
 
+The property that answers that question is `ro.build.version.sdk`, and the [property lab](/tools/property-lab/) reads it — along with every other `getprop` value on the phone.
+
+
 The `apiLevel` is a constructor argument, not something the library
 detects:
 

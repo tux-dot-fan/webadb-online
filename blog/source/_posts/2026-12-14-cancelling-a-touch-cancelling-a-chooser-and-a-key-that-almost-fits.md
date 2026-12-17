@@ -233,7 +233,10 @@ The rest of the commit is the panel finally describing what the browser is doing
 
 The third commit is [`fd3a582`](https://github.com/tux-dot-fan/webadb-online/commit/fd3a582b4430de032b0d5353519f4cb3582d7e60), "tools: add a browser-side SQLCipher decoder, verified against real SQLCipher". It adds `lib/tools/aes.ts` and `lib/tools/sqlcipher.ts` — 626 lines between them, plus a test file and five binary fixtures.
 
-The problem is a real one. WeChat stores its chat history in a SQLCipher-encrypted SQLite database, and the file is opaque without the key. There is no SQLCipher in the browser, and the WASM builds that exist are awkward to ship in a static export — one needs OpenSSL compiled in, another is a native Node binding. WebCrypto already provides PBKDF2 and AES-CBC, which is most of what the page format needs.
+The problem is a real one. WeChat stores its chat history in a SQLCipher-encrypted SQLite database, and the file is opaque without the key.
+
+The [export tool](/tools/export-messages/) does exactly this, in the browser: it pulls the WeChat databases off the phone, derives the key from the phone itself, and writes CSV, JSON or text — without the file ever leaving your machine.
+ There is no SQLCipher in the browser, and the WASM builds that exist are awkward to ship in a static export — one needs OpenSSL compiled in, another is a native Node binding. WebCrypto already provides PBKDF2 and AES-CBC, which is most of what the page format needs.
 
 Almost. The page cipher is raw AES-CBC with no padding: the page size is a multiple of the block size by construction, and the last block's final byte is arbitrary page content, not a length. WebCrypto's `decrypt` always strips PKCS#7 padding and throws `OperationError` when the trailing bytes are not valid padding — which for raw ciphertext is the normal case. So WebCrypto is usable for the key derivation and not for the page cipher, and `aes.ts` is a small hand-written AES-256 decryptor whose only job is to be correct:
 

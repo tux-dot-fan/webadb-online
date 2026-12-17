@@ -436,6 +436,9 @@ name.
 
 ## `logcat` arguments are validated before they reach the device
 
+If what you are after is the crashes rather than the log stream, the [crash collector](/tools/crash-collector/) reads the crash buffer, the dropbox and the tombstones, and groups them by cause.
+
+
 The last substantive change is in
 [`libraries/android-bin/src/logcat.ts`](https://github.com/yume-chan/ya-webadb/blob/main/libraries/android-bin/src/logcat.ts),
 and it is the kind of fix that only shows up in a code review.

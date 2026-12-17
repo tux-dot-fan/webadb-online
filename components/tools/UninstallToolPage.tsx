@@ -23,6 +23,7 @@ import { PackageScanner } from "@/components/tools/PackageScanner";
 import { CATALOG, TIER_ORDER, type PackageTier } from "@/lib/tools/catalog";
 import { noteFor } from "@/lib/tools/notes";
 import { interpolate, type ToolsMessages } from "@/lib/tools/messages";
+import { howToJsonLd } from "@/lib/tools/howto";
 import { TOOLS } from "@/lib/tools/registry";
 import type { Locale } from "@/lib/i18n/locales";
 
@@ -134,6 +135,13 @@ export function uninstallToolJsonLd(
     inLanguage: locale,
   };
   return JSON.stringify([app, faq,
+    howToJsonLd(
+      messages.uninstall.metaTitle,
+      messages.uninstall.metaDescription,
+      messages.uninstall.how.steps,
+      `${SITE_URL}${canonical}`,
+      "WebADB Tools",
+    ),
     breadcrumbJsonLd(
       `${SITE_URL}/`,
       messages.common.breadcrumbHome,

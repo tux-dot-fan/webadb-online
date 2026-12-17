@@ -108,6 +108,15 @@ function linksIn(file: string): string[] {
   )) {
     found.push(m[1]);
   }
+  // The tools section, which the posts link into as well. A post that
+  // points at a tool page the build does not produce is the same rot
+  // as a post that points at a missing post.
+  for (const m of text.matchAll(/\]\((\/tools\/[^)\s]*)\)/g)) found.push(m[1]);
+  for (const m of text.matchAll(
+    /https?:\/\/webadb\.online(\/tools\/[^)\s"'`#]*)/g,
+  )) {
+    found.push(m[1]);
+  }
   return found;
 }
 
@@ -137,7 +146,7 @@ for (const file of sources) {
   for (const link of linksIn(file)) {
     // Strip a query string or fragment — the path is what must exist.
     const url = link.split(/[?#]/)[0];
-    if (!url.startsWith("/blog/")) continue;
+    if (!url.startsWith("/blog/") && !url.startsWith("/tools/")) continue;
     checked++;
     const known = postUrls.has(url) || STATIC_URLS.has(url);
     ok(known, `${url.replace(root, ".")} resolves (${file.replace(root, ".")})`);

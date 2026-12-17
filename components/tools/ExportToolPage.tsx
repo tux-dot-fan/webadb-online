@@ -20,6 +20,7 @@ import {
 
 import { MessageExporter } from "@/components/tools/MessageExporter";
 import { interpolate, type ToolsMessages } from "@/lib/tools/messages";
+import { howToJsonLd } from "@/lib/tools/howto";
 import { TOOLS } from "@/lib/tools/registry";
 import type { Locale } from "@/lib/i18n/locales";
 
@@ -132,6 +133,13 @@ export function exportToolJsonLd(
     inLanguage: locale,
   };
   return JSON.stringify([app, faq,
+    howToJsonLd(
+      messages.export.metaTitle,
+      messages.export.metaDescription,
+      messages.export.how.steps,
+      `${SITE_URL}${canonical}`,
+      "WebADB Tools",
+    ),
     breadcrumbJsonLd(
       `${SITE_URL}/`,
       messages.common.breadcrumbHome,

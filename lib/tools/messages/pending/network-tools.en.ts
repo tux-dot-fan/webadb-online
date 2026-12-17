@@ -140,7 +140,7 @@ export const networkToolsEn: NetMessages = {
     lead: "The things people ask when they want to know what the phone is really doing.",
     items: [
       {
-        q: "Can this make the phone send a request?",
+        q: "Can this tool make my phone send a request?",
         a: "No. A browser cannot open a raw socket, so webadb cannot act as a network client. It reads and configures the phone's interfaces.",
       },
       {
@@ -148,11 +148,11 @@ export const networkToolsEn: NetMessages = {
         a: "Because the phone has no tcpdump. Most modern Android builds do not ship it, and where it does exist the shell often lacks the permission to capture. The tool checks first and says which of the two it is.",
       },
       {
-        q: "Does switching the mobile data off stop the Wi-Fi uploads?",
+        q: "Does turning mobile data off stop the Wi-Fi uploads too?",
         a: "No. They are separate switches. Turning off the mobile data stops the cellular radio; the Wi-Fi keeps working.",
       },
       {
-        q: "Can it change the phone's IP address?",
+        q: "Can I change the phone's IP address from my computer?",
         a: "No. It reads the address, the routes and the DNS servers. Giving the phone a new address is the phone's own settings screen, or root.",
       },
     ],

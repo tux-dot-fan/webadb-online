@@ -132,19 +132,19 @@ export const batteryDoctorEn: BatteryMessages = {
     lead: "The things people ask before they lie to their own phone about its battery.",
     items: [
       {
-        q: "Does the fake low battery hurt the battery?",
+        q: "Does faking a low battery hurt the real battery?",
         a: "No. It changes what the phone reports, not the hardware. The charger still works and the battery still charges — the reported level is just overwritten until you reset it.",
       },
       {
-        q: "Why are the cycle count and the wear empty?",
+        q: "Why are the battery cycle count and the wear empty?",
         a: "They live in the power supply class, which the shell user cannot read. They need root, and without it the tool leaves them empty.",
       },
       {
-        q: "Can the phone stop charging at 80%?",
+        q: "Can I stop the phone charging at 80%?",
         a: "Only if the kernel has the charge-control module and the maker left the node alone. The tool checks, writes, and reads it back — and says so plainly when the phone cannot do it.",
       },
       {
-        q: "Is the drain ranking exact?",
+        q: "Is the battery drain ranking exact?",
         a: "No. It is the system's own estimate of what each app cost since the last full charge, based on how long it ran and how often it kept the radios awake.",
       },
     ],

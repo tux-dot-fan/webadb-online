@@ -135,19 +135,19 @@ export const databaseViewerEn: DbMessages = {
     lead: "The things people ask before opening an app's private data.",
     items: [
       {
-        q: "Do I need root?",
+        q: "Can I read an app's database without root?",
         a: "For a release build, yes. For a debug build, no: run-as runs a command as the app itself, which is enough to read its own data. The panel tells you which case you are in before you open anything.",
       },
       {
-        q: "Can the SQL change my data?",
+        q: "Can the SQL I run change my data?",
         a: "No. The statement runs against a copy of the database inside your browser, and the copy is thrown away when the panel closes. Only reading statements are accepted as well.",
       },
       {
-        q: "Where does the backup go?",
+        q: "Where does the SharedPreferences backup go?",
         a: "To /data/local/tmp/webadb/ on the phone, next to the tool's other files. It is a copy of the file as it was before the write, so you can put it back.",
       },
       {
-        q: "Is anything uploaded?",
+        q: "Is the app's database uploaded anywhere?",
         a: "No. The database is fetched over the USB cable, queried in the browser, and never sent to a server or to an analytics service.",
       },
     ],

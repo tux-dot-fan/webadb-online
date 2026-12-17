@@ -323,35 +323,35 @@ export const en: ToolsMessages = {
       lead: "The short answers, without the forum thread.",
       items: [
         {
-          q: "Do I need to root my phone?",
+          q: "Can I uninstall preinstalled apps without root?",
           a: "No. Uninstalling for your user profile is a normal, unprivileged operation — the phone asks you to allow it, the same way it asks for anything else over ADB. Root is only needed to delete the system APK itself, which this tool does not do.",
         },
         {
-          q: "Will removing an app break my phone?",
+          q: "Will removing a system app break my phone?",
           a: "Not if it is one of the apps the tool grades as safe. The packages that can stop a phone booting — the launcher, the telephony provider, the emergency-info app — are never offered for removal at all.",
         },
         {
-          q: "Can I undo it?",
+          q: "Can I undo an uninstall and put the app back?",
           a: "Yes. Uninstalling for your profile leaves the APK in the system partition, so the app can be restored with a single command and comes back exactly as it was. Disabling is undone the same way.",
         },
         {
-          q: "Does it free up storage?",
+          q: "Does uninstalling bloatware free up storage space?",
           a: "Partly. The system copy of the APK stays on the read-only partition — it was never taking your storage. What you get back is the app's data in /data, plus a quieter phone: no background sync, no ad network waking up every hour.",
         },
         {
-          q: "Will a system update bring the apps back?",
+          q: "Will a system update bring the deleted apps back?",
           a: "A major Android update replaces the system partition wholesale, so removed apps can reappear in a new version. That happens whether or not you removed anything. Minor updates generally leave them alone.",
         },
         {
-          q: "Is it safe to remove my phone's own app store?",
+          q: "Is it safe to uninstall my phone's own app store?",
           a: "Only if you never install anything else. Removing the store is possible and reversible, but you lose the easy way to put apps back, so the tool grades it for experts rather than safe.",
         },
         {
-          q: "Will you see what is on my phone?",
+          q: "Does the tool upload the list of my apps anywhere?",
           a: "Only the package list, and only in your browser tab. The tool has no backend and no analytics on package names — the page cannot send your data anywhere even if it wanted to.",
         },
         {
-          q: "Do I need a cable, or does this work over Wi-Fi?",
+          q: "Do I need a USB cable, or does it work over Wi-Fi?",
           a: "A USB cable, because the tool connects over WebUSB. WebADB's main app can also enable wireless debugging, but this tool deliberately sticks to the USB path: it is the one that needs nothing set up on the phone first.",
         },
       ],
@@ -512,23 +512,23 @@ export const en: ToolsMessages = {
       lead: "The ones worth reading before you start.",
       items: [
         {
-          q: "Do the messages go to a server?",
+          q: "Are the exported messages uploaded to a server?",
           a: "No. The phone is read over USB, the database is decrypted in this tab, and the file is written by your browser. Nothing is uploaded — not the messages, not the contacts, not the file index.",
         },
         {
-          q: "Why does WeChat need root but SMS does not?",
+          q: "Why does exporting WeChat need root but SMS does not?",
           a: "Android deliberately gives the shell user read access to the message and call providers, so those work on any phone. WeChat's database is in its app's private folder, which only root can open.",
         },
         {
-          q: "Can I put the messages back on the phone?",
+          q: "Can I import the exported messages back onto the phone?",
           a: "SMS, yes — import a JSON export and each message keeps its original timestamp. WeChat, no: writing into its encrypted database is not safe, so the tool only reads.",
         },
         {
-          q: "What format should I pick?",
+          q: "Which export format should I choose?",
           a: "JSON for anything you might process or import again, CSV for a spreadsheet, and plain text for reading through.",
         },
         {
-          q: "The WeChat key does not work. What now?",
+          q: "The WeChat database key does not work — what do I do?",
           a: "The automatic derivation covers older WeChat versions. Newer ones changed the scheme, so look up the key for your version and type the seven characters in.",
         },
       ],
@@ -697,19 +697,19 @@ export const en: ToolsMessages = {
       lead: "The ones worth reading before you change anything.",
       items: [
         {
-          q: "Can I undo this?",
+          q: "Can I undo a change to the device identity?",
           a: "Yes. Every apply writes a backup of the values and of the build.prop files to /data/local/tmp/webadb/ on the phone, and offers the same file as a download. The Restore button puts the original values back, and the downloaded file works on any machine.",
         },
         {
-          q: "Will it break my Google account?",
+          q: "Will changing the Android ID break my Google account?",
           a: "It can. Play Services checks the model and the build fingerprint against what it expects, and a mismatch has been reported to stop Play Services from working or from letting apps install. If that happens, restore the backup and reboot.",
         },
         {
-          q: "Why does the model need root but the Android ID does not?",
+          q: "Why does changing the model need root but the Android ID does not?",
           a: "The Android ID is a row in the settings database, and the shell user is allowed to write there. The model is a ro.* property, which the property service loads once at boot and then refuses to change.",
         },
         {
-          q: "Which value should I change?",
+          q: "Which device property should I change?",
           a: "If the goal is to make an app treat the phone as a different device, the model and the fingerprint are what it looks at. If the goal is to change what the phone calls itself, the model and the Bluetooth name are enough.",
         },
         {
@@ -861,23 +861,23 @@ export const en: ToolsMessages = {
       lead: "The ones worth reading first.",
       items: [
         {
-          q: "Why does a property say it is read-only?",
+          q: "Why does a system property say it is read-only?",
           a: "Because the property service loaded it once at boot and now refuses to change it. The ro.* prefix marks those. Changing one means changing the file it came from — build.prop — and rebooting, which is what the identity editor does.",
         },
         {
-          q: "How do I know whether a change will survive a reboot?",
+          q: "How do I know whether a setprop change survives a reboot?",
           a: "The persist.* properties are written to /data/property/persistent_properties by the property service, and everything else is forgotten. The tool can show you that file, which is the truth rather than the promise.",
         },
         {
-          q: "Is it safe to turn SELinux off?",
+          q: "Is it safe to turn SELinux off on Android?",
           a: "Not really. Permissive mode is what people use when an app misbehaves and they want to see why. It leaves the phone in a state where anything that gets hold of it can do much more than it should, and it stays that way until you turn it back. Use it to diagnose, then put it back.",
         },
         {
-          q: "Can this tool brick my phone?",
+          q: "Can editing system properties brick my phone?",
           a: "Changing a property in memory cannot — the phone reboots and forgets it. Restoring build.prop could, if the file is written badly, which is why the backup is taken before anything is touched and the file is patched rather than replaced.",
         },
         {
-          q: "What is the difference between this and the identity editor?",
+          q: "What is the difference between the property lab and the identity editor?",
           a: "The identity editor changes the properties that make up the phone's identity — model, brand, serial — and it does it properly, through build.prop, with a backup and a reboot. This one is the lab: it shows everything, including the hundreds of properties nobody has a name for, and edits the ones that can be edited live.",
         },
       ],
@@ -1017,15 +1017,15 @@ export const en: ToolsMessages = {
       lead: "The ones worth reading first.",
       items: [
         {
-          q: "Does the APK get uploaded anywhere?",
+          q: "Is my APK uploaded anywhere when I analyze it?",
           a: "No. The file is read with the browser's File API and unpacked in memory. There is no upload, and this page contains no network code — you can check by opening the developer tools and looking at the network tab while you use it.",
         },
         {
-          q: "What does a dangerous permission mean?",
+          q: "What does a dangerous permission mean in an APK?",
           a: "It means the platform asks the user before granting it, because the app can do something that matters — take a photo, read a location, send a message. It does not mean the app is malicious: plenty of honest apps need the camera.",
         },
         {
-          q: "How do I know whether an APK is safe?",
+          q: "How do I check whether an APK is safe before installing it?",
           a: "This tool tells you what it asks for and who signed it. What it cannot tell you is what the code does with what it is given. A known publisher, permissions that match what the app claims to do, and a fingerprint you recognise are the parts you can check here.",
         },
         {
@@ -1176,19 +1176,19 @@ export const en: ToolsMessages = {
           a: "Because that is what the drivers report. The cpufreq interface uses kilohertz and the devfreq interface uses hertz. The tool converts everything to hertz before it draws or exports, so the numbers are comparable.",
         },
         {
-          q: "What is a cluster?",
+          q: "What is a CPU cluster on Android?",
           a: "A phone with a big.LITTLE or a three-tier design has groups of cores that share a maximum frequency. The tool groups the cores by that hardware maximum, because those are the groups worth locking together.",
         },
         {
-          q: "Will locking a frequency damage the phone?",
+          q: "Will locking the CPU frequency damage the phone?",
           a: "It will not damage the hardware, but it is not free either: a frequency the chip cannot sustain makes it hot, and a hot phone throttles or shuts down. Locking below the maximum is safe and simply slower.",
         },
         {
-          q: "Why is my phone showing three CPUs when it has eight cores?",
+          q: "Why does my 8-core phone show only three CPUs?",
           a: "Because a modern phone reports its frequencies per cluster, not per core: the cores in a cluster share one frequency and one governor, so the kernel keeps one set of files for all of them. The tool shows the clusters and the cores each one covers. An older phone that reports per core is shown per core.",
         },
         {
-          q: "Can I undo a lock?",
+          q: "Can I undo a frequency lock?",
           a: "Yes. The unlock button restores the limits that were in place before the lock, and the tool keeps them for exactly that reason.",
         },
       ],
@@ -1335,19 +1335,19 @@ export const en: ToolsMessages = {
       lead: "The things people ask before opening an app's private data.",
       items: [
         {
-          q: "Do I need root?",
+          q: "Can I read an app's database without root?",
           a: "For a release build, yes. For a debug build, no: run-as runs a command as the app itself, which is enough to read its own data. The panel tells you which case you are in before you open anything.",
         },
         {
-          q: "Can the SQL change my data?",
+          q: "Can the SQL I run change my data?",
           a: "No. The statement runs against a copy of the database inside your browser, and the copy is thrown away when the panel closes. Only reading statements are accepted as well.",
         },
         {
-          q: "Where does the backup go?",
+          q: "Where does the SharedPreferences backup go?",
           a: "To /data/local/tmp/webadb/ on the phone, next to the tool's other files. It is a copy of the file as it was before the write, so you can put it back.",
         },
         {
-          q: "Is anything uploaded?",
+          q: "Is the app's database uploaded anywhere?",
           a: "No. The database is fetched over the USB cable, queried in the browser, and never sent to a server or to an analytics service.",
         },
       ],
@@ -1472,15 +1472,15 @@ export const en: ToolsMessages = {
       lead: "The things people ask when they are looking at a pile of crashes.",
       items: [
         {
-          q: "Where do the crashes come from?",
+          q: "Where do I find Android crash logs on my phone?",
           a: "Three places: the crash buffer, which holds the full text but forgets; the dropbox, which survives a reboot; and the tombstones, which are the native crash files and need root.",
         },
         {
-          q: "How does it decide two crashes are the same?",
+          q: "How does the tool decide two crashes are the same?",
           a: "By the first frame of the stack that belongs to the app. The framework frames above it are identical in every crash, so they tell you nothing.",
         },
         {
-          q: "Does it change anything on the phone?",
+          q: "Does reading the crashes change anything on the phone?",
           a: "No. Everything is read, and the export is built in the browser from what was read.",
         },
         {
@@ -1636,7 +1636,7 @@ export const en: ToolsMessages = {
       lead: "The things people ask when they want to know what the phone is really doing.",
       items: [
         {
-          q: "Can this make the phone send a request?",
+          q: "Can this tool make my phone send a request?",
           a: "No. A browser cannot open a raw socket, so webadb cannot act as a network client. It reads and configures the phone's interfaces.",
         },
         {
@@ -1644,11 +1644,11 @@ export const en: ToolsMessages = {
           a: "Because the phone has no tcpdump. Most modern Android builds do not ship it, and where it does exist the shell often lacks the permission to capture. The tool checks first and says which of the two it is.",
         },
         {
-          q: "Does switching the mobile data off stop the Wi-Fi uploads?",
+          q: "Does turning mobile data off stop the Wi-Fi uploads too?",
           a: "No. They are separate switches. Turning off the mobile data stops the cellular radio; the Wi-Fi keeps working.",
         },
         {
-          q: "Can it change the phone's IP address?",
+          q: "Can I change the phone's IP address from my computer?",
           a: "No. It reads the address, the routes and the DNS servers. Giving the phone a new address is the phone's own settings screen, or root.",
         },
       ],
@@ -1792,19 +1792,19 @@ export const en: ToolsMessages = {
       lead: "The things people ask before they lie to their own phone about its battery.",
       items: [
         {
-          q: "Does the fake low battery hurt the battery?",
+          q: "Does faking a low battery hurt the real battery?",
           a: "No. It changes what the phone reports, not the hardware. The charger still works and the battery still charges — the reported level is just overwritten until you reset it.",
         },
         {
-          q: "Why are the cycle count and the wear empty?",
+          q: "Why are the battery cycle count and the wear empty?",
           a: "They live in the power supply class, which the shell user cannot read. They need root, and without it the tool leaves them empty.",
         },
         {
-          q: "Can the phone stop charging at 80%?",
+          q: "Can I stop the phone charging at 80%?",
           a: "Only if the kernel has the charge-control module and the maker left the node alone. The tool checks, writes, and reads it back — and says so plainly when the phone cannot do it.",
         },
         {
-          q: "Is the drain ranking exact?",
+          q: "Is the battery drain ranking exact?",
           a: "No. It is the system's own estimate of what each app cost since the last full charge, based on how long it ran and how often it kept the radios awake.",
         },
       ],
@@ -1984,7 +1984,7 @@ export const en: ToolsMessages = {
       lead: "The things people ask before they let a tool lie about their position.",
       items: [
         {
-          q: "Will my other apps see the fake position?",
+          q: "Will my other apps see the fake GPS position?",
           a: "Yes. That is the point of a test provider: it replaces the real one for the whole phone. The tool removes it when you stop it and when you leave the page.",
         },
         {
@@ -1992,11 +1992,11 @@ export const en: ToolsMessages = {
           a: "Not from a browser. Injecting a value into the accelerometer is an app-side API, and the shell has no command for it. What the tool can do is put the sensor service into injection mode so a test app on the phone can.",
         },
         {
-          q: "Why does it need Android 12?",
+          q: "Why does mock GPS need Android 12?",
           a: "The command that creates a test location provider was added to the location service in Android 12. Before that there was no way to ask it for a fake position from a shell.",
         },
         {
-          q: "Does it know where the phone really is?",
+          q: "Does the tool know where the phone really is?",
           a: "No. The tool never reads the real position — it only sets the fake one, and reads the position back to show you what the service now believes.",
         },
       ],
