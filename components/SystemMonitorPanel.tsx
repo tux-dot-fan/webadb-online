@@ -1201,6 +1201,14 @@ function GeneralTab({
   const [hiddenTempCats, setHiddenTempCats] = useState<Set<TempCat>>(
     () => new Set(),
   );
+  /**
+   * Series switched off in the other charts (memory, network, disk, power,
+   * GPU). Keys are "<group>:<seriesKey>" so one set covers every chart and
+   * the groups cannot collide.
+   */
+  const [hiddenSeries, setHiddenSeries] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   const cores = cpu?.perCpu ?? [];
   const coreCount = cores.length;
@@ -1223,6 +1231,16 @@ function GeneralTab({
   /** Switch one temperature component's curve on or off. */
   const toggleTempCat = useCallback((key: TempCat) => {
     setHiddenTempCats((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  /** Switch one series in any other chart on or off. */
+  const toggleSeries = useCallback((key: string) => {
+    setHiddenSeries((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
@@ -1290,8 +1308,8 @@ function GeneralTab({
         color: MEM_COLORS.free,
         values: memHistory.map((s) => s.free),
       },
-    ],
-    [memHistory],
+    ].filter((s) => !hiddenSeries.has(`mem:${s.key}`)),
+    [memHistory, hiddenSeries],
   );
 
   // ── Network series ───────────────────────────────────────────────────────
@@ -1309,8 +1327,8 @@ function GeneralTab({
         color: NET_COLORS.tx,
         values: netHistory.map((s) => s.txRate),
       },
-    ],
-    [netHistory],
+    ].filter((s) => !hiddenSeries.has(`net:${s.key}`)),
+    [netHistory, hiddenSeries],
   );
 
   // ── Disk series ──────────────────────────────────────────────────────────
@@ -1328,8 +1346,8 @@ function GeneralTab({
         color: DISK_COLORS.write,
         values: diskHistory.map((s) => s.writeRate),
       },
-    ],
-    [diskHistory],
+    ].filter((s) => !hiddenSeries.has(`disk:${s.key}`)),
+    [diskHistory, hiddenSeries],
   );
 
   const memTotal = mem?.total ?? 0;
@@ -1344,8 +1362,8 @@ function GeneralTab({
         color: POWER_COLOR,
         values: powerHistory.map((mw) => mw / 1000),
       },
-    ],
-    [powerHistory],
+    ].filter((s) => !hiddenSeries.has(`power:${s.key}`)),
+    [powerHistory, hiddenSeries],
   );
   // ── CPU frequency series ─────────────────────────────────────────────────
   // Independent lines, not a stack: eight cores at 1.8 GHz are not
@@ -1383,8 +1401,8 @@ function GeneralTab({
         color: GPU_COLOR,
         values: gpuUtilHistory,
       },
-    ],
-    [gpuUtilHistory],
+    ].filter((s) => !hiddenSeries.has(`gpuutil:${s.key}`)),
+    [gpuUtilHistory, hiddenSeries],
   );
   const gpuFreqSeries = useMemo(
     () => [
@@ -1394,8 +1412,8 @@ function GeneralTab({
         color: GPU_COLOR,
         values: gpuFreqHistory,
       },
-    ],
-    [gpuFreqHistory],
+    ].filter((s) => !hiddenSeries.has(`gpufreq:${s.key}`)),
+    [gpuFreqHistory, hiddenSeries],
   );
   const gpuFreqMax = Math.max(100, niceMax(gpuFreqHistory));
 
@@ -1452,7 +1470,7 @@ function GeneralTab({
     return [...tempNow].sort((a, b) => b.celsius - a.celsius)[0];
   }, [tempNow]);
 
-  const powerMaxW = niceMax(powerSeries[0].values);
+  const powerMaxW = niceMax(powerHistory.map((mw) => mw / 1000));
   const fmtPowerAxis = (maxW: number) => (v: number) =>
     maxW >= 1 ? `${v.toFixed(2)} W` : `${Math.round(v * 1000)} mW`;
   const memUsedPct = mem && mem.total > 0
@@ -1566,14 +1584,34 @@ function GeneralTab({
               xLabels={WINDOW_LABELS}
               windowSec={WINDOW_SEC}
               sampleSec={sampleSec}
-              emptyLabel={t("Waiting for the second sample…")}
+              emptyLabel={
+                memSeries.length === 0
+                  ? t("All curves are hidden")
+                  : t("Waiting for the second sample…")
+              }
             />
             <ChartLegend
               items={[
-                { label: "Applications", color: MEM_COLORS.apps, value: fmtBytes(mem.total - mem.available) },
-                { label: "Cache", color: MEM_COLORS.cache, value: fmtBytes(Math.min(mem.buffers + mem.cached, mem.available)) },
-                { label: "Free", color: MEM_COLORS.free, value: fmtBytes(mem.available - Math.min(mem.buffers + mem.cached, mem.available)) },
+                {
+                  label: "Applications",
+                  color: MEM_COLORS.apps,
+                  value: fmtBytes(mem.total - mem.available),
+                  hidden: hiddenSeries.has("mem:apps"),
+                },
+                {
+                  label: "Cache",
+                  color: MEM_COLORS.cache,
+                  value: fmtBytes(Math.min(mem.buffers + mem.cached, mem.available)),
+                  hidden: hiddenSeries.has("mem:cache"),
+                },
+                {
+                  label: "Free",
+                  color: MEM_COLORS.free,
+                  value: fmtBytes(mem.available - Math.min(mem.buffers + mem.cached, mem.available)),
+                  hidden: hiddenSeries.has("mem:free"),
+                },
               ]}
+              onToggle={(i) => toggleSeries(`mem:${["apps", "cache", "free"][i]}`)}
             />
             <button
               type="button"
@@ -1686,13 +1724,28 @@ function GeneralTab({
               xLabels={WINDOW_LABELS}
               windowSec={WINDOW_SEC}
               sampleSec={sampleSec}
-              emptyLabel={t("Waiting for the second sample…")}
+              emptyLabel={
+                netSeries.length === 0
+                  ? t("All curves are hidden")
+                  : t("Waiting for the second sample…")
+              }
             />
             <ChartLegend
               items={[
-                { label: "Downloaded", color: NET_COLORS.rx, value: fmtRate(netNow?.rxRate ?? 0) },
-                { label: "Uploaded", color: NET_COLORS.tx, value: fmtRate(netNow?.txRate ?? 0) },
+                {
+                  label: "Downloaded",
+                  color: NET_COLORS.rx,
+                  value: fmtRate(netNow?.rxRate ?? 0),
+                  hidden: hiddenSeries.has("net:rx"),
+                },
+                {
+                  label: "Uploaded",
+                  color: NET_COLORS.tx,
+                  value: fmtRate(netNow?.txRate ?? 0),
+                  hidden: hiddenSeries.has("net:tx"),
+                },
               ]}
+              onToggle={(i) => toggleSeries(`net:${["rx", "tx"][i]}`)}
             />
           </>
         )}
@@ -1725,13 +1778,28 @@ function GeneralTab({
               xLabels={WINDOW_LABELS}
               windowSec={WINDOW_SEC}
               sampleSec={sampleSec}
-              emptyLabel={t("Waiting for the second sample…")}
+              emptyLabel={
+                diskSeries.length === 0
+                  ? t("All curves are hidden")
+                  : t("Waiting for the second sample…")
+              }
             />
             <ChartLegend
               items={[
-                { label: "Read", color: DISK_COLORS.read, value: fmtRate(diskNow?.readRate ?? 0) },
-                { label: "Written", color: DISK_COLORS.write, value: fmtRate(diskNow?.writeRate ?? 0) },
+                {
+                  label: "Read",
+                  color: DISK_COLORS.read,
+                  value: fmtRate(diskNow?.readRate ?? 0),
+                  hidden: hiddenSeries.has("disk:read"),
+                },
+                {
+                  label: "Written",
+                  color: DISK_COLORS.write,
+                  value: fmtRate(diskNow?.writeRate ?? 0),
+                  hidden: hiddenSeries.has("disk:write"),
+                },
               ]}
+              onToggle={(i) => toggleSeries(`disk:${["read", "write"][i]}`)}
             />
           </>
         )}
@@ -1766,7 +1834,11 @@ function GeneralTab({
               xLabels={WINDOW_LABELS}
               windowSec={WINDOW_SEC}
               sampleSec={sampleSec}
-              emptyLabel={t("Waiting for the first reading…")}
+              emptyLabel={
+                powerSeries.length === 0
+                  ? t("All curves are hidden")
+                  : t("Waiting for the first reading…")
+              }
             />
             <ChartLegend
               items={[
@@ -1774,8 +1846,10 @@ function GeneralTab({
                   label: "Power",
                   color: POWER_COLOR,
                   value: powerNow ? fmtPower(powerNow.milliwatts) : "—",
+                  hidden: hiddenSeries.has("power:power"),
                 },
               ]}
+              onToggle={() => toggleSeries("power:power")}
             />
             <p className="muted monitor-power-note">
               {describePowerSource(powerSource, powerNow)}
@@ -1812,7 +1886,11 @@ function GeneralTab({
                 xLabels={WINDOW_LABELS}
                 windowSec={WINDOW_SEC}
                 sampleSec={sampleSec}
-                emptyLabel={t("Waiting for the first reading…")}
+                emptyLabel={
+                  gpuUtilSeries.length === 0
+                    ? t("All curves are hidden")
+                    : t("Waiting for the first reading…")
+                }
               />
               <ChartLegend
                 items={[
@@ -1823,8 +1901,10 @@ function GeneralTab({
                       gpuNow?.util != null
                         ? `${Math.round(gpuNow.util)}%`
                         : "—",
+                    hidden: hiddenSeries.has("gpuutil:gpuutil"),
                   },
                 ]}
+                onToggle={() => toggleSeries("gpuutil:gpuutil")}
               />
             </>
           )}
@@ -1858,7 +1938,11 @@ function GeneralTab({
                 xLabels={WINDOW_LABELS}
                 windowSec={WINDOW_SEC}
                 sampleSec={sampleSec}
-                emptyLabel={t("Waiting for the first reading…")}
+                emptyLabel={
+                  gpuFreqSeries.length === 0
+                    ? t("All curves are hidden")
+                    : t("Waiting for the first reading…")
+                }
               />
               <ChartLegend
                 items={[
@@ -1869,8 +1953,10 @@ function GeneralTab({
                       gpuNow?.mhz != null
                         ? `${Math.round(gpuNow.mhz)} MHz`
                         : "—",
+                    hidden: hiddenSeries.has("gpufreq:gpufreq"),
                   },
                 ]}
+                onToggle={() => toggleSeries("gpufreq:gpufreq")}
               />
             </>
           )}
