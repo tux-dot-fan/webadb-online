@@ -30,6 +30,8 @@ export interface ContextMenuItem {
   checked?: boolean;
   /** A thin horizontal rule between groups of items. */
   separator?: boolean;
+  /** Non-interactive group label, e.g. "Color Scheme". */
+  heading?: string;
   /** Right-aligned hint, e.g. a keyboard shortcut. */
   hint?: string;
 }
@@ -100,6 +102,13 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
       {items.map((item, i) => {
         if (item.separator) {
           return <div className="ctx-sep" key={`sep-${i}`} />;
+        }
+        if (item.heading) {
+          return (
+            <div className="ctx-heading" key={`head-${i}`}>
+              {item.heading}
+            </div>
+          );
         }
         return (
           <button

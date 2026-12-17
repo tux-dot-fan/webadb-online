@@ -300,7 +300,10 @@ pre {
 }
 .xterm-viewport,
 .xterm-screen {
-  background: var(--bg) !important;
+  /* ShellPanel sets --terminal-bg from the chosen colour scheme; without
+     the variable this falls back to the page background. Using !important
+     overrides xterm's own inline background and makes the palette win. */
+  background: var(--terminal-bg, var(--bg)) !important;
 }
 .xterm-viewport::-webkit-scrollbar {
   width: 8px;
@@ -2798,6 +2801,10 @@ section.panel .panel-desc {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  /* A menu with many groups must still fit a short window; scroll rather
+     than run off the bottom of the viewport. */
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
 }
 
 .ctx-item {
@@ -2835,6 +2842,17 @@ section.panel .panel-desc {
   height: 1px;
   background: var(--border);
   margin: 4px 0;
+}
+
+/* Non-interactive group label inside a context menu. */
+.ctx-heading {
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 6px 12px 2px;
+  text-transform: uppercase;
+  user-select: none;
 }
 
 /* Right-aligned hint (e.g. a reason an item is disabled). */

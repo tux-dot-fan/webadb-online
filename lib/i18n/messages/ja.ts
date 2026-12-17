@@ -142,6 +142,7 @@ export const ja: Record<string, string> = {
   "Choose APK": "APK を選択",
   "Choose the language of the interface.": "インターフェースの言語を選択します。",
   "Choose what is collected and what is shown": "収集する項目と表示する項目を選択します",
+  "Color Scheme": "カラースキーム",
   "Clear": "クリア",
   "Click a command to inject it into the current PTY. Hover an entry to see the command it runs, or use {0} to manage the list.":
     "コマンドをクリックすると現在の PTY に挿入されます。項目にホバーすると実行されるコマンドが表示され、{0} を使ってリストを管理できます。",
@@ -172,6 +173,7 @@ export const ja: Record<string, string> = {
   "Creating…": "作成中…",
   "DEBUG": "DEBUG",
   "Data collection settings": "データ収集の設定",
+  "Default": "デフォルト",
   "Delete": "削除",
   "Delete this local file": "このローカルファイルを削除",
   "Deleting…": "削除中…",

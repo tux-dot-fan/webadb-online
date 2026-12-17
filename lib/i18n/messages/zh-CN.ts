@@ -141,6 +141,7 @@ export const zhCN: Record<string, string> = {
   "Choose APK": "选择 APK",
   "Choose the language of the interface.": "选择界面语言。",
   "Choose what is collected and what is shown": "选择要采集和显示的内容",
+  "Color Scheme": "配色方案",
   "Clear": "清空",
   "Click a command to inject it into the current PTY. Hover an entry to see the command it runs, or use {0} to manage the list.":
     "点击命令即可注入当前 PTY。将鼠标悬停在条目上可查看它实际执行的命令，或使用 {0} 管理列表。",
@@ -171,6 +172,7 @@ export const zhCN: Record<string, string> = {
   "Creating…": "创建中…",
   "DEBUG": "DEBUG",
   "Data collection settings": "数据采集设置",
+  "Default": "默认",
   "Delete": "删除",
   "Delete this local file": "删除此本地文件",
   "Deleting…": "删除中…",

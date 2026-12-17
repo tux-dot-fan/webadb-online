@@ -44,6 +44,14 @@ import {
   type SavedCommand,
 } from "@/lib/shell-commands";
 import { applyTheme, resolveTheme } from "@/lib/theme";
+import {
+  TERMINAL_SCHEMES,
+  loadTerminalScheme,
+  onTerminalSchemeChanged,
+  resolveTerminalTheme,
+  saveTerminalScheme,
+  type TerminalSchemeId,
+} from "@/lib/terminal-schemes";
 import { LinuxFileType } from "@yume-chan/adb";
 import { useI18n } from "@/lib/i18n/provider";
 import { Trans } from "@/lib/i18n/trans";
@@ -85,6 +93,19 @@ interface TermHandle {
 
 /** Default terminal font size — also the "reset" target for the menu. */
 const TERMINAL_BASE_FONT_SIZE = 14;
+
+/** The app's current light/dark theme (used by the "default" palette). */
+function pageTheme(): "light" | "dark" {
+  if (typeof document === "undefined") return "light";
+  return (document.documentElement.getAttribute("data-theme") as "light" | "dark") ?? "light";
+}
+
+/** Paint the terminal surface and the CSS variable xterm's layers read. */
+function paintTerminalSurface(el: HTMLElement | null, background: string): void {
+  if (!el) return;
+  el.style.background = background;
+  el.style.setProperty("--terminal-bg", background);
+}
 
 const SCRIPTS_DIR = "/data/local/tmp/webadb/scripts";
 const BIN_DIR     = "/data/local/tmp/webadb/bin";
@@ -198,12 +219,29 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
     // window-level extras (font size, theme, restart).
     const [termMenu, setTermMenu] = useState<{ x: number; y: number } | null>(null);
     const [fontSize, setFontSize] = useState(TERMINAL_BASE_FONT_SIZE);
+    const [colorScheme, setColorScheme] = useState<TerminalSchemeId>(() =>
+      loadTerminalScheme(),
+    );
 
-    // The size the terminal should be created with. The setup effect
-    // runs asynchronously, so it cannot read the state directly — a
-    // ref carries the current value across the await.
+    // The size / scheme the terminal should be created with. The setup
+    // effect runs asynchronously, so it cannot read the state directly —
+    // refs carry the current values across the await.
     const fontSizeRef = useRef(fontSize);
     fontSizeRef.current = fontSize;
+    const colorSchemeRef = useRef(colorScheme);
+    colorSchemeRef.current = colorScheme;
+
+    // Scheme is a shared preference: another terminal window changing it
+    // dispatches this event so every open shell recolours together.
+    useEffect(
+      () => onTerminalSchemeChanged(() => setColorScheme(loadTerminalScheme())),
+      [],
+    );
+
+    const applyColorScheme = useCallback((id: TerminalSchemeId) => {
+      setColorScheme(id);
+      saveTerminalScheme(id);
+    }, []);
 
     // Applying a font size to the live terminal needs the handle, which
     // only exists after the PTY has been opened — so re-apply whenever
@@ -218,6 +256,17 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
         // The addon may not be ready yet — the next resize fixes it.
       }
     }, [fontSize, remountKey]);
+
+    // Recolour the live terminal when the palette changes. The setup
+    // effect reads the ref, so this effect only has to handle the case
+    // where the terminal already exists.
+    useEffect(() => {
+      const term = termRef.current;
+      if (!term) return;
+      const next = resolveTerminalTheme(colorScheme, pageTheme());
+      term.options.theme = next.theme;
+      paintTerminalSurface(containerRef.current, next.background);
+    }, [colorScheme, remountKey]);
 
     // ── Imperative handle ────────────────────────────────────────────────
     //
@@ -259,53 +308,39 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
           import("@xterm/addon-fit"),
         ]);
 
-        // Terminal palette adapts to the page theme so text is always legible.
-        function getPageTheme(): "light" | "dark" {
-          return (document.documentElement.getAttribute("data-theme") as "light" | "dark") ?? "light";
-        }
-
-        const LIGHT_THEME = {
-          background: "#ffffff", foreground: "#1c2433", cursor: "#1c2433",
-          selectionBackground: "rgba(37, 99, 235, 0.2)",
-          black: "#1c2433", red: "#dc2626", green: "#15803d", yellow: "#b45309",
-          blue: "#2563eb", magenta: "#7c3aed", cyan: "#0891b2", white: "#e6ebf5",
-          brightBlack: "#5a657a", brightRed: "#ef4444", brightGreen: "#22c55e",
-          brightYellow: "#f59e0b", brightBlue: "#3b82f6", brightMagenta: "#8b5cf6",
-          brightCyan: "#06b6d4", brightWhite: "#ffffff",
-        };
-        const DARK_THEME = {
-          background: "#0d1117", foreground: "#e6edf3", cursor: "#e6edf3",
-          selectionBackground: "rgba(78, 161, 255, 0.25)",
-          black: "#0d1117", red: "#ff7b72", green: "#3fb950", yellow: "#d29922",
-          blue: "#58a6ff", magenta: "#bc8cff", cyan: "#39c5cf", white: "#e6edf3",
-          brightBlack: "#484f58", brightRed: "#ffa198", brightGreen: "#56d364",
-          brightYellow: "#e3b341", brightBlue: "#79c0ff", brightMagenta: "#d2a8ff",
-          brightCyan: "#56d4dd", brightWhite: "#ffffff",
-        };
+        const initialTheme = resolveTerminalTheme(
+          colorSchemeRef.current,
+          pageTheme(),
+        );
 
         const term = new Terminal({
           fontSize: fontSizeRef.current,
+          // xterm's DOM renderer puts `overflow: hidden` on each row at
+          // exactly one cell tall. A monospace underscore sits at the
+          // bottom of the descender and gets clipped away, looking like
+          // a space (filenames lose their underscores). A little extra
+          // leading gives the glyph room without changing the pitch.
+          lineHeight: 1.2,
           fontFamily: '"JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, monospace',
           fontWeight: "400",
           fontWeightBold: "700",
           cursorBlink: true,
           cursorStyle: "block",
-          theme: getPageTheme() === "dark" ? DARK_THEME : LIGHT_THEME,
+          theme: initialTheme.theme,
           scrollback: 10_000,
           allowTransparency: false,
           convertEol: true,
         });
 
-        const containerBg = getPageTheme() === "dark" ? "#0d1117" : "#ffffff";
-        containerRef.current!.style.background = containerBg;
+        paintTerminalSurface(containerRef.current, initialTheme.background);
 
         const themeObserver = new MutationObserver(() => {
-          const next = getPageTheme() === "dark" ? DARK_THEME : LIGHT_THEME;
-          term.options.theme = next;
-          if (containerRef.current) {
-            containerRef.current.style.background =
-              getPageTheme() === "dark" ? "#0d1117" : "#ffffff";
-          }
+          const next = resolveTerminalTheme(
+            colorSchemeRef.current,
+            pageTheme(),
+          );
+          term.options.theme = next.theme;
+          paintTerminalSurface(containerRef.current, next.background);
         });
         themeObserver.observe(document.documentElement, {
           attributes: true,
@@ -527,6 +562,14 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
           checked: currentTheme === "dark",
           onSelect: () => applyTheme("dark"),
         },
+        { separator: true },
+        { heading: t("Color Scheme") },
+        ...TERMINAL_SCHEMES.map((scheme) => ({
+          icon: "🎨",
+          label: scheme.id === "default" ? t("Default") : scheme.label,
+          checked: colorScheme === scheme.id,
+          onSelect: () => applyColorScheme(scheme.id),
+        })),
         { separator: true },
         {
           icon: "⟳",
