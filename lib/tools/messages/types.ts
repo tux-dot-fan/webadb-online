@@ -726,6 +726,8 @@ export interface CommonMessages {
   sectionName: string;
   /** How dangerous each tool is. */
   risk: { safe: string; caution: string; danger: string };
+  /** The section that links the tools that go together. */
+  related: { heading: string; lead: string };
   /** The root-mode switch. */
   root: {
     /** The name of the switch. */

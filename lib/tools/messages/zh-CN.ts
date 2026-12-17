@@ -2014,5 +2014,9 @@ export const zhCN: ToolsMessages = {
       unavailable: "这台手机无法获取 root",
     },
     sectionName: "WebADB 工具",
-  },
+  
+    related: {
+      heading: "常和这个一起用",
+      lead: "这几个最常和它一起出现。",
+    },},
 };

@@ -634,6 +634,65 @@ console.log("the breadcrumb labels");
   }
 }
 
+console.log("the related tools");
+
+{
+  // Every tool points at tools that exist, none at itself, and every
+  // relation is mutual — a reader who follows "often next to this"
+  // should find their way back.
+  const ids = new Set(TOOLS.map((t) => t.id));
+  for (const tool of TOOLS) {
+    ok(tool.related.length > 0, `${tool.id} names the tools that go with it`);
+    ok(
+      tool.related.every((id) => ids.has(id)),
+      `${tool.id} points only at tools that exist`,
+      tool.related.filter((id) => !ids.has(id)).join(", "),
+    );
+    ok(
+      !tool.related.includes(tool.id),
+      `${tool.id} does not point at itself`,
+    );
+    ok(
+      new Set(tool.related).size === tool.related.length,
+      `${tool.id} does not repeat a tool`,
+    );
+    ok(
+      tool.related.length <= 4,
+      `${tool.id} keeps the list short`,
+      String(tool.related.length),
+    );
+  }
+
+  for (const tool of TOOLS) {
+    for (const other of tool.related) {
+      const back = TOOLS.find((t) => t.id === other);
+      ok(
+        !!back && back.related.includes(tool.id),
+        `${tool.id} and ${other} point at each other`,
+      );
+    }
+  }
+
+  // And the built pages carry the section.
+  const outDir = join(root, "out", "tools");
+  if (!existsSync(outDir)) {
+    console.log("  skip the built pages (not built)");
+  } else {
+    for (const tool of TOOLS) {
+      const file = join(outDir, tool.path, "index.html");
+      if (!existsSync(file)) continue;
+      const html = readFileSync(file, "utf8");
+      for (const other of tool.related) {
+        const otherPath = TOOLS.find((t) => t.id === other)?.path;
+        ok(
+          !!otherPath && html.includes(`href="${otherPath}"`),
+          `${tool.path} links to ${otherPath}`,
+        );
+      }
+    }
+  }
+}
+
 console.log("the index title");
 
 {

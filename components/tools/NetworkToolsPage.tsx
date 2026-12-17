@@ -18,6 +18,7 @@ import { interpolate, type ToolsMessages } from "@/lib/tools/messages";
 import { howToJsonLd } from "@/lib/tools/howto";
 import { TOOLS } from "@/lib/tools/registry";
 import type { Locale } from "@/lib/i18n/locales";
+import { RelatedTools } from "@/components/tools/RelatedTools";
 
 const SITE_URL = "https://webadb.online";
 const TOOL_ID = "network-tools";
@@ -238,6 +239,8 @@ export function NetworkToolsPage({ locale, messages }: NetworkToolsPageProps) {
           ))}
         </div>
       </section>
+
+      <RelatedTools locale={locale} messages={messages} toolId="network-tools" />
 
       <section className="tk-section tk-closing">
         <h2 className="tk-h2">{m.closing.heading}</h2>

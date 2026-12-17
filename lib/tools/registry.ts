@@ -45,6 +45,16 @@ export interface ToolEntry {
   path: string;
   /** How dangerous the tool is. */
   risk: ToolRisk;
+  /**
+   * The tools a reader of this one is likely to want next.
+   *
+   * The navigation column lists every tool, so nothing is hidden. But
+   * a list is alphabetical and a relationship is not: somebody who
+   * has just read an app's database usually wants the crash logs
+   * next, and somebody who has just read the battery wants the
+   * frequency lab. These are the links that carry the context.
+   */
+  related: readonly string[];
 }
 
 /** The tools index. */
@@ -66,56 +76,67 @@ export const TOOLS: readonly ToolEntry[] = [
     id: "uninstall-preinstalled-apps",
     path: "/tools/uninstall-preinstalled-apps/",
     risk: "caution",
+    related: ["apk-analyzer", "property-lab"],
   },
   {
     id: "export-messages",
     path: "/tools/export-messages/",
     risk: "safe",
+    related: ["database-viewer", "crash-collector"],
   },
   {
     id: "identity-editor",
     path: "/tools/identity-editor/",
     risk: "danger",
+    related: ["property-lab", "apk-analyzer"],
   },
   {
     id: "property-lab",
     path: "/tools/property-lab/",
     risk: "danger",
+    related: ["identity-editor", "uninstall-preinstalled-apps", "crash-collector"],
   },
   {
     id: "apk-analyzer",
     path: "/tools/apk-analyzer/",
     risk: "safe",
+    related: ["uninstall-preinstalled-apps", "crash-collector", "database-viewer", "identity-editor"],
   },
   {
     id: "frequency-lab",
     path: "/tools/frequency-lab/",
     risk: "danger",
+    related: ["network-tools", "battery-doctor", "sensor-simulator"],
   },
   {
     id: "database-viewer",
     path: "/tools/database-viewer/",
     risk: "caution",
+    related: ["export-messages", "apk-analyzer"],
   },
   {
     id: "crash-collector",
     path: "/tools/crash-collector/",
     risk: "safe",
+    related: ["apk-analyzer", "property-lab", "export-messages", "network-tools"],
   },
   {
     id: "network-tools",
     path: "/tools/network-tools/",
     risk: "caution",
+    related: ["crash-collector", "frequency-lab", "battery-doctor", "sensor-simulator"],
   },
   {
     id: "battery-doctor",
     path: "/tools/battery-doctor/",
     risk: "caution",
+    related: ["network-tools", "frequency-lab"],
   },
   {
     id: "sensor-simulator",
     path: "/tools/sensor-simulator/",
     risk: "caution",
+    related: ["network-tools", "frequency-lab"],
   },
 ];
 

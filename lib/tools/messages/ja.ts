@@ -2024,5 +2024,9 @@ export const ja: ToolsMessages = {
       unavailable: "この端末では root を取得できません",
     },
     sectionName: "WebADB ツール",
-  },
+  
+    related: {
+      heading: "よく一緒に使われるツール",
+      lead: "このツールとよく一緒に使われるものです。",
+    },},
 };

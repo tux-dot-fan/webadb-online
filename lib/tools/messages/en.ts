@@ -2029,5 +2029,9 @@ export const en: ToolsMessages = {
       unavailable: "this phone cannot grant root",
     },
     sectionName: "WebADB Tools",
-  },
+  
+    related: {
+      heading: "Often next to this",
+      lead: "These are the ones that come up with this one.",
+    },},
 };

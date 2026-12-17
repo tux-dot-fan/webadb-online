@@ -648,6 +648,32 @@
   font-size: 14px;
 }
 
+/* ── The tools that go together ─────────────────────────────────────────── */
+
+.tk-related-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.tk-related-card:hover,
+.tk-related-card:focus-visible {
+  border-color: var(--tk-accent);
+  transform: translateY(-2px);
+}
+
+.tk-related-card .tk-h3 {
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.tk-related-card .tk-body {
+  color: var(--tk-text-dim);
+}
+
 /* ── Steps ──────────────────────────────────────────────────────────────── */
 
 .tk-steps {
