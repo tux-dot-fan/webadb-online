@@ -572,6 +572,12 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
         })),
         { separator: true },
         {
+          icon: sidebarOpen ? "◧" : "◨",
+          label: sidebarOpen ? t("Hide sidebar") : t("Show sidebar"),
+          onSelect: () => setSidebarOpen((open) => !open),
+        },
+        { separator: true },
+        {
           icon: "⟳",
           label: "Restart Shell",
           danger: true,
@@ -612,7 +618,22 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
                 w.write(new TextEncoder().encode(cmd + "\r\n")).catch(() => {});
                 termRef.current?.focus();
               }}
+              onClose={() => setSidebarOpen(false)}
             />
+          )}
+          {!sidebarOpen && (
+            <button
+              type="button"
+              className="shell-sidebar-reveal"
+              onClick={() => setSidebarOpen(true)}
+              title={t("Show sidebar")}
+              aria-label={t("Show sidebar")}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
+                <path d="M9 4v16M12.5 9.5 16 12l-3.5 2.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
           )}
           <div
             key={remountKey}
@@ -651,11 +672,12 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
 interface SidebarProps {
   session: AdbSession;
   onRunCommand(cmd: string): void;
+  onClose(): void;
   /** The sidebar element, so the divider can track its real edge. */
   sidebarRef: RefObject<HTMLElement | null>;
 }
 
-function TerminalSidebar({ session, onRunCommand, sidebarRef }: SidebarProps) {
+function TerminalSidebar({ session, onRunCommand, onClose, sidebarRef }: SidebarProps) {
   const { t } = useI18n();
   const [tab, setTab] = useState<Kind | "commands">("commands");
   const adb = getAdbClient();
@@ -666,6 +688,18 @@ function TerminalSidebar({ session, onRunCommand, sidebarRef }: SidebarProps) {
         <TabBtn active={tab === "commands"} onClick={() => setTab("commands")}>{t("⚡ Commands")}</TabBtn>
         <TabBtn active={tab === "script"}  onClick={() => setTab("script")}>{t("📜 Scripts")}</TabBtn>
         <TabBtn active={tab === "binary"}  onClick={() => setTab("binary")}>{t("⚙ Binaries")}</TabBtn>
+        <button
+          type="button"
+          className="shell-sidebar-collapse"
+          onClick={onClose}
+          title={t("Hide sidebar")}
+          aria-label={t("Hide sidebar")}
+        >
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
+            <path d="M9 4v16M16 9.5 12.5 12l3.5 2.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
       </nav>
       <div className="shell-sidebar-body">
         {tab === "commands" && <CommandsTab onRunCommand={onRunCommand} />}

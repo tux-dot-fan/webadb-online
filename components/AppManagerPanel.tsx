@@ -31,6 +31,7 @@ import {
 } from "@/lib/adb-client";
 import { useI18n } from "@/lib/i18n/provider";
 import { isSystemPackage } from "@/lib/system-packages";
+import { ApkInspector } from "@/components/ApkInspector";
 
 interface Props {
   session: AdbSession;
@@ -116,59 +117,104 @@ function iconMime(bytes: Uint8Array): string {
  * below for why.
  */
 const iconFetchCache = new Map<string, Promise<Uint8Array | null>>();
+
+// Limit concurrent device-side icon extractions. The list can contain 200+
+// rows; without a queue, scrolling past them would spawn hundreds of
+// `unzip -Z1` / `unzip -p` shell commands at once.
+const ICON_CONCURRENCY = 4;
+let iconActive = 0;
+const iconWaiters: Array<() => void> = [];
+
+function acquireIconSlot(): Promise<() => void> {
+  return new Promise((resolve) => {
+    const grant = () => {
+      iconActive++;
+      let released = false;
+      resolve(() => {
+        if (released) return;
+        released = true;
+        iconActive--;
+        const next = iconWaiters.shift();
+        if (next) next();
+      });
+    };
+    if (iconActive < ICON_CONCURRENCY) grant();
+    else iconWaiters.push(grant);
+  });
+}
+
 function fetchIcon(apkPath: string): Promise<Uint8Array | null> {
   let p = iconFetchCache.get(apkPath);
   if (!p) {
-    p = getAdbClient().getPackageIcon(apkPath);
+    p = acquireIconSlot()
+      .then(async (release) => {
+        try {
+          return await getAdbClient().getPackageIcon(apkPath);
+        } catch (err) {
+          // Keep the failure visible in DevTools: missing `unzip`,
+          // adaptive-only XML icons, or a bad APK path all look alike here.
+          // eslint-disable-next-line no-console
+          console.warn(`[AppIcon] failed for ${apkPath}`, err);
+          return null;
+        } finally {
+          release();
+        }
+      });
     iconFetchCache.set(apkPath, p);
   }
   return p;
 }
 
 /**
- * Row-level avatar: just a coloured circle with the app's first letter.
- *
- * Never fetches the real raster. Fetching for every visible row would trigger
- * one `unzip -Z1 | grep ic_launcher` + one `unzip -p` ADB round-trip per app
- * (≈ 400 shell execs for a 200-app panel, 5-50 ms each on USB), so we keep
- * the list lazy and use the letter avatar everywhere the row appears.
- *
- * To see the real icon users select the row, which mounts {@link DetailIcon}
- * for just that one package.
+ * App icon: shows the coloured-letter placeholder immediately, then swaps
+ * in the real launcher raster once the row scrolls near the viewport.
+ * The IntersectionObserver + promise cache keep a 200-app list lazy.
  */
-function RowAvatar({ colour, letter }: { colour: string; letter: string }) {
-  return (
-    <span className="apps-avatar" style={{ background: colour }} aria-hidden>
-      {letter}
-    </span>
-  );
-}
-
-/**
- * Detail-pane avatar: shows the real launcher icon once it's been fetched,
- * falls back to the colored-letter avatar while the request is in flight
- * or has failed. Exactly one fetch per APK per session (cached).
- */
-function DetailIcon({
+function AppIcon({
   apkPath,
   colour,
   letter,
+  large = false,
 }: {
   apkPath: string;
   colour: string;
   letter: string;
+  large?: boolean;
 }) {
   const [src, setSrc] = useState<string | null>(null);
+  const [visible, setVisible] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    let url: string | null = null;
+    if (visible) return;
+    const el = wrapRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "240px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) return;
     let cancelled = false;
+    let url: string | null = null;
     fetchIcon(apkPath)
       .then((bytes) => {
         if (cancelled || !bytes) return;
-        // Copy into a fresh ArrayBuffer so the BlobPart type is satisfied
-        // (TS 5.x narrows `Uint8Array.buffer` to `ArrayBufferLike` which
-        // includes SharedArrayBuffer; Blob wants a concrete ArrayBuffer).
+        // Copy into a fresh ArrayBuffer so BlobPart gets a concrete
+        // ArrayBuffer (TS 5.x's BlobPart rejects a SharedArrayBuffer view).
         const ab = new ArrayBuffer(bytes.byteLength);
         new Uint8Array(ab).set(bytes);
         const blob = new Blob([ab], { type: iconMime(bytes) });
@@ -176,35 +222,23 @@ function DetailIcon({
         setSrc(url);
       })
       .catch((err) => {
-        // Don't stay silent — the developer needs to know whether
-        // `unzip` is missing on the device, the APK declares no icon,
-        // or something else went wrong.
         // eslint-disable-next-line no-console
-        console.warn(`[DetailIcon] failed for ${apkPath}`, err);
+        console.warn(`[AppIcon] failed for ${apkPath}`, err);
       });
     return () => {
       cancelled = true;
+      if (url) URL.revokeObjectURL(url);
     };
-  }, [apkPath]);
+  }, [visible, apkPath]);
 
-  if (!src) {
-    return (
-      <span
-        className="apps-avatar apps-avatar-lg"
-        style={{ background: colour }}
-        aria-hidden
-      >
-        {letter}
-      </span>
-    );
-  }
   return (
     <span
-      className="apps-avatar apps-avatar-lg"
+      ref={wrapRef}
+      className={`apps-avatar${large ? " apps-avatar-lg" : ""}`}
       style={{ background: colour }}
       aria-hidden
     >
-      <img src={src} alt="" draggable={false} />
+      {src ? <img src={src} alt="" draggable={false} /> : letter}
     </span>
   );
 }
@@ -587,7 +621,7 @@ export function AppManagerPanel({ session: _session }: Props) {
                   setCtxMenu({ pkg: r.pkg.packageName, x: e.clientX, y: e.clientY });
                 }}
               >
-                <RowAvatar colour={colour} letter={letter} />
+                <AppIcon apkPath={r.pkg.apkPath} colour={colour} letter={letter} />
                 <span className="apps-row-text">
                   <span className="apps-row-label">{label}</span>
                   <span className="apps-row-pkg">{r.pkg.packageName}</span>
@@ -747,10 +781,11 @@ function AppDetail({
   return (
     <div className="apps-detail">
       <header className="apps-detail-header">
-        <DetailIcon
+        <AppIcon
           apkPath={row.pkg.apkPath}
           colour={colour}
           letter={letter}
+          large
         />
         <div className="apps-detail-titles">
           <h3 className="apps-detail-label">{label}</h3>
@@ -785,6 +820,13 @@ function AppDetail({
         >
           {t("🗑 Uninstall")}</button>
       </div>
+
+      <ApkInspector
+        apkPath={row.pkg.apkPath}
+        packageName={row.pkg.packageName}
+        versionName={row.meta?.versionName ?? null}
+        apkSize={row.size}
+      />
 
       <dl className="apps-detail-meta">
         <dt>{t("Version")}</dt>

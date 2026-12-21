@@ -1783,7 +1783,11 @@ export class AdbClient {
    */
   async pullBytes(
     remotePath: string,
-    options: { allowEmpty?: boolean } = {},
+    options: {
+      allowEmpty?: boolean;
+      /** Called once per sync chunk; useful for big APK pulls. */
+      onProgress?: (received: number) => void;
+    } = {},
   ): Promise<Uint8Array> {
     const s = this.requireSession();
     // sync.read is typed as the stream-extra ReadableStream, but at
@@ -1800,6 +1804,7 @@ export class AdbClient {
         if (done) break;
         chunks.push(value);
         total += value.byteLength;
+        if (options.onProgress) options.onProgress(total);
       }
     } finally {
       reader.releaseLock();
