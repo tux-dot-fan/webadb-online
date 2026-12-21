@@ -332,9 +332,10 @@ pre {
   /* Sit above every window. Windows have z-index derived from their
      `topZ` counter which starts at 1 and increments forever — so the
      topbar needs a fixed high z-index that doesn't depend on order.
-     Same value as the dock (1000) so they always layer together as
-     the macOS-style chrome above window content. */
-  z-index: 1000;
+     Same value as the dock so they always layer together as the
+     macOS-style chrome above window content. Kept high enough that
+     ordinary window focus clicks don't climb over the chrome. */
+  z-index: 9999;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -1135,13 +1136,13 @@ pre {
 /* ── Dock context menu ───────────────────────────────────────────────────── */
 .dock-ctx-menu {
   position: fixed;
-  z-index: 9999;
+  z-index: 100000;
   background: var(--bg-elev);
   border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28);
   padding: 4px;
-  min-width: 140px;
+  min-width: 180px;
   transform: translateY(-100%);
 }
 
@@ -1163,6 +1164,17 @@ pre {
 .dock-ctx-item:hover {
   background: var(--bg-elev-2);
 }
+.dock-ctx-item-danger {
+  color: var(--danger);
+}
+.dock-ctx-item-danger:hover {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+.dock-ctx-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
 
 /* ── Dock ─────────────────────────────────────────────────────────────────── */
 .dock {
@@ -1174,7 +1186,8 @@ pre {
   bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 1000;
+  z-index: 9999;
+  transition: transform 0.22s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.18s ease;
 
   display: flex;
   align-items: flex-end; /* icons align to bottom so magnify goes UP */
@@ -1189,6 +1202,16 @@ pre {
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 18px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.dock.dock-covered {
+  transform: translateX(-50%) translateY(calc(100% + 28px));
+  opacity: 0;
+  pointer-events: none;
+}
+.dock.dock-covered.dock-revealed {
+  transform: translateX(-50%);
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /*
@@ -6275,6 +6298,16 @@ button.danger:hover {
 .screencast-btn-pick:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+.screencast-volume {
+  width: 72px;
+  margin: 0 2px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.screencast-volume:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .screencast-logs {
   max-height: 140px;

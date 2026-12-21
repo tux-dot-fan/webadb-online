@@ -41,6 +41,7 @@ import {
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { BUILD_GIT_HASH, BUILD_TIMESTAMP, BUILD_VERSION } from "@/app/build-info";
+import { loadDockAutoHide, saveDockAutoHide } from "@/lib/desktop-prefs";
 import { useI18n } from "@/lib/i18n/provider";
 
 interface AppOverride {
@@ -146,6 +147,12 @@ const SECTIONS: SectionDef[] = [
 export function SettingsApp(): React.JSX.Element {
   const { t } = useI18n();
   const { enabled, toggleEnabled, toggleOverride, effective } = useAppPrefs();
+  const [dockAutoHide, setDockAutoHide] = useState(true);
+
+  useEffect(() => {
+    setDockAutoHide(loadDockAutoHide());
+    return onPrefsChanged(() => setDockAutoHide(loadDockAutoHide()));
+  }, []);
 
   // Every section starts folded — the pane shows the index and nothing
   // else until the user opens what they came for.
@@ -256,6 +263,36 @@ export function SettingsApp(): React.JSX.Element {
                             </span>
                           </div>
                           <LanguageSwitcher />
+                        </div>
+                      </div>
+                    )}
+
+                    {s.id === "appearance" && (
+                      <div className="settings-row settings-row--appearance">
+                        <div className="settings-row-main">
+                          <span className="settings-row-icon" aria-hidden>
+                            🪟
+                          </span>
+                          <div className="settings-row-text">
+                            <strong>{t("Auto-hide Dock")}</strong>
+                            <span className="settings-row-desc">
+                              {t("Hide the Dock while a window overlaps it.")}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            className="toggle"
+                            role="switch"
+                            aria-checked={dockAutoHide}
+                            aria-label={t("Auto-hide Dock")}
+                            onClick={() => {
+                              const next = !dockAutoHide;
+                              setDockAutoHide(next);
+                              saveDockAutoHide(next);
+                            }}
+                          >
+                            <span className="toggle-knob" />
+                          </button>
                         </div>
                       </div>
                     )}

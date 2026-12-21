@@ -15,6 +15,7 @@ import { SettingsApp } from "@/components/SettingsApp";
 import { ShellPanel, type ShellPanelHandle } from "@/components/ShellPanel";
 import { useDesktopContextMenu } from "@/lib/use-desktop-context-menu";
 import type { AdbSession } from "@/lib/adb-client";
+import { loadDockAutoHide } from "@/lib/desktop-prefs";
 import {
   REGISTERED_APPS, getApp,
   loadEnabled, loadOverrides,
@@ -76,9 +77,17 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
   const [appOverrides, setAppOverrides] = useState<AppOverrides>(() =>
     typeof window === "undefined" ? {} : loadOverrides()
   );
+  const [dockAutoHide, setDockAutoHide] = useState<boolean>(() =>
+    typeof window === "undefined" ? true : loadDockAutoHide()
+  );
+  const desktopAreaRef = useRef<HTMLDivElement | null>(null);
+  const dockRef = useRef<HTMLElement | null>(null);
+  const [dockCovered, setDockCovered] = useState(false);
+  const [dockRevealed, setDockRevealed] = useState(false);
 
   useEffect(() => {
     return onPrefsChanged(() => {
+      setDockAutoHide(loadDockAutoHide());
       const next = loadEnabled(REGISTERED_APPS);
       setEnabledApps((prev) => {
         // Close any windows of apps that just got disabled.
@@ -144,11 +153,13 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
     });
   }, []);
 
-  const [topZ, setTopZ] = useState(() => {
-    // topZ must be ≥ initial window zIndex count
-    const startups = REGISTERED_APPS.filter(isOnStartup);
-    return Math.max(1, startups.length);
-  });
+  // Monotonic z-order counter. Kept in a ref (not React state) so
+  // bringToFront() can compute the next value synchronously and update
+  // windows with a pure updater — StrictMode no longer double-runs a
+  // nested setWindows from inside a setTopZ updater.
+  const topZRef = useRef(
+    Math.max(1, REGISTERED_APPS.filter(isOnStartup).length),
+  );
 
   // ── Overlay state (Apps / Search / Settings) ─────────────────────────
   // These three apps render as floating overlays above all windows rather
@@ -193,6 +204,99 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
       delete document.body.dataset.mode;
     };
   }, [isLandingMode]);
+
+  // Detect whether any visible window overlaps the Dock, so the Dock can
+  // slide out of the way. Measure the Dock's resting rect from the desktop
+  // area + its own size (not getBoundingClientRect): while hidden, its
+  // transform moves it off-screen and measuring that would make it pop
+  // right back. Windows are measured live so drag transforms count.
+  const updateDockOverlap = useCallback(() => {
+    const area = desktopAreaRef.current;
+    const dock = dockRef.current;
+    if (!area || !dock || !dockAutoHide || isLandingMode) {
+      setDockCovered(false);
+      return;
+    }
+    const width = dock.offsetWidth;
+    const height = dock.offsetHeight;
+    if (!width || !height) {
+      setDockCovered(false);
+      return;
+    }
+    const areaRect = area.getBoundingClientRect();
+    const dockLeft = areaRect.left + areaRect.width / 2 - width / 2;
+    const dockRight = dockLeft + width;
+    const dockBottom = areaRect.bottom - 16; // matches .dock { bottom: 16px }
+    const dockTop = dockBottom - height;
+    let covered = false;
+    for (const el of area.querySelectorAll<HTMLElement>(".desktop-window")) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      if (
+        rect.left < dockRight &&
+        rect.right > dockLeft &&
+        rect.top < dockBottom &&
+        rect.bottom > dockTop
+      ) {
+        covered = true;
+        break;
+      }
+    }
+    setDockCovered((prev) => (prev === covered ? prev : covered));
+  }, [dockAutoHide, isLandingMode]);
+
+  const updateDockOverlapRef = useRef(updateDockOverlap);
+  updateDockOverlapRef.current = updateDockOverlap;
+
+  // While hidden, reveal the Dock again when the pointer reaches the bottom
+  // edge of the desktop area (macOS auto-hide behaviour). Without this a
+  // maximized window would cover the Dock and make it unreachable.
+  useEffect(() => {
+    if (!dockCovered) {
+      setDockRevealed(false);
+      return;
+    }
+    if (!dockAutoHide) {
+      setDockRevealed(false);
+      return;
+    }
+    const onMove = (e: MouseEvent) => {
+      const area = desktopAreaRef.current;
+      if (!area) return;
+      const rect = area.getBoundingClientRect();
+      const dockHeight = dockRef.current?.offsetHeight ?? 64;
+      const nearBottom = e.clientY >= rect.bottom - 10;
+      const inRevealZone = e.clientY >= rect.bottom - dockHeight - 24;
+      setDockRevealed((was) => {
+        if (!was) return nearBottom;
+        return inRevealZone;
+      });
+    };
+    document.addEventListener("mousemove", onMove);
+    return () => document.removeEventListener("mousemove", onMove);
+  }, [dockCovered, dockAutoHide]);
+
+  useEffect(() => {
+    updateDockOverlap();
+    // Window opening animates scale from 0.96 over 150 ms; re-check after.
+    const settle = setTimeout(updateDockOverlap, 180);
+    window.addEventListener("resize", updateDockOverlap);
+    const ro = new ResizeObserver(() => updateDockOverlap());
+    if (dockRef.current) ro.observe(dockRef.current);
+    if (desktopAreaRef.current) ro.observe(desktopAreaRef.current);
+    return () => {
+      clearTimeout(settle);
+      window.removeEventListener("resize", updateDockOverlap);
+      ro.disconnect();
+    };
+  }, [
+    updateDockOverlap,
+    windows,
+    enabledApps,
+    launcherOpen,
+    dashOpen,
+    settingsOpen,
+  ]);
 
   // The browser's own right-click menu is suppressed in desktop mode —
   // each window provides its own menu instead.
@@ -321,8 +425,7 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
     // logical "open". Hoisting side effects out makes the updaters
     // pure so StrictMode's re-run is idempotent.
     const newId = nextId(appId);
-    const zIndex = topZ + 1;
-    setTopZ(zIndex);
+    const zIndex = ++topZRef.current;
     setWindows((prev) => {
       if (prev.has(newId)) return prev;
       const count = prev.size;
@@ -370,13 +473,11 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
   }, [enabledApps, windows]);
 
   /**
-   * Auto-open a maximized Terminal whenever a fresh ADB session arrives.
-   * Watched via the `session` reference from useAdbSession — the user
-   * has no way to cancel this without disconnecting again, and the
-   * Terminal is the natural first stop for an ADB session (ls / logcat /
-   * pm / etc.). We only act on the null→non-null transition so this
-   * doesn't fire on subsequent re-renders, and so a disconnect→reconnect
-   * cycle reopens the Terminal cleanly.
+   * Auto-open a Terminal whenever a fresh ADB session arrives.
+   *
+   * Opens at its normal floating size (not maximized): a maximized terminal
+   * covers the Dock, and the Dock is the primary way to reach other apps.
+   * Minimized/covered windows can be brought back from the Dock instead.
    *
    * Edge cases:
    *  • User explicitly disabled the shell app in Settings — respected
@@ -392,7 +493,7 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
     lastSessionRef.current = session;
     // Fire only on the rising edge: null → non-null.
     if (prev === null && session !== null) {
-      openWindow("shell", { autoMaximize: true });
+      openWindow("shell");
     }
   }, [session, openWindow]);
 
@@ -455,17 +556,98 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
   }, []);
 
   const bringToFront = useCallback((id: WindowId) => {
-    setTopZ((z) => {
-      const next = z + 1;
-      setWindows((prev) => {
-        const win = prev.get(id);
-        if (!win) return prev;
-        return new Map(prev).set(id, { ...win, zIndex: next });
+    const zIndex = ++topZRef.current;
+    setWindows((prev) => {
+      const win = prev.get(id);
+      if (!win) return prev;
+      return new Map(prev).set(id, {
+        ...win,
+        minimized: false,
+        zIndex,
       });
-      return next;
     });
   }, []);
   bringToFrontRef.current = bringToFront;
+
+  /** Focus the top-most window of an app (or the top-most minimized one). */
+  const focusAppWindow = useCallback(
+    (appId: string): boolean => {
+      const list = [...windows.entries()].filter(([, w]) => w.appId === appId);
+      if (list.length === 0) return false;
+      const visible = list.filter(([, w]) => !w.minimized);
+      const pool = visible.length > 0 ? visible : list;
+      const target = pool.reduce((best, cur) =>
+        cur[1].zIndex > best[1].zIndex ? cur : best,
+      );
+      bringToFront(target[0]);
+      return true;
+    },
+    [windows, bringToFront],
+  );
+
+  const minimizeAppWindows = useCallback((appId: string) => {
+    setWindows((prev) => {
+      let changed = false;
+      const next = new Map(prev);
+      for (const [id, w] of next) {
+        if (w.appId === appId && !w.minimized) {
+          next.set(id, { ...w, minimized: true });
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, []);
+
+  const restoreAppWindows = useCallback(
+    (appId: string) => {
+      const minimized = [...windows.entries()].filter(
+        ([, w]) => w.appId === appId && w.minimized,
+      );
+      if (minimized.length === 0) {
+        focusAppWindow(appId);
+        return;
+      }
+      const target = minimized.reduce((best, cur) =>
+        cur[1].zIndex > best[1].zIndex ? cur : best,
+      )[0];
+      const zIndex = ++topZRef.current;
+      setWindows((prev) => {
+        const next = new Map(prev);
+        for (const [id, w] of next) {
+          if (w.appId === appId && w.minimized) {
+            next.set(id, {
+              ...w,
+              minimized: false,
+              ...(id === target ? { zIndex } : {}),
+            });
+          }
+        }
+        return next;
+      });
+    },
+    [windows, focusAppWindow],
+  );
+
+  const closeAppWindows = useCallback((appId: string) => {
+    setWindows((prev) => {
+      const next = new Map(prev);
+      let changed = false;
+      for (const [id, w] of next) {
+        if (w.appId === appId) {
+          next.delete(id);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+    setActiveApps((prev) => {
+      if (!prev.has(appId)) return prev;
+      const next = new Set(prev);
+      next.delete(appId);
+      return next;
+    });
+  }, []);
 
   // ── Drag state ───────────────────────────────────────────────────────────
 
@@ -500,6 +682,9 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
         dragDeltaRef.current = { dx, dy };
         const el = dragElRef.current;
         if (el) el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+        // Dragging only updates a CSS transform (no React state), so
+        // re-check Dock overlap here rather than waiting for mouseup.
+        updateDockOverlapRef.current();
       }
       if (resize) {
         const dx = e.clientX - resize.startX;
@@ -679,7 +864,7 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
       />
 
       {/* ── Desktop area ────────────────────────────────────────────── */}
-      <div className="desktop-area">
+      <div className="desktop-area" ref={desktopAreaRef}>
         {/* LandingHero is shown only in true landing mode — i.e. before
             the user has connected a device AND no app windows are open
             AND no overlay is active. Once connected, even with zero
@@ -787,7 +972,17 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
             way. As soon as a device is connected or any window/overlay is
             open, the dock fades in. */}
         {!isLandingMode && (
-        <nav className="dock" role="navigation" aria-label={t("Applications")}>
+        <nav
+          ref={dockRef}
+          className={[
+            "dock",
+            dockCovered ? "dock-covered" : "",
+            dockCovered && dockRevealed ? "dock-revealed" : "",
+          ].filter(Boolean).join(" ")}
+          role="navigation"
+          aria-label={t("Applications")}
+          aria-hidden={(dockCovered && !dockRevealed) || undefined}
+        >
         {dockAppsList.map((app, i) => {
           // For overlay apps (Apps / Search / Settings), "active" means
           // the overlay is currently visible. For regular apps it means
@@ -808,6 +1003,73 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
             prevApp &&
             prevApp.alwaysEnabled === true &&
             app.alwaysEnabled !== true;
+
+          const appWindows = [...windows.entries()].filter(
+            ([, w]) => w.appId === app.id,
+          );
+          const visibleWindows = appWindows.filter(([, w]) => !w.minimized);
+          const minimizedWindows = appWindows.filter(([, w]) => w.minimized);
+          const topVisible = visibleWindows.length
+            ? visibleWindows.reduce((best, cur) =>
+                cur[1].zIndex > best[1].zIndex ? cur : best,
+              )
+            : null;
+          const menuItems: DockMenuItem[] = [];
+          if (app.isOverlay) {
+            menuItems.push({
+              label: isActive ? t("Close") : t("Open"),
+              onSelect: () =>
+                toggleOverlay(app.id as "launcher" | "dash" | "settings"),
+            });
+          } else if (appWindows.length === 0) {
+            menuItems.push({
+              label: t("Open"),
+              onSelect: () => openWindow(app.id),
+            });
+          } else {
+            menuItems.push({
+              label: t("Bring to Front"),
+              onSelect: () => focusAppWindow(app.id),
+            });
+            if (app.allowMultipleWindows !== false) {
+              menuItems.push({
+                label: t("🪟 New Window"),
+                onSelect: () => openWindow(app.id),
+              });
+            }
+            if (visibleWindows.length > 0) {
+              menuItems.push({
+                label: t("Minimize"),
+                onSelect: () => minimizeAppWindows(app.id),
+              });
+            }
+            if (minimizedWindows.length > 0) {
+              menuItems.push({
+                label: t("Show"),
+                onSelect: () => restoreAppWindows(app.id),
+              });
+            }
+            if (topVisible) {
+              const [topId, topWinState] = topVisible;
+              menuItems.push({
+                label: topWinState.maximized ? t("Restore") : t("Maximize"),
+                onSelect: () => {
+                  bringToFront(topId);
+                  toggleMaximizeWithSave(topId);
+                },
+              });
+            }
+            menuItems.push({
+              label:
+                appWindows.length > 1
+                  ? t("Close All Windows")
+                  : t("Close window"),
+              danger: true,
+              separatorBefore: true,
+              onSelect: () => closeAppWindows(app.id),
+            });
+          }
+
           return (
             <Fragment key={app.id}>
               {showSep && <span className="dock-sep" aria-hidden="true" />}
@@ -816,32 +1078,14 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
                 app={app}
                 active={isActive}
                 focused={isTopApp}
+                menuItems={menuItems}
                 onClick={() => {
                   if (app.isOverlay) {
                     // Overlay apps toggle their floating layer.
                     toggleOverlay(app.id as "launcher" | "dash" | "settings");
                     return;
                   }
-                  if (isActive && app.allowMultipleWindows !== false) {
-                    // Focus existing window of this type
-                    const existing = [...windows.entries()].find(([, w]) => w.appId === app.id);
-                    if (existing) bringToFront(existing[0]);
-                    else openWindow(app.id);
-                  } else {
-                    openWindow(app.id);
-                  }
-                }}
-                onRightClick={(e) => {
-                  e.preventDefault();
-                  if (app.isOverlay) {
-                    toggleOverlay(app.id as "launcher" | "dash" | "settings");
-                    return;
-                  }
-                  if (app.allowMultipleWindows === false) {
-                    openWindow(app.id);
-                  } else {
-                    openWindow(app.id);
-                  }
+                  if (!focusAppWindow(app.id)) openWindow(app.id);
                 }}
               />
             </Fragment>
@@ -1007,23 +1251,28 @@ function DesktopWindow({
 
 // ── Dock item ────────────────────────────────────────────────────────────────
 
+interface DockMenuItem {
+  label: string;
+  onSelect: () => void;
+  danger?: boolean;
+  separatorBefore?: boolean;
+}
+
 interface DockItemProps {
   app: AppDefinition;
   active: boolean;
   focused: boolean;
+  menuItems: DockMenuItem[];
   onClick: () => void;
-  onRightClick: (e: React.MouseEvent) => void;
 }
 
-function DockItem({ app, active, focused, onClick, onRightClick }: DockItemProps) {
+function DockItem({ app, active, focused, menuItems, onClick }: DockItemProps) {
   const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPos, setMenuPos] = useState({ x: 0, y: 0 });
   const menuRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
-  /** Only multi-window apps get a "New Window" menu item. */
-  const canOpenNewWindow = app.allowMultipleWindows !== false && !app.isOverlay;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -1046,11 +1295,11 @@ function DockItem({ app, active, focused, onClick, onRightClick }: DockItemProps
 
   function handleContextMenu(e: React.MouseEvent) {
     e.preventDefault();
-    if (!canOpenNewWindow) return;
+    e.stopPropagation();
     const rect = btnRef.current?.getBoundingClientRect();
     // Keep the menu inside the viewport: open above the dock icon, but
     // nudge it left when the icon is close to the right edge.
-    const menuWidth = 160;
+    const menuWidth = 190;
     const x = Math.min(
       Math.max(8, rect ? rect.left : e.clientX),
       Math.max(8, window.innerWidth - menuWidth - 8),
@@ -1070,11 +1319,7 @@ function DockItem({ app, active, focused, onClick, onRightClick }: DockItemProps
         ref={btnRef}
         onClick={onClick}
         onContextMenu={handleContextMenu}
-        title={
-          canOpenNewWindow
-            ? `${t(app.title)}\n${t("Right-click for New Window")}`
-            : t(app.title)
-        }
+        title={`${t(app.title)}\n${t("Right-click for options")}`}
         aria-label={`${t("Open")} ${t(app.title)}`}
       >
         <span className="dock-icon">{app.icon}</span>
@@ -1091,15 +1336,24 @@ function DockItem({ app, active, focused, onClick, onRightClick }: DockItemProps
           style={{ left: menuPos.x, top: menuPos.y }}
           role="menu"
         >
-          <button
-            className="dock-ctx-item"
-            onClick={() => {
-              onRightClick({ preventDefault: () => {} } as React.MouseEvent);
-              setMenuOpen(false);
-            }}
-            role="menuitem"
-          >
-            {t("🪟 New Window")}</button>
+          {menuItems.map((item, i) => (
+            <Fragment key={`${item.label}-${i}`}>
+              {item.separatorBefore && (
+                <div className="dock-ctx-sep" role="separator" />
+              )}
+              <button
+                type="button"
+                className={`dock-ctx-item${item.danger ? " dock-ctx-item-danger" : ""}`}
+                onClick={() => {
+                  setMenuOpen(false);
+                  item.onSelect();
+                }}
+                role="menuitem"
+              >
+                {item.label}
+              </button>
+            </Fragment>
+          ))}
         </div>,
         document.body,
       )}

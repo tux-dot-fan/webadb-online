@@ -402,7 +402,6 @@ export const ja: Record<string, string> = {
   "Restore defaults": "既定値に戻す",
   "Restore window": "ウィンドウを元のサイズに戻す",
   "Resume polling": "ポーリングを再開",
-  "Right-click for New Window": "右クリックで新しいウィンドウ",
   "Root not available": "root を利用できません",
   "Run": "実行",
   "Run ADB on your Android device entirely from your browser.":
@@ -625,5 +624,11 @@ export const ja: Record<string, string> = {
   "Turn the device screen off or on": "デバイス画面のオフ／オン",
   "Mute audio": "ミュート",
   "Unmute audio": "ミュート解除",
+  "Auto-hide Dock": "Dock を自動的に隠す",
+  "Bring to Front": "最前面に移動",
+  "Browser volume": "ブラウザーの音量",
+  "Close All Windows": "すべてのウィンドウを閉じる",
+  "Hide the Dock while a window overlaps it.": "ウィンドウが Dock と重なっている間は Dock を隠します。",
+  "Right-click for options": "右クリックでオプション",
   "◀ Back": "◀ 戻る",
 };

@@ -150,6 +150,8 @@ export function ScreencastPanel({ session }: AppProps) {
   const [showLogs, setShowLogs] = useState(false);
   const [screenOn, setScreenOn] = useState(true);
   const [audioMuted, setAudioMuted] = useState(false);
+  const [audioVolume, setAudioVolume] = useState(1);
+  const audioSilent = audioMuted || audioVolume <= 0;
 
   // Browsers without WebCodecs can still use the legacy screenrecord path.
   useEffect(() => {
@@ -250,6 +252,7 @@ export function ScreencastPanel({ session }: AppProps) {
       const handle = await startScrcpy(session, {
         canvas,
         audioMuted,
+        audioVolume,
         onProgress: (kind, detail) => {
           setProgress({
             step: kind,
@@ -310,7 +313,7 @@ export function ScreencastPanel({ session }: AppProps) {
       setErrorMsg(e instanceof Error ? e.message : String(e));
       setProgress(null);
     }
-  }, [session, audioMuted]);
+  }, [session, audioMuted, audioVolume]);
 
   // ── Start the selected pipeline (no app pre-launch) ─────────────────────
   const startStreaming = useCallback(async () => {
@@ -676,9 +679,26 @@ export function ScreencastPanel({ session }: AppProps) {
   };
 
   const toggleAudio = () => {
-    const next = !audioMuted;
-    setAudioMuted(next);
-    scrcpyRef.current?.setAudioMuted(next);
+    if (audioSilent) {
+      // Unmute; if the slider was dragged to zero, restore a usable level.
+      const nextVolume = audioVolume > 0 ? audioVolume : 1;
+      setAudioVolume(nextVolume);
+      setAudioMuted(false);
+      scrcpyRef.current?.setAudioVolume(nextVolume);
+      scrcpyRef.current?.setAudioMuted(false);
+    } else {
+      setAudioMuted(true);
+      scrcpyRef.current?.setAudioMuted(true);
+    }
+  };
+
+  const changeAudioVolume = (value: number) => {
+    setAudioVolume(value);
+    scrcpyRef.current?.setAudioVolume(value);
+    if (value > 0 && audioMuted) {
+      setAudioMuted(false);
+      scrcpyRef.current?.setAudioMuted(false);
+    }
   };
 
   // ── Filtered picker results (lazy fuzzy) ───────────────────────────────
@@ -710,10 +730,21 @@ export function ScreencastPanel({ session }: AppProps) {
                   type="button"
                   className="screencast-btn screencast-btn-ctrl"
                   onClick={toggleAudio}
-                  title={audioMuted ? t("Unmute audio") : t("Mute audio")}
-                  aria-label={audioMuted ? t("Unmute audio") : t("Mute audio")}
+                  title={audioSilent ? t("Unmute audio") : t("Mute audio")}
+                  aria-label={audioSilent ? t("Unmute audio") : t("Mute audio")}
                 >
-                  {audioMuted ? "🔇" : "🔊"}</button>
+                  {audioSilent ? "🔇" : "🔊"}</button>
+                <input
+                  type="range"
+                  className="screencast-volume"
+                  min={0}
+                  max={100}
+                  step={1}
+                  value={Math.round(audioVolume * 100)}
+                  onChange={(e) => changeAudioVolume(Number(e.target.value) / 100)}
+                  title={t("Browser volume")}
+                  aria-label={t("Browser volume")}
+                />
                 <button
                   type="button"
                   className="screencast-btn screencast-btn-ctrl"

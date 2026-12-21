@@ -391,7 +391,6 @@ export const zhCN: Record<string, string> = {
   "Restore defaults": "恢复默认设置",
   "Restore window": "还原窗口",
   "Resume polling": "恢复轮询",
-  "Right-click for New Window": "右键可新建窗口",
   "Root not available": "root 不可用",
   "Run": "运行",
   "Run ADB on your Android device entirely from your browser.":
@@ -611,5 +610,11 @@ export const zhCN: Record<string, string> = {
   "Turn the device screen off or on": "关闭或打开设备屏幕",
   "Mute audio": "静音",
   "Unmute audio": "取消静音",
+  "Auto-hide Dock": "自动隐藏 Dock",
+  "Bring to Front": "置于最前",
+  "Browser volume": "浏览器音量",
+  "Close All Windows": "关闭所有窗口",
+  "Hide the Dock while a window overlaps it.": "窗口与 Dock 重叠时自动隐藏 Dock。",
+  "Right-click for options": "右键查看更多选项",
   "◀ Back": "◀ 返回",
 };

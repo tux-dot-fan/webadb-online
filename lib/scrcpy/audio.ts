@@ -21,7 +21,14 @@ export interface ScrcpyAudioPlayerOptions {
   /** `ScrcpyAudioCodec` instance from the parsed stream metadata. */
   codec: { webCodecId: string; optionValue: string };
   muted?: boolean;
+  /** Browser-side playback volume, 0..1. Not forwarded to the device. */
+  volume?: number;
   onLog?: (line: string) => void;
+}
+
+function clampVolume(volume: number): number {
+  if (!Number.isFinite(volume)) return 1;
+  return Math.min(1, Math.max(0, volume));
 }
 
 export class ScrcpyAudioPlayer {
@@ -36,14 +43,16 @@ export class ScrcpyAudioPlayer {
   #closed = false;
   #loggedPlaying = false;
   #muted: boolean;
+  #volume: number;
 
   constructor(options: ScrcpyAudioPlayerOptions) {
     this.#context = options.context;
     this.#codec = options.codec;
     this.#onLog = options.onLog;
     this.#muted = !!options.muted;
+    this.#volume = clampVolume(options.volume ?? 1);
     this.#gain = this.#context.createGain();
-    this.#gain.gain.value = this.#muted ? 0 : 1;
+    this.#applyGain();
     this.#gain.connect(this.#context.destination);
   }
 
@@ -81,11 +90,24 @@ export class ScrcpyAudioPlayer {
 
   setMuted(muted: boolean): void {
     this.#muted = muted;
+    this.#applyGain();
+  }
+
+  /** Adjust browser-side playback volume (0..1) without changing mute. */
+  setVolume(volume: number): void {
+    this.#volume = clampVolume(volume);
+    this.#applyGain();
+  }
+
+  #applyGain(): void {
     if (this.#closed) return;
     const now = this.#context.currentTime;
     try {
       this.#gain.gain.cancelScheduledValues(now);
-      this.#gain.gain.setValueAtTime(muted ? 0 : 1, now);
+      this.#gain.gain.setValueAtTime(
+        this.#muted ? 0 : this.#volume,
+        now,
+      );
     } catch {
       /* context closed */
     }

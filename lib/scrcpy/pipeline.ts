@@ -55,6 +55,8 @@ export interface ScrcpyStartOptions {
   /** Stream device audio (48 kHz stereo Opus). Defaults to true. */
   audio?: boolean;
   audioMuted?: boolean;
+  /** Browser-side playback volume, 0..1. */
+  audioVolume?: number;
   maxSize?: number;
   videoBitRate?: number;
   maxFps?: number;
@@ -77,6 +79,7 @@ export interface ScrcpyHandle {
   readonly framesDisplayed: number;
   readonly framesDecoded: number;
   setAudioMuted: (muted: boolean) => void;
+  setAudioVolume: (volume: number) => void;
   stop: () => Promise<void>;
 }
 
@@ -333,6 +336,7 @@ export async function startScrcpy(
             context: audioContextForStream,
             codec: metadata.codec,
             muted: opts.audioMuted,
+            volume: opts.audioVolume,
             onLog: log,
           });
           audioPlayer = player;
@@ -572,6 +576,9 @@ export async function startScrcpy(
     },
     setAudioMuted(muted: boolean) {
       audioPlayer?.setMuted(muted);
+    },
+    setAudioVolume(volume: number) {
+      audioPlayer?.setVolume(volume);
     },
     stop,
   };
