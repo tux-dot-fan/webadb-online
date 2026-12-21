@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getAdbClient, type AdbSession } from "@/lib/adb-client";
 import { useI18n } from "@/lib/i18n/provider";
-import { Trans } from "@/lib/i18n/trans";
 
 interface Props {
   session: AdbSession;
@@ -12,26 +11,11 @@ interface Props {
 // ---------------------------------------------------------------------------
 // Types
 
-/**
- * A single parsed logcat line.
- *
- * logcat default output (threadtime format):
- *   MM-DD HH:MM:SS.mmm  PID  TID  LEVEL TAG: MESSAGE
- *
- * We only need a small subset to drive filtering and display:
- *   - pid / tid: the producer of the line
- *   - level: V/D/I/W/E/F (verbose / debug / info / warn / error / fatal)
- *   - tag: the component that emitted the line
- *   - pkg: package associated with this pid (best-effort, looked up from
- *     `ps -A` — see packageCacheRef below)
- *   - time: formatted time string (date/month + clock)
- *   - raw: the un-parsed line text (after stripping ANSI)
- *   - message: what comes after `TAG:`
- *   - id: monotonically increasing index so React can key lines stably
- */
 interface LogLine {
   id: number;
   raw: string;
+  /** ANSI-stripped raw line — used for search matching. */
+  plain: string;
   time: string;
   pid: string;
   tid: string;
@@ -41,19 +25,28 @@ interface LogLine {
   pkg: string;
 }
 
-type FilterKey =
-  | { kind: "all" }
-  | { kind: "tag"; value: string }
-  | { kind: "pid"; value: string }
-  | { kind: "tid"; value: string }
-  | { kind: "pkg"; value: string }
-  | { kind: "level"; value: LogLine["level"] };
+type MinLevel = "all" | "V" | "D" | "I" | "W" | "E" | "F";
 
-/** Capture modes — see `startLive`/`startHistory` below for semantics. */
+interface Filters {
+  tag: string | null;
+  pid: string | null;
+  tid: string | null;
+  pkg: string | null;
+  minLevel: MinLevel;
+}
+
+const EMPTY_FILTERS: Filters = {
+  tag: null,
+  pid: null,
+  tid: null,
+  pkg: null,
+  minLevel: "all",
+};
+
 type Mode = "live" | "tail" | "history";
 
 // ---------------------------------------------------------------------------
-// ANSI parser
+// ANSI parser (lightweight — no xterm dependency)
 
 const FG_COLORS: Record<number, string> = {
   30: "#1c1c1c", 31: "#ff6b6b", 32: "#51d88a", 33: "#ffb547",
@@ -91,8 +84,8 @@ function styleForParams(params: number[], prev: React.CSSProperties): React.CSSP
 }
 
 function ansi256(n: number): string {
-  if (n < 8) return ["#1c1c1c","#ff6b6b","#51d88a","#ffb547","#4ea1ff","#c678dd","#56b6c2","#e6ebf5"][n];
-  if (n < 16) return ["#5c6370","#ff8787","#7ed4a8","#ffcb6b","#7eb8ff","#e29bf2","#9bd6e2","#ffffff"][n - 8];
+  if (n < 8) return ["#1c1c1c", "#ff6b6b", "#51d88a", "#ffb547", "#4ea1ff", "#c678dd", "#56b6c2", "#e6ebf5"][n];
+  if (n < 16) return ["#5c6370", "#ff8787", "#7ed4a8", "#ffcb6b", "#7eb8ff", "#e29bf2", "#9bd6e2", "#ffffff"][n - 8];
   if (n >= 232) { const v = 8 + (n - 232) * 10; return `rgb(${v},${v},${v})`; }
   const i = n - 16;
   const r = Math.floor((i / 36) * 51);
@@ -126,7 +119,6 @@ function parseAnsi(line: string): AnsiSpan[] {
   return spans;
 }
 
-/** Strip ANSI escape sequences — used before regex parsing. */
 function stripAnsi(s: string): string {
   return s.replace(/\u001b\[[0-9;]*m/g, "");
 }
@@ -141,31 +133,127 @@ function parseLine(raw: string, id: number, pkgFor: (pid: string) => string): Lo
   const m = LINE_RE.exec(clean);
   if (!m) {
     return {
-      id, raw,
+      id, raw, plain: clean,
       time: "", pid: "", tid: "",
       level: "?", tag: "", message: clean, pkg: "",
     };
   }
   const [, time, pid, tid, levelStr, tag, message] = m;
-  const level = levelStr as LogLine["level"];
   return {
-    id, raw,
-    time, pid, tid, level,
+    id, raw, plain: clean,
+    time, pid, tid,
+    level: levelStr as LogLine["level"],
     tag: tag.trim(), message,
     pkg: pkgFor(pid),
   };
 }
 
-// ---------------------------------------------------------------------------
-// Severity helpers
-
 const LEVEL_ORDER: LogLine["level"][] = ["F", "E", "W", "I", "D", "V", "?"];
 const LEVEL_LABEL: Record<LogLine["level"], string> = {
-  F: "FATAL", E: "ERROR", W: "WARN", I: "INFO", D: "DEBUG", V: "VERBOSE", "?": "??",
+  F: "FATAL", E: "ERROR", W: "WARN", I: "INFO", D: "DEBUG", V: "VERBOSE", "?": "LOG",
 };
-const LEVEL_COLOR: Record<LogLine["level"], string> = {
-  F: "#ff6b6b", E: "#ff6b6b", W: "#ffb547", I: "#51d88a", D: "#4ea1ff", V: "#5c6370", "?": "#5c6370",
+const LEVEL_RANK: Record<LogLine["level"], number> = {
+  F: 5, E: 4, W: 3, I: 2, D: 1, V: 0, "?": -1,
 };
+
+const SEVERITIES: Array<{ value: MinLevel; label: string }> = [
+  { value: "all", label: "All" },
+  { value: "V", label: "Verbose+" },
+  { value: "D", label: "Debug+" },
+  { value: "I", label: "Info+" },
+  { value: "W", label: "Warn+" },
+  { value: "E", label: "Error+" },
+  { value: "F", label: "Fatal" },
+];
+
+function levelClass(level: LogLine["level"]): string {
+  return "lv-" + (level === "?" ? "U" : level);
+}
+
+function shortTime(time: string): string {
+  if (!time) return "—";
+  return time.replace(/^\d{2}-\d{2}\s+/, "");
+}
+
+function severityLabel(value: MinLevel): string {
+  return SEVERITIES.find((s) => s.value === value)?.label ?? "All";
+}
+
+// ---------------------------------------------------------------------------
+// Highlighting helpers
+
+interface TextPart { text: string; hit: boolean; }
+
+function splitHighlight(text: string, query: string, regexMode: boolean): TextPart[] {
+  const q = query.trim();
+  if (!q) return [{ text, hit: false }];
+  let re: RegExp | null = null;
+  if (regexMode) {
+    try { re = new RegExp(q, "gi"); } catch { re = null; }
+  }
+  if (!re) {
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    re = new RegExp(escaped, "gi");
+  }
+  const parts: TextPart[] = [];
+  let last = 0;
+  let count = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null && count < 200) {
+    if (m[0].length === 0) { re.lastIndex++; continue; }
+    if (m.index > last) parts.push({ text: text.slice(last, m.index), hit: false });
+    parts.push({ text: m[0], hit: true });
+    last = m.index + m[0].length;
+    count++;
+  }
+  if (last < text.length) parts.push({ text: text.slice(last), hit: false });
+  return parts.length ? parts : [{ text, hit: false }];
+}
+
+function MessageText({
+  line, query, regexMode,
+}: { line: LogLine; query: string; regexMode: boolean }): ReactNode {
+  if (!query.trim()) {
+    const spans = parseAnsi(line.message);
+    return spans.map((s, i) => <span key={i} style={s.style}>{s.text}</span>);
+  }
+  const text = stripAnsi(line.message);
+  return splitHighlight(text, query, regexMode).map((p, i) =>
+    p.hit ? <span key={i} className="logcat-hl">{p.text}</span> : <span key={i}>{p.text}</span>,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Download / clipboard helpers
+
+function downloadText(text: string, filename: string): void {
+  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return;
+  } catch {
+    // Clipboard denied — fall back to a hidden textarea.
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch { /* ignore */ }
+  document.body.removeChild(ta);
+}
 
 // ---------------------------------------------------------------------------
 // Component
@@ -175,72 +263,153 @@ type BufferSize = (typeof BUFFER_SIZE_OPTIONS)[number];
 
 export function LogcatPanel({ session }: Props) {
   const { t } = useI18n();
-  // -- state ---------------------------------------------------------------
+
   const [mode, setMode] = useState<Mode>("live");
   const [running, setRunning] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [tagSpec, setTagSpec] = useState("");
   const [historyLines, setHistoryLines] = useState(2000);
-  const [filter, setFilter] = useState<FilterKey>({ kind: "all" });
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [textFilter, setTextFilter] = useState("");
   const [regexMode, setRegexMode] = useState(false);
   const [wrap, setWrap] = useState(false);
-  const [autoScroll, setAutoScroll] = useState(true);
+  const [follow, setFollow] = useState(true);
   const [bufferSize, setBufferSize] = useState<BufferSize>(8000);
-  const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [copied, setCopied] = useState<"line" | "message" | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    try { return localStorage.getItem("webadb.logcat.filtersOpen") !== "0"; } catch { return true; }
+  });
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [atBottom, setAtBottom] = useState(true);
+  const [rev, forceRender] = useState(0);
 
-  // Lines accumulate in a ref so streaming bytes don't trigger React renders
-  // on every chunk. We flush via forceRender in batches.
   const linesRef = useRef<LogLine[]>([]);
+  const pendingRef = useRef<LogLine[]>([]);
   const nextIdRef = useRef(0);
-  const [, forceRender] = useState(0);
-  const outRef = useRef<HTMLDivElement>(null);
   const procRef = useRef<{ kill(): void; stdout: ReadableStream<Uint8Array> } | null>(null);
-
-  // PID → package lookup.
+  const outRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const settingsRef = useRef<HTMLDivElement>(null);
   const pkgCacheRef = useRef<Map<string, string>>(new Map());
   const pkgLookupRunning = useRef(false);
+  const pausedRef = useRef(false);
+  const bufferSizeRef = useRef<BufferSize>(8000);
+  const atBottomRef = useRef(true);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // -- effects -------------------------------------------------------------
+  // -- effects --------------------------------------------------------------
 
   useEffect(() => {
     const el = outRef.current;
     if (!el) return;
     const onScroll = () => {
-      const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
-      // Only update stickiness when autoScroll is enabled — the user has
-      // explicitly opted into manual scrolling otherwise.
-      if (autoScroll) (el as HTMLElement).dataset.atBottom = atBottom ? "1" : "0";
+      const at = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+      atBottomRef.current = at;
+      setAtBottom(at);
     };
-    el.addEventListener("scroll", onScroll);
+    el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
-  }, [autoScroll]);
+  }, []);
 
+  // Keep the tail pinned only when Follow is on AND the user is at the bottom.
   useEffect(() => {
-    if (autoScroll && outRef.current) {
+    if (follow && atBottomRef.current && outRef.current) {
       outRef.current.scrollTop = outRef.current.scrollHeight;
     }
   });
 
-  // Cleanup on unmount or session change.
   useEffect(() => {
     return () => {
       procRef.current?.kill();
       procRef.current = null;
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
     };
   }, [session]);
 
-  // -- helpers -------------------------------------------------------------
+  useEffect(() => {
+    try { localStorage.setItem("webadb.logcat.filtersOpen", filtersOpen ? "1" : "0"); } catch { /* ignore */ }
+  }, [filtersOpen]);
+
+  useEffect(() => {
+    if (!info) return;
+    const id = setTimeout(() => setInfo(null), 5000);
+    return () => clearTimeout(id);
+  }, [info]);
+
+  useEffect(() => {
+    if (!paused) return;
+    const id = setInterval(() => setPendingCount(pendingRef.current.length), 200);
+    return () => clearInterval(id);
+  }, [paused]);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
+        setSettingsOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSettingsOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [settingsOpen]);
+
+  // "/" focuses search when this logcat window is focused / hovered.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable) return;
+      }
+      const panel = panelRef.current;
+      if (!panel) return;
+      const involved =
+        panel.contains(document.activeElement) ||
+        panel.matches(":hover") ||
+        panel.closest(".desktop-window.focused") !== null;
+      if (!involved) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  // -- buffer helpers -------------------------------------------------------
 
   function pkgFor(pid: string): string {
     if (!pid) return "";
     return pkgCacheRef.current.get(pid) ?? "";
   }
 
-  /** Push parsed lines into the buffer. */
-  function ingest(raws: string[]) {
+  function appendLines(out: LogLine[]): void {
+    if (out.length === 0) return;
+    linesRef.current.push(...out);
+    const cap = bufferSizeRef.current;
+    if (linesRef.current.length > cap) {
+      linesRef.current = linesRef.current.slice(-cap);
+    }
+    forceRender((n) => n + 1);
+  }
+
+  /** Push parsed lines into the buffer while not paused. */
+  function ingest(raws: string[]): void {
     if (raws.length === 0) return;
     const out: LogLine[] = [];
     for (const r of raws) {
@@ -248,19 +417,26 @@ export function LogcatPanel({ session }: Props) {
       out.push(parseLine(r, nextIdRef.current++, pkgFor));
     }
     if (out.length === 0) return;
-    linesRef.current.push(...out);
-    // Cap memory: drop oldest beyond bufferSize.
-    if (linesRef.current.length > bufferSize) {
-      linesRef.current = linesRef.current.slice(-bufferSize);
+    if (pausedRef.current) {
+      // Freeze the visible list: buffer new lines separately, bounded by cap.
+      pendingRef.current.push(...out);
+      const cap = bufferSizeRef.current;
+      if (pendingRef.current.length > cap) {
+        pendingRef.current = pendingRef.current.slice(-cap);
+      }
+      return;
     }
-    forceRender((n) => n + 1);
-    if (autoScroll && outRef.current) {
-      outRef.current.scrollTop = outRef.current.scrollHeight;
-    }
+    appendLines(out);
   }
 
-  /** Background lookup: populate PID → package cache. */
-  async function refreshPkgCache() {
+  function flushPending(): void {
+    const pending = pendingRef.current;
+    pendingRef.current = [];
+    setPendingCount(0);
+    if (pending.length > 0) appendLines(pending);
+  }
+
+  async function refreshPkgCache(): Promise<void> {
     if (pkgLookupRunning.current) return;
     pkgLookupRunning.current = true;
     try {
@@ -269,11 +445,15 @@ export function LogcatPanel({ session }: Props) {
       const m = pkgCacheRef.current;
       for (const p of procs) {
         if (!p.pid) continue;
-        const looksLikePkg = p.name.includes(".");
-        if (looksLikePkg) m.set(String(p.pid), p.name);
+        if (p.name.includes(".")) m.set(String(p.pid), p.name);
       }
-      // Re-tag existing lines if any now have a package.
       for (const line of linesRef.current) {
+        if (!line.pkg && line.pid) {
+          const pkg = m.get(line.pid);
+          if (pkg) line.pkg = pkg;
+        }
+      }
+      for (const line of pendingRef.current) {
         if (!line.pkg && line.pid) {
           const pkg = m.get(line.pid);
           if (pkg) line.pkg = pkg;
@@ -281,55 +461,49 @@ export function LogcatPanel({ session }: Props) {
       }
       forceRender((n) => n + 1);
     } catch {
-      // Non-fatal — pkg lookup is best-effort.
+      // Non-fatal — package lookup is best-effort.
     } finally {
       pkgLookupRunning.current = false;
     }
   }
 
-  // -- start / stop --------------------------------------------------------
+  // -- capture actions ------------------------------------------------------
 
-  function clearBuffers() {
+  function clearLines(): void {
     linesRef.current = [];
+    pendingRef.current = [];
     nextIdRef.current = 0;
-    pkgCacheRef.current.clear();
-    setFilter({ kind: "all" });
-    setTextFilter("");
+    pausedRef.current = false;
+    setPaused(false);
+    setPendingCount(0);
+    setSelectedId(null);
+    atBottomRef.current = true;
+    setAtBottom(true);
     forceRender((n) => n + 1);
   }
 
-  async function start() {
+  async function start(): Promise<void> {
+    if (running || starting) return;
     setError(null);
     setInfo(null);
-    clearBuffers();
-    setPaused(false);
+    setSettingsOpen(false);
+    clearLines();
+    setStarting(true);
 
     const client = getAdbClient();
-
-    // The `mode` field controls what `logcat` command we actually run:
-    //   live    — `logcat -v color`         (continuous stream)
-    //   tail    — `logcat -v color -T 1`    (stream from "now" forward)
-    //   history — `logcat -v color -d`      (dump ring buffer & exit)
-    //
-    // For `history` we don't keep the process alive — we let it finish, then
-    // read stdout to completion, ingest, and auto-stop.
     const extraArgs: string[] = [];
     if (mode === "tail") extraArgs.push("-T", "1");
-    if (mode === "history") {
-      extraArgs.push("-d", "-T", String(Math.max(1, historyLines)));
-    }
+    if (mode === "history") extraArgs.push("-d", "-T", String(Math.max(1, historyLines)));
 
     try {
       const proc = await client.startLogcat([
-        "-v",
-        "color",
+        "-v", "color",
         ...extraArgs,
         ...(tagSpec ? ["-s", tagSpec] : []),
       ]);
       procRef.current = proc;
       setRunning(true);
-
-      // Kick off a one-shot package lookup so PIDs resolve to package names.
+      setStarting(false);
       void refreshPkgCache();
 
       const decoder = new TextDecoder("utf-8", { fatal: false });
@@ -344,327 +518,688 @@ export function LogcatPanel({ session }: Props) {
             const text = decoder.decode(value, { stream: true });
             const parts = (carry + text).split("\n");
             carry = parts.pop() ?? "";
-            if (!paused) ingest(parts);
+            ingest(parts);
           }
           if (carry) ingest([carry]);
         } catch {
-          // Stream closed or errored — that's normal on kill/disconnect.
+          // Stream closed or errored — normal on stop/disconnect.
         } finally {
           reader.releaseLock();
         }
-        // For `history`, the process exits naturally once the ring buffer
-        // is drained — flip back to idle so the user can re-run or filter.
-        if (mode === "history") {
+        if (procRef.current === proc) {
           procRef.current = null;
           setRunning(false);
-          setInfo(`Captured ${linesRef.current.length} line(s) from device history.`);
+          if (pausedRef.current) {
+            pausedRef.current = false;
+            setPaused(false);
+            flushPending();
+          }
+          if (mode === "history") {
+            setInfo(t("Captured {0} line(s) from device history.", { 0: linesRef.current.length }));
+          }
         }
       })();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setRunning(false);
+      setStarting(false);
     }
   }
 
-  function stop() {
+  function stop(): void {
     procRef.current?.kill();
     procRef.current = null;
+    if (pausedRef.current) {
+      pausedRef.current = false;
+      setPaused(false);
+      flushPending();
+    }
     setRunning(false);
+    setInfo(t("Stopped."));
   }
 
-  function togglePause() {
-    setPaused((p) => !p);
+  function togglePause(): void {
+    if (pausedRef.current) {
+      pausedRef.current = false;
+      setPaused(false);
+      flushPending();
+    } else {
+      pausedRef.current = true;
+      setPaused(true);
+      setPendingCount(0);
+    }
   }
 
-  function clearAll() {
-    clearBuffers();
+  function clearAll(): void {
+    clearLines();
+    setError(null);
     setInfo(null);
   }
 
-  /** Clear the *device-side* ring buffer (logcat -c). */
-  async function clearDeviceBuffer() {
+  function changeBufferSize(n: BufferSize): void {
+    setBufferSize(n);
+    bufferSizeRef.current = n;
+    let trimmed = false;
+    if (linesRef.current.length > n) {
+      linesRef.current = linesRef.current.slice(-n);
+      trimmed = true;
+    }
+    if (pendingRef.current.length > n) {
+      pendingRef.current = pendingRef.current.slice(-n);
+      setPendingCount(pendingRef.current.length);
+    }
+    if (trimmed) forceRender((x) => x + 1);
+  }
+
+  async function clearDeviceBuffer(): Promise<void> {
+    if (running || starting) return;
+    if (typeof window !== "undefined" && !window.confirm(t("Clear the device logcat buffer? This cannot be undone."))) {
+      return;
+    }
     try {
       await getAdbClient().clearLogcatBuffer();
-      setInfo("Device log buffer cleared.");
+      setInfo(t("Device log buffer cleared."));
+      setSettingsOpen(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   }
 
-  /** Save the currently visible (filtered) lines to a downloadable file. */
-  function exportVisible(visible: LogLine[]) {
+  function exportVisible(visible: LogLine[]): void {
     if (visible.length === 0) return;
     const text = visible.map((l) => l.raw).join("\n") + "\n";
-    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    a.href = url;
-    a.download = `logcat-${stamp}.log`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setInfo(`Exported ${visible.length} line(s).`);
+    downloadText(text, `logcat-${stamp}.log`);
+    setInfo(t("Exported {0} line(s).", { 0: visible.length }));
   }
 
-  async function copyLine(line: LogLine) {
-    try {
-      await navigator.clipboard.writeText(line.raw);
-      setCopiedId(line.id);
-      setTimeout(() => setCopiedId((id) => (id === line.id ? null : id)), 600);
-    } catch {
-      // Clipboard denied — fall back to a hidden textarea.
-      const ta = document.createElement("textarea");
-      ta.value = line.raw;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand("copy"); } catch { /* ignore */ }
-      document.body.removeChild(ta);
+  function saveLine(line: LogLine): void {
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    downloadText(line.raw + "\n", `logcat-line-${stamp}.log`);
+    setInfo(t("Saved 1 line."));
+  }
+
+  function flashCopied(kind: "line" | "message"): void {
+    setCopied(kind);
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = setTimeout(() => setCopied(null), 1200);
+  }
+
+  async function copyLineRaw(line: LogLine): Promise<void> {
+    await copyText(line.raw);
+    flashCopied("line");
+  }
+
+  async function copyLineMessage(line: LogLine): Promise<void> {
+    await copyText(stripAnsi(line.message));
+    flashCopied("message");
+  }
+
+  function resetFilters(): void {
+    setFilters(EMPTY_FILTERS);
+  }
+
+  function toggleFollow(): void {
+    const next = !follow;
+    setFollow(next);
+    if (next) {
+      atBottomRef.current = true;
+      setAtBottom(true);
+      if (outRef.current) outRef.current.scrollTop = outRef.current.scrollHeight;
     }
   }
 
-  // -- filter derivation ---------------------------------------------------
+  function jumpToLatest(): void {
+    if (pausedRef.current) {
+      pausedRef.current = false;
+      setPaused(false);
+      flushPending();
+    }
+    setFollow(true);
+    atBottomRef.current = true;
+    setAtBottom(true);
+    if (outRef.current) outRef.current.scrollTop = outRef.current.scrollHeight;
+  }
 
-  /**
-   * Filter the captured lines. Both running and stopped streams can be
-   * filtered; the filter only affects display, never the underlying capture.
-   */
+  function toggleFilter(key: "tag" | "pid" | "tid" | "pkg", value: string): void {
+    setFilters((prev) => ({
+      ...prev,
+      [key]: prev[key] === value ? null : value,
+    }));
+  }
+
+  function applyLevel(minLevel: MinLevel): void {
+    setFilters((prev) => ({
+      ...prev,
+      minLevel: prev.minLevel === minLevel && minLevel !== "all" ? "all" : minLevel,
+    }));
+  }
+
+  // -- derived values -------------------------------------------------------
+
   const visibleLines = useMemo(() => {
-    const f = filter;
-    const tf = textFilter.trim();
+    const q = textFilter.trim();
     let re: RegExp | null = null;
-    if (tf) {
-      try {
-        re = regexMode ? new RegExp(tf, "i") : null;
-      } catch {
-        re = null;
-      }
+    if (q) {
+      try { re = regexMode ? new RegExp(q, "i") : null; } catch { re = null; }
     }
+    const minRank = filters.minLevel === "all" ? -1 : LEVEL_RANK[filters.minLevel];
+    const qLower = q.toLowerCase();
     return linesRef.current.filter((line) => {
-      if (f.kind === "tag" && line.tag !== f.value) return false;
-      if (f.kind === "pid" && line.pid !== f.value) return false;
-      if (f.kind === "tid" && line.tid !== f.value) return false;
-      if (f.kind === "pkg" && line.pkg !== f.value) return false;
-      if (f.kind === "level" && line.level !== f.value) return false;
-      if (tf) {
-        const hay = line.raw;
+      if (filters.tag && line.tag !== filters.tag) return false;
+      if (filters.pid && line.pid !== filters.pid) return false;
+      if (filters.tid && line.tid !== filters.tid) return false;
+      if (filters.pkg && line.pkg !== filters.pkg) return false;
+      if (minRank >= 0 && LEVEL_RANK[line.level] < minRank) return false;
+      if (q) {
         if (re) {
-          if (!re.test(hay)) return false;
-        } else {
-          if (!hay.toLowerCase().includes(tf.toLowerCase())) return false;
+          if (!re.test(line.plain)) return false;
+        } else if (!line.plain.toLowerCase().includes(qLower)) {
+          return false;
         }
       }
       return true;
     });
-    // We intentionally depend on `linesRef.current.length` (the React-rendered
-    // tick counter) so we recompute when the buffer changes — the ref itself
-    // isn't tracked.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [(linesRef.current as unknown as { length: number }).length, filter, textFilter, regexMode]);
+  }, [rev, filters, textFilter, regexMode]);
 
   const chipUniverse = useMemo(() => {
-    return deriveUniverse(linesRef.current, t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [(linesRef.current as unknown as { length: number }).length, t]);
+    return deriveUniverse(linesRef.current);
+  }, [rev]);
 
-  // -- render --------------------------------------------------------------
+  const selectedLine = useMemo(() => {
+    if (selectedId == null) return null;
+    return visibleLines.find((line) => line.id === selectedId) ?? null;
+  }, [selectedId, visibleLines]);
+
+  useEffect(() => {
+    if (selectedId != null && !selectedLine) setSelectedId(null);
+  }, [selectedId, selectedLine]);
+
+  const activeFilterCount =
+    (filters.tag ? 1 : 0) +
+    (filters.pid ? 1 : 0) +
+    (filters.tid ? 1 : 0) +
+    (filters.pkg ? 1 : 0) +
+    (filters.minLevel !== "all" ? 1 : 0);
+
+  const statusLabel = error
+    ? t("Error")
+    : running
+      ? paused
+        ? t("Paused")
+        : mode === "history"
+          ? t("Loading")
+          : t("Streaming")
+      : starting
+        ? t("Starting…")
+        : linesRef.current.length > 0
+          ? t("Stopped")
+          : t("Idle");
+
+  const statusClass = error
+    ? "is-error"
+    : running
+      ? paused
+        ? "is-paused"
+        : "is-live"
+      : "is-idle";
+
+  const startLabel =
+    mode === "history" ? t("Load history") : mode === "tail" ? t("Tail now") : t("Start live");
+
+  const activeChips: Array<{ key: string; label: string; clear: () => void }> = [];
+  if (filters.tag) {
+    activeChips.push({
+      key: "tag", label: `tag: ${filters.tag}`,
+      clear: () => setFilters((f) => ({ ...f, tag: null })),
+    });
+  }
+  if (filters.pid) {
+    activeChips.push({
+      key: "pid", label: `pid: ${filters.pid}`,
+      clear: () => setFilters((f) => ({ ...f, pid: null })),
+    });
+  }
+  if (filters.tid) {
+    activeChips.push({
+      key: "tid", label: `tid: ${filters.tid}`,
+      clear: () => setFilters((f) => ({ ...f, tid: null })),
+    });
+  }
+  if (filters.pkg) {
+    activeChips.push({
+      key: "pkg", label: filters.pkg,
+      clear: () => setFilters((f) => ({ ...f, pkg: null })),
+    });
+  }
+  if (filters.minLevel !== "all") {
+    activeChips.push({
+      key: "level", label: t(severityLabel(filters.minLevel)),
+      clear: () => setFilters((f) => ({ ...f, minLevel: "all" })),
+    });
+  }
+
+  const showJump = paused && pendingCount > 0 && running
+    ? true
+    : !atBottom && visibleLines.length > 0;
+
+  // -- render ---------------------------------------------------------------
 
   return (
-    <section className="panel">
-      <h2>{t("Logcat")}</h2>
-      <p className="panel-desc">
-        {t("Stream the device log. Choose a capture mode, then filter by tag / process / thread / package / severity using the buttons below. Filters apply to captured data even after stopping.")}</p>
+    <section
+      ref={panelRef}
+      className="panel logcat-shell"
+      aria-label={t("Logcat")}
+    >
+      <div className="logcat-top">
+        <div className="logcat-top-row">
+          <span className={`logcat-status ${statusClass}`} title={statusLabel}>
+            <span className="logcat-status-dot" />
+            {statusLabel}
+          </span>
 
-      {/* Row 1: mode + start / stop / pause / clear */}
-      <div className="row" style={{ marginBottom: 8, gap: 12 }}>
-        <div className="seg-control" role="tablist" aria-label={t("Capture mode")}>
+          <div className="seg-control logcat-mode" role="tablist" aria-label={t("Capture mode")}>
+            {(["live", "tail", "history"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={"seg" + (mode === m ? " active" : "")}
+                onClick={() => !running && !starting && setMode(m)}
+                disabled={running || starting}
+                title={
+                  m === "live"
+                    ? t("Stream live logcat output")
+                    : m === "tail"
+                      ? t("Stream only new lines from now on (-T 1)")
+                      : t("Dump the device's log ring buffer, then stop (-d)")
+                }
+                role="tab"
+                aria-selected={mode === m}
+              >
+                {m === "live" ? t("Live") : m === "tail" ? t("Tail") : t("History")}
+              </button>
+            ))}
+          </div>
+
+          {running ? (
+            <>
+              <button type="button" onClick={togglePause}>
+                {paused ? t("▶ Resume") : t("⏸ Pause")}
+              </button>
+              <button type="button" onClick={stop} className="danger">
+                {t("■ Stop")}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="primary"
+              onClick={() => void start()}
+              disabled={starting}
+            >
+              {starting ? t("Starting…") : startLabel}
+            </button>
+          )}
+
           <button
-            className={"seg" + (mode === "live" ? " active" : "")}
-            onClick={() => !running && setMode("live")}
-            disabled={running}
-            title={t("Stream live logcat output")}
-            role="tab"
-            aria-selected={mode === "live"}
+            type="button"
+            onClick={clearAll}
+            disabled={linesRef.current.length === 0 && pendingRef.current.length === 0 && !running}
+            title={t("Clear captured lines from this window")}
           >
-            {t("Live")}</button>
+            {t("Clear")}
+          </button>
+
+          <span className="logcat-top-spacer" />
+
           <button
-            className={"seg" + (mode === "tail" ? " active" : "")}
-            onClick={() => !running && setMode("tail")}
-            disabled={running}
-            title={t("Stream only new lines from now on (-T 1)")}
-            role="tab"
-            aria-selected={mode === "tail"}
+            type="button"
+            className={"logcat-tool-btn" + (filtersOpen ? " is-active" : "")}
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            title={t("Show or hide filters")}
           >
-            {t("Tail")}</button>
-          <button
-            className={"seg" + (mode === "history" ? " active" : "")}
-            onClick={() => !running && setMode("history")}
-            disabled={running}
-            title={t("Dump the device's log ring buffer, then stop (-d)")}
-            role="tab"
-            aria-selected={mode === "history"}
-          >
-            {t("History")}</button>
+            {t("Filters")}
+            {activeFilterCount > 0 && <span className="logcat-badge">{activeFilterCount}</span>}
+          </button>
+
+          <div className="logcat-settings-wrap" ref={settingsRef}>
+            <button
+              type="button"
+              className={"logcat-tool-btn" + (settingsOpen ? " is-active" : "")}
+              onClick={() => setSettingsOpen((v) => !v)}
+              aria-expanded={settingsOpen}
+              title={t("Capture settings")}
+            >
+              {t("Setup")}
+            </button>
+            {settingsOpen && (
+              <div className="logcat-settings" role="dialog" aria-label={t("Capture settings")}>
+                <div className="logcat-settings-head">
+                  <strong>{t("Capture settings")}</strong>
+                  <button
+                    type="button"
+                    className="logcat-icon-btn"
+                    onClick={() => setSettingsOpen(false)}
+                    aria-label={t("Close")}
+                    title={t("Close")}
+                  >
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                      <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                  </button>
+                </div>
+
+                <label className="logcat-field">
+                  <span>{t("Tag spec")}</span>
+                  <input
+                    value={tagSpec}
+                    onChange={(e) => setTagSpec(e.target.value)}
+                    placeholder="*:E ActivityManager:V"
+                    disabled={running || starting}
+                    spellCheck={false}
+                  />
+                </label>
+                <div className="logcat-field-hint">
+                  {t("Applied when a capture starts. Space-separated tag:level pairs.")}
+                </div>
+
+                <div className="logcat-field-row">
+                  <label className="logcat-field">
+                    <span>{t("Buffer")}</span>
+                    <select
+                      value={bufferSize}
+                      onChange={(e) => changeBufferSize(Number(e.target.value) as BufferSize)}
+                    >
+                      {BUFFER_SIZE_OPTIONS.map((n) => (
+                        <option key={n} value={n}>{n >= 1000 ? `${n / 1000}k` : n}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="logcat-field" style={{ opacity: mode === "history" ? 1 : 0.5 }}>
+                    <span>{t("History lines")}</span>
+                    <input
+                      type="number"
+                      min={50}
+                      max={100000}
+                      step={100}
+                      value={historyLines}
+                      disabled={mode !== "history" || running || starting}
+                      onChange={(e) => setHistoryLines(Math.max(50, Number(e.target.value) || 50))}
+                    />
+                  </label>
+                </div>
+
+                <div className="logcat-settings-actions">
+                  <button
+                    type="button"
+                    className="logcat-danger-link"
+                    onClick={() => void clearDeviceBuffer()}
+                    disabled={running || starting}
+                    title={t("Clear device buffer")}
+                  >
+                    {t("Clear device buffer")}
+                  </button>
+                  <span className="logcat-field-hint">{t("Local window settings")}</span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
-        {!running ? (
-          <button onClick={() => void start()} className="primary">
-            {t("▶ Start")}</button>
-        ) : (
+        <div className="logcat-query-row">
+          <div className="logcat-search">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="M20 20l-3.5-3.5" />
+            </svg>
+            <input
+              ref={searchRef}
+              value={textFilter}
+              onChange={(e) => setTextFilter(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  if (textFilter) setTextFilter("");
+                  else e.currentTarget.blur();
+                }
+              }}
+              placeholder={regexMode ? t("Regex search…") : t("Search logs…")}
+              aria-label={t("Search logs")}
+              spellCheck={false}
+            />
+            {textFilter && (
+              <button
+                type="button"
+                className="logcat-search-clear"
+                onClick={() => setTextFilter("")}
+                aria-label={t("Clear search")}
+                title={t("Clear search")}
+              >
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            className={"logcat-opt" + (regexMode ? " is-active" : "")}
+            onClick={() => setRegexMode((v) => !v)}
+            aria-pressed={regexMode}
+            title={t("Use regular expression matching")}
+          >
+            .*
+          </button>
+          <button
+            type="button"
+            className={"logcat-opt" + (wrap ? " is-active" : "")}
+            onClick={() => setWrap((v) => !v)}
+            aria-pressed={wrap}
+            title={t("Wrap long messages")}
+          >
+            {t("Wrap")}
+          </button>
+          <button
+            type="button"
+            className={"logcat-opt" + (follow ? " is-active" : "")}
+            onClick={toggleFollow}
+            aria-pressed={follow}
+            title={t("Follow new lines automatically")}
+          >
+            {t("Follow")}
+          </button>
+          <button
+            type="button"
+            className="logcat-export"
+            onClick={() => exportVisible(visibleLines)}
+            disabled={visibleLines.length === 0}
+            title={t("Export visible lines as a .log file")}
+          >
+            {t("Export")}
+          </button>
+        </div>
+
+        {error && (
+          <div className="banner error logcat-banner" role="alert">{error}</div>
+        )}
+        {info && !error && (
+          <div className="banner info logcat-banner" role="status">{info}</div>
+        )}
+      </div>
+
+      <div className="logcat-body panel-fill">
+        <aside className={"logcat-side" + (filtersOpen ? "" : " is-hidden")} aria-label={t("Log filters")}>
+          <div className="logcat-side-head">
+            <span>{t("Filters")}</span>
+            {activeFilterCount > 0 && (
+              <button type="button" className="logcat-side-reset" onClick={resetFilters}>
+                {t("Reset")}
+              </button>
+            )}
+          </div>
+          <div className="logcat-side-scroll">
+            <section className="logcat-facet">
+              <div className="logcat-facet-title">{t("Severity")}</div>
+              <div className="logcat-facet-list">
+                {SEVERITIES.map((s) => {
+                  const active = filters.minLevel === s.value;
+                  const count = s.value === "all"
+                    ? chipUniverse.total
+                    : countAtLeast(chipUniverse.levelCounts, s.value);
+                  return (
+                    <button
+                      key={s.value}
+                      type="button"
+                      className={"logcat-facet-item logcat-sev" + (active ? " active" : "")}
+                      onClick={() => applyLevel(s.value)}
+                      aria-pressed={active}
+                    >
+                      <span className={"logcat-sev-dot " + levelClass(s.value === "all" ? "?" : s.value)} />
+                      <span className="logcat-facet-name">{t(s.label)}</span>
+                      <span className="logcat-facet-count">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {chipUniverse.total > 0 && (
+              <>
+                <Facet title={t("Tags")} items={chipUniverse.tags} selected={filters.tag} onSelect={(v) => toggleFilter("tag", v)} />
+                <Facet title={t("Packages")} items={chipUniverse.pkgs} selected={filters.pkg} onSelect={(v) => toggleFilter("pkg", v)} />
+                <Facet title={t("Processes")} items={chipUniverse.pids} selected={filters.pid} prefix="pid" onSelect={(v) => toggleFilter("pid", v)} />
+                <Facet title={t("Threads")} items={chipUniverse.tids} selected={filters.tid} prefix="tid" onSelect={(v) => toggleFilter("tid", v)} />
+              </>
+            )}
+            {chipUniverse.total === 0 && (
+              <div className="logcat-side-empty">{t("Start a capture to populate filters.")}</div>
+            )}
+          </div>
+        </aside>
+
+        <div className="logcat-main">
+          <div className="logcat-active-row">
+            {activeChips.map((chip) => (
+              <span key={chip.key} className="logcat-active-chip">
+                <span>{chip.label}</span>
+                <button
+                  type="button"
+                  onClick={chip.clear}
+                  aria-label={`${t("Remove filter")}: ${chip.label}`}
+                  title={t("Remove filter")}
+                >
+                  <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              </span>
+            ))}
+            {activeChips.length > 0 ? (
+              <button type="button" className="logcat-reset-link" onClick={resetFilters}>{t("Reset")}</button>
+            ) : (
+              <span className="logcat-hint">{t("Click a row to inspect · press / to search")}</span>
+            )}
+          </div>
+
+          <div className="logcat-list-wrap">
+            <div
+              ref={outRef}
+              className={"logcat-list" + (wrap ? " wrap" : "")}
+              role="list"
+              aria-label={t("Log lines")}
+            >
+              <div className="logcat-list-head" role="presentation">
+                <span>{t("Time")}</span>
+                <span>{t("Level")}</span>
+                <span>{t("Tag")}</span>
+                <span>{t("Message")}</span>
+              </div>
+
+              {linesRef.current.length === 0 && !running && !starting && (
+                <div className="logcat-empty">
+                  <strong>{t("No log lines yet.")}</strong>
+                  <span>{t("Choose a capture mode and press Start.")}</span>
+                </div>
+              )}
+              {linesRef.current.length === 0 && (running || starting) && (
+                <div className="logcat-empty">
+                  <strong>{t("Waiting for log lines…")}</strong>
+                  <span>{t("New output will appear here.")}</span>
+                </div>
+              )}
+              {visibleLines.length === 0 && linesRef.current.length > 0 && (
+                <div className="logcat-empty">
+                  <strong>{t("No lines match the current filter.")}</strong>
+                  <span>{t("{0} hidden by filters.", { 0: linesRef.current.length })}</span>
+                  {(activeFilterCount > 0 || textFilter) && (
+                    <button
+                      type="button"
+                      onClick={() => { resetFilters(); setTextFilter(""); }}
+                    >
+                      {t("Reset filters")}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {visibleLines.map((line) => (
+                <LogRow
+                  key={line.id}
+                  line={line}
+                  selected={selectedId === line.id}
+                  query={textFilter}
+                  regexMode={regexMode}
+                  onClick={() => setSelectedId((prev) => (prev === line.id ? null : line.id))}
+                />
+              ))}
+            </div>
+
+            {showJump && (
+              <button
+                type="button"
+                className="logcat-jump"
+                onClick={jumpToLatest}
+              >
+                {paused && pendingCount > 0
+                  ? t("{0} buffered · Resume", { 0: pendingCount })
+                  : t("Jump to latest ↓")}
+              </button>
+            )}
+          </div>
+
+          {selectedLine && (
+            <LogDetail
+              line={selectedLine}
+              copied={copied}
+              onClose={() => setSelectedId(null)}
+              onCopyRaw={() => void copyLineRaw(selectedLine)}
+              onCopyMessage={() => void copyLineMessage(selectedLine)}
+              onSave={() => saveLine(selectedLine)}
+              onFilterTag={selectedLine.tag ? () => toggleFilter("tag", selectedLine.tag) : undefined}
+              onFilterPkg={selectedLine.pkg ? () => toggleFilter("pkg", selectedLine.pkg) : undefined}
+              onFilterPid={selectedLine.pid ? () => toggleFilter("pid", selectedLine.pid) : undefined}
+              onFilterTid={selectedLine.tid ? () => toggleFilter("tid", selectedLine.tid) : undefined}
+            />
+          )}
+        </div>
+      </div>
+
+      <div className="logcat-footer">
+        <span>
+          {t("Showing {0} of {1} lines", { 0: visibleLines.length, 1: linesRef.current.length })}
+        </span>
+        <span className="logcat-footer-sep">·</span>
+        <span>{t("Buffer {0}/{1}", { 0: linesRef.current.length, 1: bufferSize })}</span>
+        {(paused || pendingCount > 0) && running && (
           <>
-            <button onClick={togglePause}>
-              {(paused ? t("▶ Resume") : t("⏸ Pause"))}
-            </button>
-            <button onClick={stop} className="danger">
-              {t("■ Stop")}</button>
+            <span className="logcat-footer-sep">·</span>
+            <span className="logcat-footer-paused">
+              {t("Paused · {0} buffered", { 0: pendingCount })}
+            </span>
           </>
         )}
-        <button onClick={clearAll} disabled={running && !paused}>
-          {t("✕ Clear")}</button>
-        <button onClick={() => void clearDeviceBuffer()} disabled={running}>
-          {t("⚠ Clear device")}</button>
-      </div>
-
-      {/* Row 1.5: tag spec + buffer size */}
-      <div className="row" style={{ marginBottom: 8, gap: 12 }}>
-        <input
-          value={tagSpec}
-          onChange={(e) => setTagSpec(e.target.value)}
-          placeholder={t("tag spec (e.g. *:E MyTag:V) — applied at start")}
-          disabled={running}
-          style={{ flex: 1, minWidth: 200, fontFamily: "var(--mono)" }}
-        />
-        <label className="row-label">
-          {t("Buffer")}<select
-            value={bufferSize}
-            onChange={(e) => setBufferSize(Number(e.target.value) as BufferSize)}
-            disabled={running}
-            className="num-input"
-            style={{ fontFamily: "var(--mono)" }}
-          >
-            {BUFFER_SIZE_OPTIONS.map((n) => (
-              <option key={n} value={n}>
-                {n >= 1000 ? `${n / 1000}k` : n}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label
-          className="row-label"
-          style={{
-            opacity: mode === "history" ? 1 : 0.4,
-            pointerEvents: mode === "history" ? "auto" : "none",
-          }}
-          title={t("How many recent lines to dump in History mode")}
-        >
-          {t("Lines")}<input
-            type="number"
-            min={50}
-            max={100000}
-            step={100}
-            value={historyLines}
-            disabled={mode !== "history" || running}
-            onChange={(e) =>
-              setHistoryLines(Math.max(50, Number(e.target.value) || 50))
-            }
-            className="num-input"
-            style={{ width: 90, fontFamily: "var(--mono)" }}
-          />
-        </label>
-      </div>
-
-      {error && (
-        <div className="banner error" style={{ margin: "0 0 12px" }}>
-          {error}
-        </div>
-      )}
-      {info && !error && (
-        <div className="banner info" style={{ margin: "0 0 12px" }}>
-          {info}
-        </div>
-      )}
-
-      {/* Row 2: filter chips */}
-      <FilterBar filter={filter} onChange={setFilter} universe={chipUniverse} />
-
-      {/* Row 3: free-text search + view options */}
-      <div className="row" style={{ marginBottom: 10, gap: 12 }}>
-        <input
-          value={textFilter}
-          onChange={(e) => setTextFilter(e.target.value)}
-          placeholder={
-            (regexMode ? t("regex (case-insensitive)") : t("Filter message text…"))
-          }
-          style={{ flex: 1, minWidth: 200, fontFamily: "var(--mono)" }}
-        />
-        <label className="row-label">
-          <input
-            type="checkbox"
-            checked={regexMode}
-            onChange={(e) => setRegexMode(e.target.checked)}
-          />
-          regex
-        </label>
-        <label className="row-label">
-          <input
-            type="checkbox"
-            checked={wrap}
-            onChange={(e) => setWrap(e.target.checked)}
-          />
-          wrap
-        </label>
-        <label className="row-label">
-          <input
-            type="checkbox"
-            checked={autoScroll}
-            onChange={(e) => setAutoScroll(e.target.checked)}
-          />
-          {t("auto-scroll")}</label>
-        <button
-          onClick={() => exportVisible(visibleLines)}
-          disabled={visibleLines.length === 0}
-        >
-          {t("⤓ Export")}</button>
-      </div>
-
-      {/* Output */}
-      <div
-        ref={outRef}
-        className="shell-output"
-        style={{
-          minHeight: 360,
-          maxHeight: 600,
-          whiteSpace: wrap ? "pre-wrap" : "pre",
-        }}
-      >
-        {linesRef.current.length === 0 && !running && (
-          <div className="muted">{t("Press Start to begin streaming.")}</div>
-        )}
-        {linesRef.current.length === 0 && running && (
-          <div className="muted">{t("Waiting for log lines…")}</div>
-        )}
-        {visibleLines.map((line) => (
-          <LogRow
-            key={line.id}
-            line={line}
-            hlText={textFilter && !regexMode ? textFilter.trim() : ""}
-            copied={copiedId === line.id}
-            onClick={() => void copyLine(line)}
-          />
-        ))}
-        {visibleLines.length === 0 && linesRef.current.length > 0 && (
-          <div className="muted">
-            {t("No lines match the current filter ({0} hidden).", { 0: linesRef.current.length })}</div>
-        )}
-      </div>
-
-      <div className="muted" style={{ marginTop: 8, fontSize: 12 }}>
-        {t("{0} of {1} line{2?}", { 0: visibleLines.length, 1: linesRef.current.length, 2: linesRef.current.length === 1 ? "" : "s" })}
-        {paused && running && (
-          <> {t("· paused (new lines are being discarded)")}</>
+        {running && follow && atBottom && (
+          <span className="logcat-footer-follow">{t("Following live tail")}</span>
         )}
       </div>
     </section>
@@ -672,78 +1207,46 @@ export function LogcatPanel({ session }: Props) {
 }
 
 // ---------------------------------------------------------------------------
-// Filter bar
+// Facet sidebar section
 
-function FilterBar({
-  filter,
-  onChange,
-  universe,
+function Facet({
+  title, items, selected, prefix, onSelect,
 }: {
-  filter: FilterKey;
-  onChange: (f: FilterKey) => void;
-  universe: ReturnType<typeof deriveUniverse>;
+  title: string;
+  items: FacetItem[];
+  selected: string | null;
+  prefix?: string;
+  onSelect: (value: string) => void;
 }) {
-  const sections: Array<{
-    label: string;
-    chipKind: FilterKey["kind"];
-    items: Array<{ value: string; label: string; sub?: string }>;
-  }> = [
-    { label: "Tag", chipKind: "tag", items: universe.tags },
-    { label: "Process (PID)", chipKind: "pid", items: universe.pids },
-    { label: "Thread (TID)", chipKind: "tid", items: universe.tids },
-    { label: "Package", chipKind: "pkg", items: universe.pkgs },
-    { label: "Level", chipKind: "level", items: universe.levels },
-  ];
-
+  const list = selected && !items.some((it) => it.value === selected)
+    ? [{ value: selected, count: 0 }, ...items]
+    : items;
+  if (list.length === 0) return null;
   return (
-    <div className="filter-bar" style={{ marginBottom: 10 }}>
-      <button
-        className={"chip" + (filter.kind === "all" ? " active" : "")}
-        onClick={() => onChange({ kind: "all" })}
-      >
-        <Trans id="All{0}" values={{ 0: <span className="chip-count">{universe.totalCount}</span> }} />
-      </button>
-
-      {sections.map((sec) => {
-        const active =
-          filter.kind === sec.chipKind
-            ? (filter as { kind: string; value: string }).value
-            : null;
-        return (
-          <div key={sec.chipKind} className="chip-section">
-            <span className="chip-label">{sec.label}</span>
-            {sec.items.length === 0 && <span className="chip-empty">—</span>}
-            {sec.items.map((it) => {
-              const isActive = active === it.value;
-              return (
-                <button
-                  key={`${sec.chipKind}:${it.value}`}
-                  className={
-                    "chip" +
-                    (isActive ? " active" : "") +
-                    (sec.chipKind === "level" ? " level-chip" : "")
-                  }
-                  onClick={() =>
-                    onChange({
-                      kind: sec.chipKind as FilterKey["kind"],
-                      value: it.value,
-                    } as FilterKey)
-                  }
-                  style={
-                    sec.chipKind === "level"
-                      ? { borderColor: LEVEL_COLOR[it.value as LogLine["level"]] }
-                      : undefined
-                  }
-                >
-                  {it.label}
-                  {it.sub && <span className="chip-count">{it.sub}</span>}
-                </button>
-              );
-            })}
-          </div>
-        );
-      })}
-    </div>
+    <section className="logcat-facet">
+      <div className="logcat-facet-title">{title}</div>
+      <div className="logcat-facet-list">
+        {list.map((it) => {
+          const active = selected === it.value;
+          return (
+            <button
+              key={it.value}
+              type="button"
+              className={"logcat-facet-item" + (active ? " active" : "")}
+              onClick={() => onSelect(it.value)}
+              aria-pressed={active}
+              title={it.value}
+            >
+              <span className="logcat-facet-name">
+                {prefix ? <span className="logcat-facet-prefix">{prefix} </span> : null}
+                {it.value}
+              </span>
+              <span className="logcat-facet-count">{it.count}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -751,147 +1254,178 @@ function FilterBar({
 // Row
 
 function LogRow({
-  line,
-  hlText,
-  copied,
-  onClick,
+  line, selected, query, regexMode, onClick,
 }: {
   line: LogLine;
-  hlText: string;
-  copied: boolean;
+  selected: boolean;
+  query: string;
+  regexMode: boolean;
   onClick: () => void;
 }) {
   const { t } = useI18n();
   return (
     <div
-      className={"log-row" + (copied ? " copied" : "")}
+      className={
+        "logcat-row " + levelClass(line.level) + (selected ? " selected" : "")
+      }
+      role="button"
+      tabIndex={0}
+      aria-pressed={selected}
       onClick={onClick}
-      title={t("Click to copy this line")}
-      style={{
-        fontFamily: "var(--mono)",
-        fontSize: 12,
-        display: "grid",
-        gridTemplateColumns: "auto auto auto auto 1fr",
-        columnGap: 8,
-        alignItems: "baseline",
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick();
+        }
       }}
+      title={t("Click to inspect")}
     >
-      <span style={{ color: "#5c6370" }}>{line.time || "··"}</span>
-      <span
-        style={{
-          color: LEVEL_COLOR[line.level],
-          fontWeight: "bold",
-          minWidth: 28,
-        }}
-      >
-        {t(LEVEL_LABEL[line.level])}
+      <span className="logcat-time" title={line.time || undefined}>{shortTime(line.time)}</span>
+      <span className="logcat-level">{t(LEVEL_LABEL[line.level])}</span>
+      <span className="logcat-tag" title={line.tag || undefined}>{line.tag || "—"}</span>
+      <span className="logcat-msg">
+        <MessageText line={line} query={query} regexMode={regexMode} />
       </span>
-      <span
-        style={{ color: "#4ea1ff" }}
-        title={line.pkg ? `${line.pkg} (${line.pid})` : `pid ${line.pid}`}
-      >
-        {line.pkg || line.pid || "··"}
-      </span>
-      <span style={{ color: "#c678dd" }}>{line.tid || "··"}</span>
-      <HighlightedText line={line} hlText={hlText} />
     </div>
   );
 }
 
-function HighlightedText({ line, hlText }: { line: LogLine; hlText: string }) {
-  const spans = parseAnsi(line.raw);
-  // If we have a plain-text highlight, split the raw line on case-insensitive
-  // matches and wrap each occurrence in <span class="log-hl">. We disable
-  // highlighting when the user is in regex mode (the regex itself controls
-  // what's kept; highlighting every char class match is noisy).
-  if (hlText) {
-    const re = new RegExp(
-      `(${hlText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`,
-      "ig",
-    );
-    if (re.test(line.raw)) {
-      re.lastIndex = 0;
-      const parts = line.raw.split(re);
-      return (
-        <>
-          {parts.map((p, i) =>
-            i % 2 === 1 ? (
-              <span key={i} className="log-hl">
-                {p}
-              </span>
-            ) : (
-              <span key={i}>{p}</span>
-            ),
-          )}
-        </>
-      );
-    }
-  }
-  // Fallback: render ANSI spans + a parsed tag/message breakdown.
+// ---------------------------------------------------------------------------
+// Selected line detail drawer
+
+function LogDetail({
+  line, copied, onClose, onCopyRaw, onCopyMessage, onSave,
+  onFilterTag, onFilterPkg, onFilterPid, onFilterTid,
+}: {
+  line: LogLine;
+  copied: "line" | "message" | null;
+  onClose: () => void;
+  onCopyRaw: () => void;
+  onCopyMessage: () => void;
+  onSave: () => void;
+  onFilterTag?: () => void;
+  onFilterPkg?: () => void;
+  onFilterPid?: () => void;
+  onFilterTid?: () => void;
+}) {
+  const { t } = useI18n();
   return (
-    <>
-      {spans.map((s, j) => (
-        <span key={j} style={s.style}>
-          {s.text}
-        </span>
-      ))}
-      {spans.length <= 1 && (
-        <>
-          <span style={{ color: "#51d88a" }}>{line.tag || "··"}</span>
-          <span style={{ color: "#e6ebf5" }}>: {line.message}</span>
-        </>
+    <section className="logcat-detail" aria-label={t("Selected log line")}>
+      <div className="logcat-detail-head">
+        <span className={"logcat-level " + levelClass(line.level)}>{t(LEVEL_LABEL[line.level])}</span>
+        <span className="logcat-detail-tag">{line.tag || "—"}</span>
+        <span className="logcat-detail-time">{line.time || "—"}</span>
+        <button
+          type="button"
+          className="logcat-icon-btn logcat-detail-close"
+          onClick={onClose}
+          aria-label={t("Close details")}
+          title={t("Close details")}
+        >
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+
+      {(onFilterTag || onFilterPkg || onFilterPid || onFilterTid) && (
+        <div className="logcat-detail-meta">
+          {onFilterTag && (
+            <button type="button" onClick={onFilterTag} title={t("Filter by this tag")}>
+              tag: {line.tag}
+            </button>
+          )}
+          {onFilterPkg && (
+            <button type="button" onClick={onFilterPkg} title={t("Filter by this package")}>
+              pkg: {line.pkg}
+            </button>
+          )}
+          {onFilterPid && (
+            <button type="button" onClick={onFilterPid} title={t("Filter by this process")}>
+              pid: {line.pid}
+            </button>
+          )}
+          {onFilterTid && (
+            <button type="button" onClick={onFilterTid} title={t("Filter by this thread")}>
+              tid: {line.tid}
+            </button>
+          )}
+        </div>
       )}
-    </>
+
+      <pre className="logcat-detail-raw">{line.plain}</pre>
+
+      <div className="logcat-detail-actions">
+        <button type="button" onClick={onCopyRaw}>
+          {copied === "line" ? t("✓ Copied") : t("Copy raw")}
+        </button>
+        <button type="button" onClick={onCopyMessage}>
+          {copied === "message" ? t("✓ Copied") : t("Copy message")}
+        </button>
+        <button type="button" onClick={onSave}>{t("Save line")}</button>
+      </div>
+    </section>
   );
 }
 
 // ---------------------------------------------------------------------------
 // Universe
 
-interface ChipUniverse {
-  totalCount: number;
-  tags: Array<{ value: string; label: string; sub?: string }>;
-  pids: Array<{ value: string; label: string; sub?: string }>;
-  tids: Array<{ value: string; label: string; sub?: string }>;
-  pkgs: Array<{ value: string; label: string; sub?: string }>;
-  levels: Array<{ value: string; label: string; sub?: string }>;
+interface FacetItem {
+  value: string;
+  count: number;
 }
 
-function deriveUniverse(
-  lines: LogLine[],
-  t: (key: string) => string,
-): ChipUniverse {
+interface ChipUniverse {
+  total: number;
+  tags: FacetItem[];
+  pids: FacetItem[];
+  tids: FacetItem[];
+  pkgs: FacetItem[];
+  levelCounts: Record<LogLine["level"], number>;
+}
+
+function countAtLeast(counts: Record<LogLine["level"], number>, minLevel: MinLevel): number {
+  const minRank = LevelRankMap[minLevel];
+  let total = 0;
+  for (const lv of LEVEL_ORDER) {
+    if (LEVEL_RANK[lv] >= minRank) total += counts[lv] ?? 0;
+  }
+  return total;
+}
+
+const LevelRankMap: Record<MinLevel, number> = {
+  all: -1, V: 0, D: 1, I: 2, W: 3, E: 4, F: 5,
+};
+
+function deriveUniverse(lines: LogLine[]): ChipUniverse {
   const tagCounts = new Map<string, number>();
   const pidCounts = new Map<string, number>();
   const tidCounts = new Map<string, number>();
   const pkgCounts = new Map<string, number>();
-  const levelCounts = new Map<LogLine["level"], number>();
+  const levelCounts: Record<LogLine["level"], number> = {
+    V: 0, D: 0, I: 0, W: 0, E: 0, F: 0, "?": 0,
+  };
   let total = 0;
   for (const l of lines) {
     total++;
+    levelCounts[l.level]++;
     if (l.tag) tagCounts.set(l.tag, (tagCounts.get(l.tag) ?? 0) + 1);
     if (l.pid) pidCounts.set(l.pid, (pidCounts.get(l.pid) ?? 0) + 1);
     if (l.tid) tidCounts.set(l.tid, (tidCounts.get(l.tid) ?? 0) + 1);
     if (l.pkg) pkgCounts.set(l.pkg, (pkgCounts.get(l.pkg) ?? 0) + 1);
-    levelCounts.set(l.level, (levelCounts.get(l.level) ?? 0) + 1);
   }
-  const top = <T,>(m: Map<T, number>, n: number): Array<[T, number]> =>
-    [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
-
+  const top = (m: Map<string, number>, n: number): FacetItem[] =>
+    [...m.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, n)
+      .map(([value, count]) => ({ value, count }));
   return {
-    totalCount: total,
-    tags: top(tagCounts, 12).map(([k, c]) => ({ value: k, label: k, sub: String(c) })),
-    pids: top(pidCounts, 8).map(([k, c]) => ({
-      value: k, label: `pid ${k}`, sub: String(c),
-    })),
-    tids: top(tidCounts, 8).map(([k, c]) => ({
-      value: k, label: `tid ${k}`, sub: String(c),
-    })),
-    pkgs: top(pkgCounts, 8).map(([k, c]) => ({ value: k, label: k, sub: String(c) })),
-    levels: LEVEL_ORDER
-      .filter((lv) => (levelCounts.get(lv) ?? 0) > 0)
-      .map((lv) => ({
-        value: lv, label: t(LEVEL_LABEL[lv]), sub: String(levelCounts.get(lv) ?? 0),
-      })),
+    total,
+    tags: top(tagCounts, 30),
+    pids: top(pidCounts, 12),
+    tids: top(tidCounts, 12),
+    pkgs: top(pkgCounts, 12),
+    levelCounts,
   };
 }
