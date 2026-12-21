@@ -6217,8 +6217,9 @@ button.danger:hover {
 }
 .screencast-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px 12px;
   padding: 8px 12px;
   background: rgba(0, 0, 0, 0.85);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -6254,6 +6255,47 @@ button.danger:hover {
 .screencast-btn-stop:hover {
   background: rgba(255, 80, 80, 1);
 }
+.screencast-btn-ctrl,
+.screencast-btn-pick,
+.screencast-btn-mode {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.screencast-btn-ctrl:hover,
+.screencast-btn-pick:hover:not(:disabled),
+.screencast-btn-mode:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+}
+.screencast-btn-mode {
+  margin-left: auto;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 11px;
+}
+.screencast-btn-ctrl:disabled,
+.screencast-btn-pick:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.screencast-logs {
+  max-height: 140px;
+  overflow: auto;
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  background: rgba(10, 10, 10, 0.96);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.75);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.screencast-logs-empty {
+  color: rgba(255, 255, 255, 0.45);
+}
+.screencast-log-line {
+  padding: 1px 0;
+}
 .screencast-stats {
   font-family: var(--mono);
   color: rgba(255, 255, 255, 0.7);
@@ -6281,6 +6323,13 @@ button.danger:hover {
   /* Don't let the browser treat the canvas as a draggable image */
   user-select: none;
   -webkit-user-drag: none;
+}
+.screencast-canvas:focus {
+  outline: none;
+}
+.screencast-canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .screencast-overlay {
   position: absolute;

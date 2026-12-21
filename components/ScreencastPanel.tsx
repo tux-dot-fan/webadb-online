@@ -38,6 +38,18 @@ import {
   type PipelineHandle,
 } from "@/lib/screencast/pipeline";
 import type { ProgressKind } from "@/lib/screencast/types";
+import {
+  startScrcpy,
+  type ScrcpyHandle,
+  type ScrcpyProgressKind,
+} from "@/lib/scrcpy/pipeline";
+import {
+  ScrcpyCanvasInput,
+  injectKeyTap,
+  keyCodeForKeyboardKey,
+  AndroidKeyCode,
+  AndroidKeyEventAction,
+} from "@/lib/scrcpy/input";
 import { listInstalledPackages, launchPackage } from "@/lib/screencast/apps";
 import { useI18n } from "@/lib/i18n/provider";
 import { Trans } from "@/lib/i18n/trans";
@@ -46,12 +58,15 @@ import { Trans } from "@/lib/i18n/trans";
 const KEYCODE_HOME = 3;
 const KEYCODE_BACK = 4;
 
+type CaptureMode = "scrcpy" | "legacy";
+type PanelProgressKind = ProgressKind | ScrcpyProgressKind;
+
 function approxPpi(): number {
   return 440;
 }
 
 /** Human-readable label for each progress step. */
-const PROGRESS_LABELS: Record<ProgressKind, string> = {
+const PROGRESS_LABELS: Record<PanelProgressKind, string> = {
   spawning: "Spawning screenrecord on the device",
   "screenrecord-started": "Device screenrecord started",
   "first-chunk": "Receiving H.264 bytes",
@@ -60,13 +75,40 @@ const PROGRESS_LABELS: Record<ProgressKind, string> = {
   "init": "Init segment appended to decoder",
   "first-frame": "First frame decoded",
   playing: "Playing",
+  "fetching-server": "Fetching scrcpy server",
+  "pushing-server": "Pushing server to the device",
+  "starting-server": "Starting scrcpy server",
+  "video-config": "Received video configuration",
 };
+
+const LEGACY_STEPS: ProgressKind[] = [
+  "spawning",
+  "screenrecord-started",
+  "first-chunk",
+  "config-parsed",
+  "init-sent",
+  "init",
+  "first-frame",
+  "playing",
+];
+
+const SCRCPY_STEPS: ScrcpyProgressKind[] = [
+  "fetching-server",
+  "pushing-server",
+  "starting-server",
+  "video-config",
+  "first-frame",
+  "playing",
+];
 
 export function ScreencastPanel({ session }: AppProps) {
   const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pipelineRef = useRef<PipelineHandle | null>(null);
+  const scrcpyRef = useRef<ScrcpyHandle | null>(null);
+  const scrcpyInputRef = useRef<ScrcpyCanvasInput | null>(null);
   const screenSizeRef = useRef<{ width: number; height: number } | null>(null);
   const dragRef = useRef<{
     active: boolean;
@@ -82,12 +124,13 @@ export function ScreencastPanel({ session }: AppProps) {
   >("idle");
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [stats, setStats] = useState<{
-    bitrate: number;
+    bitrate?: number;
     width: number;
     height: number;
+    fps?: number;
   } | null>(null);
   const [progress, setProgress] = useState<{
-    step: ProgressKind;
+    step: PanelProgressKind;
     detail?: string;
     /** ms since the user clicked Start. Lets the user see "stuck
      *  for 4 s" without having to count. */
@@ -99,17 +142,34 @@ export function ScreencastPanel({ session }: AppProps) {
   const [pickerResults, setPickerResults] = useState<string[]>([]);
   const [pickerLoading, setPickerLoading] = useState(false);
   const [pickerLaunching, setPickerLaunching] = useState<string | null>(null);
+  /** User-selected capture engine; scrcpy is the default. */
+  const [captureMode, setCaptureMode] = useState<CaptureMode>("scrcpy");
+  /** Engine actually running (or last run). */
+  const [activeMode, setActiveMode] = useState<CaptureMode>("scrcpy");
+  const [logs, setLogs] = useState<string[]>([]);
+  const [showLogs, setShowLogs] = useState(false);
+  const [screenOn, setScreenOn] = useState(true);
 
-  // ── Start the pipeline (no app pre-launch) ─────────────────────────────
-  const startStreaming = useCallback(async () => {
+  // Browsers without WebCodecs can still use the legacy screenrecord path.
+  useEffect(() => {
+    if (typeof VideoDecoder === "undefined") {
+      setCaptureMode("legacy");
+    }
+  }, []);
+
+  // ── Legacy pipeline (screenrecord + MSE, no WebCodecs needed) ───────────
+  const startLegacyStreaming = useCallback(async () => {
     if (pipelineRef.current) return;
     if (!session) return;
     const video = videoRef.current;
     const container = containerRef.current;
     if (!video || !container) return;
 
+    setActiveMode("legacy");
     setStatus("starting");
     setErrorMsg("");
+    setLogs([]);
+    setShowLogs(false);
     setProgress({ step: "spawning", elapsedMs: 0 });
     const startTime = performance.now();
 
@@ -167,6 +227,102 @@ export function ScreencastPanel({ session }: AppProps) {
     }
   }, [session]);
 
+  // ── Scrcpy pipeline (low latency, WebCodecs) ────────────────────────────
+  const startScrcpyStreaming = useCallback(async () => {
+    if (scrcpyRef.current) return;
+    if (!session) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    setActiveMode("scrcpy");
+    setStatus("starting");
+    setErrorMsg("");
+    setLogs([]);
+    setShowLogs(false);
+    setScreenOn(true);
+    setStats(null);
+    setProgress({ step: "fetching-server", elapsedMs: 0 });
+    const startTime = performance.now();
+    let failed = false;
+
+    try {
+      const handle = await startScrcpy(session, {
+        canvas,
+        onProgress: (kind, detail) => {
+          setProgress({
+            step: kind,
+            detail,
+            elapsedMs: performance.now() - startTime,
+          });
+        },
+        onLog: (line) => {
+          setLogs((prev) => [...prev.slice(-199), line]);
+        },
+        onError: (msg) => {
+          failed = true;
+          // If the stream dies after the handle was installed, stop it and
+          // clear the ref so Quick Capture is usable again. Without this the
+          // panel shows the error overlay but startStreaming() returns early
+          // because scrcpyRef.current is still set.
+          const current = scrcpyRef.current;
+          if (current) {
+            scrcpyRef.current = null;
+            scrcpyInputRef.current = null;
+            void current.stop();
+          }
+          setStatus("error");
+          setErrorMsg(msg);
+          setProgress(null);
+        },
+        onReady: () => {
+          setStatus("running");
+          setProgress(null);
+        },
+        onSize: (width, height) => {
+          setStats((prev) => ({
+            bitrate: 8_000_000,
+            ...prev,
+            width,
+            height,
+          }));
+        },
+      });
+      if (failed) {
+        void handle.stop();
+        return;
+      }
+      scrcpyRef.current = handle;
+      scrcpyInputRef.current = new ScrcpyCanvasInput(
+        handle.controller,
+        canvas,
+        () => ({ width: handle.width, height: handle.height }),
+      );
+      setStats((prev) => ({
+        bitrate: 8_000_000,
+        ...prev,
+        width: handle.width || prev?.width || 0,
+        height: handle.height || prev?.height || 0,
+      }));
+    } catch (e) {
+      setStatus("error");
+      setErrorMsg(e instanceof Error ? e.message : String(e));
+      setProgress(null);
+    }
+  }, [session]);
+
+  // ── Start the selected pipeline (no app pre-launch) ─────────────────────
+  const startStreaming = useCallback(async () => {
+    if (pipelineRef.current || scrcpyRef.current) return;
+    if (!session) return;
+    const useScrcpy =
+      captureMode === "scrcpy" && typeof VideoDecoder !== "undefined";
+    if (useScrcpy) {
+      await startScrcpyStreaming();
+    } else {
+      await startLegacyStreaming();
+    }
+  }, [session, captureMode, startScrcpyStreaming, startLegacyStreaming]);
+
   // ── Start the pipeline after launching a specific app ──────────────────
   const startAfterLaunch = useCallback(
     async (packageName: string) => {
@@ -218,11 +374,18 @@ export function ScreencastPanel({ session }: AppProps) {
   }, [session]);
 
   const stop = useCallback(() => {
+    const sc = scrcpyRef.current;
+    if (sc) {
+      scrcpyRef.current = null;
+      scrcpyInputRef.current = null;
+      void sc.stop();
+    }
     pipelineRef.current?.stop();
     pipelineRef.current = null;
     setStatus("stopped");
     setStats(null);
     setProgress(null);
+    setScreenOn(true);
   }, []);
 
   // ── Fuzzy-filter the picker as the user types ──────────────────────────
@@ -314,8 +477,30 @@ export function ScreencastPanel({ session }: AppProps) {
     return () => {
       pipelineRef.current?.stop();
       pipelineRef.current = null;
+      const sc = scrcpyRef.current;
+      scrcpyRef.current = null;
+      scrcpyInputRef.current = null;
+      if (sc) void sc.stop();
     };
-  }, []);
+  }, [session]);
+
+  // Live FPS readout for scrcpy (decoder counters are cumulative).
+  useEffect(() => {
+    if (status !== "running" || activeMode !== "scrcpy") return;
+    const count = () => {
+      const h = scrcpyRef.current;
+      if (!h) return 0;
+      return h.framesDisplayed || h.framesDecoded;
+    };
+    let last = count();
+    const id = setInterval(() => {
+      const cur = count();
+      const fps = Math.max(0, cur - last);
+      last = cur;
+      setStats((prev) => (prev ? { ...prev, fps } : prev));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [status, activeMode]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLVideoElement>) => {
     e.preventDefault();
@@ -389,6 +574,105 @@ export function ScreencastPanel({ session }: AppProps) {
     e.preventDefault();
   };
 
+  // ── Scrcpy pointer / wheel / keyboard ──────────────────────────────────
+  const scrcpyPointer = (e: React.PointerEvent) => ({
+    pointerId: e.pointerId,
+    pointerType: e.pointerType,
+    pressure: e.pressure,
+    buttons: e.buttons,
+    button: e.button,
+    clientX: e.clientX,
+    clientY: e.clientY,
+  });
+
+  const onScrcpyPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    e.currentTarget.focus();
+    scrcpyInputRef.current?.pointerDown(scrcpyPointer(e));
+  };
+
+  const onScrcpyPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    scrcpyInputRef.current?.pointerMove(scrcpyPointer(e));
+  };
+
+  const onScrcpyPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    scrcpyInputRef.current?.pointerUp(scrcpyPointer(e));
+  };
+
+  const onScrcpyPointerCancel = (
+    e: React.PointerEvent<HTMLCanvasElement>,
+  ) => {
+    scrcpyInputRef.current?.pointerCancel(scrcpyPointer(e));
+  };
+
+  const onScrcpyWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    scrcpyInputRef.current?.wheel({
+      clientX: e.clientX,
+      clientY: e.clientY,
+      deltaX: e.deltaX,
+      deltaY: e.deltaY,
+    });
+  };
+
+  const onScrcpyKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    const handle = scrcpyRef.current;
+    if (!handle) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    const keyCode = keyCodeForKeyboardKey(e.key);
+    if (keyCode !== null) {
+      e.preventDefault();
+      void injectKeyTap(handle.controller, keyCode);
+      return;
+    }
+    if (e.key.length === 1) {
+      e.preventDefault();
+      void handle.controller.injectText(e.key).catch(() => {
+        /* control stream closed */
+      });
+    }
+  };
+
+  const sendBack = () => {
+    const controller = scrcpyRef.current?.controller;
+    if (!controller) return;
+    void controller
+      .backOrScreenOn(AndroidKeyEventAction.Down)
+      .then(() => controller.backOrScreenOn(AndroidKeyEventAction.Up))
+      .catch(() => {
+        /* ignore */
+      });
+  };
+
+  const sendHome = () => {
+    const controller = scrcpyRef.current?.controller;
+    if (!controller) return;
+    void injectKeyTap(controller, AndroidKeyCode.AndroidHome);
+  };
+
+  const sendAppSwitch = () => {
+    const controller = scrcpyRef.current?.controller;
+    if (!controller) return;
+    void injectKeyTap(controller, AndroidKeyCode.AndroidAppSwitch);
+  };
+
+  const rotateDevice = () => {
+    void scrcpyRef.current?.controller.rotateDevice().catch(() => {
+      /* ignore */
+    });
+  };
+
+  const toggleScreenPower = () => {
+    const controller = scrcpyRef.current?.controller;
+    if (!controller) return;
+    const next = !screenOn;
+    setScreenOn(next);
+    void controller.setDisplayPower(next).catch(() => {
+      setScreenOn(!next);
+    });
+  };
+
   // ── Filtered picker results (lazy fuzzy) ───────────────────────────────
   const filteredPicker = pickerQuery.trim() === ""
     ? pickerResults.slice(0, 80)
@@ -398,16 +682,60 @@ export function ScreencastPanel({ session }: AppProps) {
         )
         .slice(0, 80);
 
+  const progressSteps: PanelProgressKind[] =
+    activeMode === "scrcpy" ? SCRCPY_STEPS : LEGACY_STEPS;
+
   return (
     <div className="screencast-panel">
       <div className="screencast-toolbar">
         {status === "running" ? (
-          <button
-            type="button"
-            className="screencast-btn screencast-btn-stop"
-            onClick={stop}
-          >
-            {t("⏹ Stop")}</button>
+          <>
+            <button
+              type="button"
+              className="screencast-btn screencast-btn-stop"
+              onClick={stop}
+            >
+              {t("⏹ Stop")}</button>
+            {activeMode === "scrcpy" && (
+              <>
+                <button
+                  type="button"
+                  className="screencast-btn screencast-btn-ctrl"
+                  onClick={sendBack}
+                  title={t("Android Back")}
+                >
+                  {t("◀ Back")}</button>
+                <button
+                  type="button"
+                  className="screencast-btn screencast-btn-ctrl"
+                  onClick={sendHome}
+                  title={t("Android Home")}
+                >
+                  {t("Home")}</button>
+                <button
+                  type="button"
+                  className="screencast-btn screencast-btn-ctrl"
+                  onClick={sendAppSwitch}
+                  title={t("Recent apps")}
+                >
+                  {t("Recents")}</button>
+                <button
+                  type="button"
+                  className="screencast-btn screencast-btn-ctrl"
+                  onClick={rotateDevice}
+                  title={t("Rotate the device screen")}
+                >
+                  {t("Rotate")}</button>
+                <button
+                  type="button"
+                  className="screencast-btn screencast-btn-ctrl"
+                  onClick={toggleScreenPower}
+                  title={t("Turn the device screen off or on")}
+                >
+                  {screenOn ? t("Screen off") : t("Screen on")}</button>
+              </>
+            )}
+          </>
         ) : (
           <>
             <button
@@ -426,22 +754,80 @@ export function ScreencastPanel({ session }: AppProps) {
               title={t("Pick an installed app to launch first, then capture.")}
             >
               {t("🔎 Pick an app")}</button>
+            {status !== "starting" && (
+              <button
+                type="button"
+                className="screencast-btn screencast-btn-mode"
+                onClick={() =>
+                  setCaptureMode((mode) =>
+                    mode === "scrcpy" ? "legacy" : "scrcpy",
+                  )
+                }
+                disabled={pickerLoading !== false}
+                title={t("Switch capture engine")}
+              >
+                {captureMode === "scrcpy"
+                  ? t("Engine: Scrcpy")
+                  : t("Engine: Compatibility")}</button>
+            )}
           </>
         )}
         {stats && (
           <span className="screencast-stats">
-            {stats.width}×{stats.height} · {(stats.bitrate / 1_000).toFixed(0)} kbps
+            {stats.width}×{stats.height}
+            {stats.fps !== undefined
+              ? ` · ${stats.fps} fps`
+              : stats.bitrate
+              ? ` · ${(stats.bitrate / 1_000).toFixed(0)} kbps`
+              : ""}
           </span>
+        )}
+        {activeMode === "scrcpy" && logs.length > 0 && (
+          <button
+            type="button"
+            className="screencast-btn screencast-btn-ctrl"
+            onClick={() => setShowLogs((v) => !v)}
+          >
+            {showLogs ? t("Hide logs") : t("Logs")}</button>
         )}
         {status === "error" && (
           <span className="screencast-error">⚠ {errorMsg}</span>
         )}
       </div>
 
+      {showLogs && activeMode === "scrcpy" && (
+        <div className="screencast-logs" aria-label={t("Scrcpy logs")}>
+          {logs.length === 0 ? (
+            <span className="screencast-logs-empty">{t("No logs yet.")}</span>
+          ) : (
+            logs.map((line, i) => (
+              <div key={i} className="screencast-log-line">
+                {line}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
       <div ref={containerRef} className="screencast-canvas-wrap">
+        <canvas
+          ref={canvasRef}
+          className="screencast-canvas"
+          tabIndex={0}
+          aria-label={t("Device screen")}
+          style={{ display: activeMode === "scrcpy" ? undefined : "none" }}
+          onPointerDown={onScrcpyPointerDown}
+          onPointerMove={onScrcpyPointerMove}
+          onPointerUp={onScrcpyPointerUp}
+          onPointerCancel={onScrcpyPointerCancel}
+          onWheel={onScrcpyWheel}
+          onKeyDown={onScrcpyKeyDown}
+          onContextMenu={onContextMenu}
+        />
         <video
           ref={videoRef}
           className="screencast-canvas"
+          style={{ display: activeMode === "legacy" ? undefined : "none" }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -456,13 +842,12 @@ export function ScreencastPanel({ session }: AppProps) {
             <div className="screencast-progress-title">
               {t("Starting…")}</div>
             <ol className="screencast-progress-list">
-              {(Object.keys(PROGRESS_LABELS) as ProgressKind[]).map((k) => {
-                const order = (Object.keys(PROGRESS_LABELS) as ProgressKind[]).indexOf(k);
-                const currentOrder = (Object.keys(PROGRESS_LABELS) as ProgressKind[]).indexOf(progress.step);
+              {progressSteps.map((k, index) => {
+                const currentOrder = progressSteps.indexOf(progress.step);
                 const state =
-                  order < currentOrder
+                  index < currentOrder
                     ? "done"
-                    : order === currentOrder
+                    : index === currentOrder
                     ? "active"
                     : "todo";
                 return (
