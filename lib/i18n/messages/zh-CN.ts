@@ -609,5 +609,7 @@ export const zhCN: Record<string, string> = {
   "Starting scrcpy server": "正在启动 Scrcpy 服务端",
   "Switch capture engine": "切换采集引擎",
   "Turn the device screen off or on": "关闭或打开设备屏幕",
+  "Mute audio": "静音",
+  "Unmute audio": "取消静音",
   "◀ Back": "◀ 返回",
 };

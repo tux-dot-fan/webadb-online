@@ -21,12 +21,15 @@ import {
   AdbScrcpyClient,
   AdbScrcpyExitedError,
   AdbScrcpyOptionsLatest,
+  type AdbScrcpyAudioStreamMetadata,
 } from "@yume-chan/adb-scrcpy";
 import {
   ScrcpyVideoCodecId,
+  type ScrcpyAudioStreamPacket,
   type ScrcpyControlMessageWriter,
   type ScrcpyVideoCodecId as ScrcpyVideoCodec,
 } from "@yume-chan/scrcpy";
+import { ScrcpyAudioPlayer } from "./audio";
 import {
   BitmapVideoFrameRenderer,
   WebCodecsVideoDecoder,
@@ -49,6 +52,9 @@ export type ScrcpyProgressKind =
 
 export interface ScrcpyStartOptions {
   canvas: HTMLCanvasElement;
+  /** Stream device audio (48 kHz stereo Opus). Defaults to true. */
+  audio?: boolean;
+  audioMuted?: boolean;
   maxSize?: number;
   videoBitRate?: number;
   maxFps?: number;
@@ -70,6 +76,7 @@ export interface ScrcpyHandle {
   readonly height: number;
   readonly framesDisplayed: number;
   readonly framesDecoded: number;
+  setAudioMuted: (muted: boolean) => void;
   stop: () => Promise<void>;
 }
 
@@ -124,11 +131,88 @@ export async function startScrcpy(
     opts.onLog?.(line);
   };
 
+  // ── audio setup ─────────────────────────────────────────────────────────
+  // Create the AudioContext synchronously, while startScrcpy() is still on
+  // the Quick Capture click's call stack: Chrome's autoplay policy only lets
+  // an AudioContext start from a user gesture. Decoding happens later, once
+  // the server sends its OpusHead configuration packet.
+  let audioContext: AudioContext | null = null;
+  let audioPlayer: ScrcpyAudioPlayer | null = null;
+  let audioReader: ReadableStreamDefaultReader<ScrcpyAudioStreamPacket> | null =
+    null;
+  let audioStopped = false;
+  if (opts.audio !== false) {
+    if (
+      typeof AudioDecoder === "undefined" ||
+      typeof AudioContext === "undefined"
+    ) {
+      log("audio unavailable: this browser has no WebCodecs AudioDecoder");
+    } else {
+      try {
+        audioContext = new AudioContext({
+          sampleRate: 48_000,
+          latencyHint: "interactive",
+        });
+      } catch {
+        try {
+          audioContext = new AudioContext({ latencyHint: "interactive" });
+        } catch (e) {
+          log(
+            `audio unavailable: couldn't create AudioContext (${
+              e instanceof Error ? e.message : String(e)
+            })`,
+          );
+        }
+      }
+      if (audioContext) {
+        void audioContext.resume().catch((e) => {
+          log(
+            `audio could not start: ${
+              e instanceof Error ? e.message : String(e)
+            }`,
+          );
+        });
+      }
+    }
+  }
+
+  const closeAudio = async () => {
+    audioStopped = true;
+    try {
+      await audioReader?.cancel();
+    } catch {
+      /* ignore */
+    }
+    audioReader = null;
+    try {
+      audioPlayer?.close();
+    } catch {
+      /* ignore */
+    }
+    audioPlayer = null;
+    try {
+      await audioContext?.close();
+    } catch {
+      /* ignore */
+    }
+    audioContext = null;
+  };
+
   // ── 1. fetch server binary ──────────────────────────────────────────────
   opts.onProgress?.("fetching-server", `scrcpy v${SCRCPY_SERVER_VERSION}`);
   log(`fetching ${SCRCPY_SERVER_URL}`);
-  const response = await fetch(SCRCPY_SERVER_URL, { cache: "force-cache" });
+  const response = await fetch(SCRCPY_SERVER_URL, { cache: "force-cache" }).catch(
+    async (e) => {
+      await closeAudio();
+      throw new Error(
+        `Couldn't load scrcpy server: ${
+          e instanceof Error ? e.message : String(e)
+        }`,
+      );
+    },
+  );
   if (!response.ok) {
+    await closeAudio();
     throw new Error(
       `Couldn't load scrcpy server (${response.status} ${response.statusText}).`,
     );
@@ -138,6 +222,7 @@ export async function startScrcpy(
   // ── 2. push server binary ───────────────────────────────────────────────
   opts.onProgress?.("pushing-server", totalBytes ? formatBytes(totalBytes) : undefined);
   if (!response.body) {
+    await closeAudio();
     throw new Error("The scrcpy server download returned no body.");
   }
   let receivedBytes = 0;
@@ -172,6 +257,7 @@ export async function startScrcpy(
     if (e instanceof AdbScrcpyExitedError) {
       for (const line of e.output) log(line);
     }
+    await closeAudio();
     throw new Error(
       `Couldn't push scrcpy server to the device: ${
         e instanceof Error ? e.message : String(e)
@@ -182,7 +268,7 @@ export async function startScrcpy(
   // ── 3. start server ─────────────────────────────────────────────────────
   opts.onProgress?.("starting-server", "app_process …");
   const options = new AdbScrcpyOptionsLatest({
-    audio: false,
+    audio: audioContext !== null,
     video: true,
     control: true,
     videoCodec: "h264",
@@ -204,6 +290,7 @@ export async function startScrcpy(
       options,
     );
   } catch (e) {
+    await closeAudio();
     if (e instanceof AdbScrcpyExitedError) {
       for (const line of e.output) log(line);
       throw new Error(
@@ -218,6 +305,56 @@ export async function startScrcpy(
     );
   }
   log("server started");
+
+  // Device → browser audio. Drain it even when decoding fails: an unread
+  // audio stream fills the shared socket and stalls video too. Audio is
+  // strictly best-effort — Android 10 and older don't support capture, and
+  // the server reports that as disabled/errored while video keeps going.
+  const audioContextForStream = audioContext;
+  if (audioContextForStream) {
+    const audioPromise = client.audioStream as
+      | Promise<AdbScrcpyAudioStreamMetadata>
+      | undefined;
+    if (!audioPromise) {
+      log("audio stream wasn't opened (continuing without sound)");
+    } else {
+      void (async () => {
+        try {
+          const metadata = await audioPromise;
+          if (audioStopped) return;
+          if (metadata.type !== "success") {
+            log(
+              `audio ${metadata.type} by the device — continuing without sound`,
+            );
+            return;
+          }
+          log(`audio stream opened (${metadata.codec.optionValue})`);
+          const player = new ScrcpyAudioPlayer({
+            context: audioContextForStream,
+            codec: metadata.codec,
+            muted: opts.audioMuted,
+            onLog: log,
+          });
+          audioPlayer = player;
+          const reader = metadata.stream.getReader();
+          audioReader = reader;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done || audioStopped) break;
+            player.push(value);
+          }
+        } catch (e) {
+          if (!audioStopped) {
+            log(
+              `audio stream ended: ${
+                e instanceof Error ? e.message : String(e)
+              }`,
+            );
+          }
+        }
+      })();
+    }
+  }
 
   // Server stdout is a line stream. Drain it for the log panel and keep the
   // connection unblocked. The initial startup lines are replayed first.
@@ -267,6 +404,7 @@ export async function startScrcpy(
   // holding the reverse tunnel, and the next attempt hits "port in use".
   const cleanupPartial = async () => {
     stopped = true;
+    await closeAudio();
     try {
       await outputReader?.cancel();
     } catch {
@@ -392,6 +530,7 @@ export async function startScrcpy(
     if (stopped) return;
     stopped = true;
     log("stopping");
+    await closeAudio();
     try {
       await outputReader?.cancel();
     } catch {
@@ -430,6 +569,9 @@ export async function startScrcpy(
     },
     get framesDecoded() {
       return decoder?.framesDecoded ?? 0;
+    },
+    setAudioMuted(muted: boolean) {
+      audioPlayer?.setMuted(muted);
     },
     stop,
   };

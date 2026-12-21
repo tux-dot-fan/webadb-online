@@ -149,6 +149,7 @@ export function ScreencastPanel({ session }: AppProps) {
   const [logs, setLogs] = useState<string[]>([]);
   const [showLogs, setShowLogs] = useState(false);
   const [screenOn, setScreenOn] = useState(true);
+  const [audioMuted, setAudioMuted] = useState(false);
 
   // Browsers without WebCodecs can still use the legacy screenrecord path.
   useEffect(() => {
@@ -248,6 +249,7 @@ export function ScreencastPanel({ session }: AppProps) {
     try {
       const handle = await startScrcpy(session, {
         canvas,
+        audioMuted,
         onProgress: (kind, detail) => {
           setProgress({
             step: kind,
@@ -308,7 +310,7 @@ export function ScreencastPanel({ session }: AppProps) {
       setErrorMsg(e instanceof Error ? e.message : String(e));
       setProgress(null);
     }
-  }, [session]);
+  }, [session, audioMuted]);
 
   // ── Start the selected pipeline (no app pre-launch) ─────────────────────
   const startStreaming = useCallback(async () => {
@@ -673,6 +675,12 @@ export function ScreencastPanel({ session }: AppProps) {
     });
   };
 
+  const toggleAudio = () => {
+    const next = !audioMuted;
+    setAudioMuted(next);
+    scrcpyRef.current?.setAudioMuted(next);
+  };
+
   // ── Filtered picker results (lazy fuzzy) ───────────────────────────────
   const filteredPicker = pickerQuery.trim() === ""
     ? pickerResults.slice(0, 80)
@@ -698,6 +706,14 @@ export function ScreencastPanel({ session }: AppProps) {
               {t("⏹ Stop")}</button>
             {activeMode === "scrcpy" && (
               <>
+                <button
+                  type="button"
+                  className="screencast-btn screencast-btn-ctrl"
+                  onClick={toggleAudio}
+                  title={audioMuted ? t("Unmute audio") : t("Mute audio")}
+                  aria-label={audioMuted ? t("Unmute audio") : t("Mute audio")}
+                >
+                  {audioMuted ? "🔇" : "🔊"}</button>
                 <button
                   type="button"
                   className="screencast-btn screencast-btn-ctrl"

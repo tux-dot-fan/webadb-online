@@ -623,5 +623,7 @@ export const ja: Record<string, string> = {
   "Starting scrcpy server": "Scrcpy サーバーを起動中",
   "Switch capture engine": "キャプチャエンジンを切り替え",
   "Turn the device screen off or on": "デバイス画面のオフ／オン",
+  "Mute audio": "ミュート",
+  "Unmute audio": "ミュート解除",
   "◀ Back": "◀ 戻る",
 };
