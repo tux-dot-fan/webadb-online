@@ -657,5 +657,8 @@ export const zhCN: Record<string, string> = {
   "Show more symbols ({0} remaining)": "显示更多符号（剩余 {0}）",
   "Type": "类型",
   "Value": "值",
+  "Immersive mode (F11)": "沉浸模式（F11）",
+  "⛶ Immersive": "⛶ 沉浸模式",
+  "Fullscreen is not available in this browser.": "此浏览器不支持全屏。",
   "◀ Back": "◀ 返回",
 };

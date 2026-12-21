@@ -671,5 +671,8 @@ export const ja: Record<string, string> = {
   "Show more symbols ({0} remaining)": "さらにシンボルを表示（残り {0}）",
   "Type": "型",
   "Value": "値",
+  "Immersive mode (F11)": "イマーシブモード (F11)",
+  "⛶ Immersive": "⛶ イマーシブ",
+  "Fullscreen is not available in this browser.": "このブラウザーでは全画面表示を利用できません。",
   "◀ Back": "◀ 戻る",
 };

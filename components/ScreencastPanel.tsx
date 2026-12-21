@@ -103,6 +103,7 @@ const SCRCPY_STEPS: ScrcpyProgressKind[] = [
 
 export function ScreencastPanel({ session }: AppProps) {
   const { t } = useI18n();
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -110,6 +111,8 @@ export function ScreencastPanel({ session }: AppProps) {
   const scrcpyRef = useRef<ScrcpyHandle | null>(null);
   const scrcpyInputRef = useRef<ScrcpyCanvasInput | null>(null);
   const screenSizeRef = useRef<{ width: number; height: number } | null>(null);
+  /** Skip the ResizeObserver's stop/restart during the fullscreen transition. */
+  const suppressResizeUntilRef = useRef(0);
   const dragRef = useRef<{
     active: boolean;
     startX: number;
@@ -123,6 +126,8 @@ export function ScreencastPanel({ session }: AppProps) {
     "idle" | "starting" | "running" | "stopped" | "error"
   >("idle");
   const [errorMsg, setErrorMsg] = useState<string>("");
+  const [isImmersive, setIsImmersive] = useState(false);
+  const [immersiveError, setImmersiveError] = useState<string | null>(null);
   const [stats, setStats] = useState<{
     bitrate?: number;
     width: number;
@@ -152,6 +157,65 @@ export function ScreencastPanel({ session }: AppProps) {
   const [audioMuted, setAudioMuted] = useState(false);
   const [audioVolume, setAudioVolume] = useState(1);
   const audioSilent = audioMuted || audioVolume <= 0;
+
+  /** Enter true browser fullscreen on the canvas wrapper: only the device
+   *  screen (and progress/error overlays) remain, with no titlebar, toolbar,
+   *  stats, logs, or desktop chrome. Esc exits natively. */
+  const toggleImmersive = useCallback(async () => {
+    const wrap = containerRef.current;
+    if (!wrap) return;
+    const active = document.fullscreenElement === wrap;
+    if (!active && status !== "running") return;
+    setImmersiveError(null);
+    // Both entering and leaving resize the wrap; suppress the ResizeObserver
+    // restart in that window so switching modes doesn't drop the stream.
+    suppressResizeUntilRef.current = performance.now() + 1500;
+    try {
+      if (active) await document.exitFullscreen();
+      else await wrap.requestFullscreen();
+    } catch (e) {
+      suppressResizeUntilRef.current = 0;
+      // eslint-disable-next-line no-console
+      console.warn("[screencast] fullscreen failed", e);
+      setImmersiveError(t("Fullscreen is not available in this browser."));
+    }
+  }, [status, t]);
+
+  useEffect(() => {
+    const onChange = () => {
+      const active = document.fullscreenElement === containerRef.current;
+      suppressResizeUntilRef.current = performance.now() + 1500;
+      setIsImmersive(active);
+      if (active) setImmersiveError(null);
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  // F11 toggles immersive for the screencast window the user is hovering or
+  // focused in; when this panel is already fullscreen it always handles F11.
+  // Other windows keep the browser's normal F11 behaviour.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "F11") return;
+      const wrap = containerRef.current;
+      const panel = panelRef.current;
+      if (!wrap || !panel) return;
+      const full = document.fullscreenElement === wrap;
+      const involved =
+        full ||
+        panel.contains(document.activeElement) ||
+        panel.matches(":hover") ||
+        panel.closest(".desktop-window.focused") !== null;
+      if (!involved) return;
+      if (!full && status !== "running") return;
+      e.preventDefault();
+      e.stopPropagation();
+      void toggleImmersive();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [status, toggleImmersive]);
 
   // Browsers without WebCodecs can still use the legacy screenrecord path.
   useEffect(() => {
@@ -459,6 +523,13 @@ export function ScreencastPanel({ session }: AppProps) {
         lastH = h;
         return;
       }
+      // Entering/leaving immersive fullscreen resizes the wrap. Do not treat
+      // that as a window resize (which would drop and rebuild the stream).
+      if (performance.now() < suppressResizeUntilRef.current) {
+        lastW = w;
+        lastH = h;
+        return;
+      }
       // Only restart if the size actually changed by more than 2px.
       if (Math.abs(w - lastW) < 2 && Math.abs(h - lastH) < 2) return;
       lastW = w;
@@ -714,7 +785,10 @@ export function ScreencastPanel({ session }: AppProps) {
     activeMode === "scrcpy" ? SCRCPY_STEPS : LEGACY_STEPS;
 
   return (
-    <div className="screencast-panel">
+    <div
+      ref={panelRef}
+      className={`screencast-panel${isImmersive ? " is-immersive" : ""}`}
+    >
       <div className="screencast-toolbar">
         {status === "running" ? (
           <>
@@ -782,6 +856,14 @@ export function ScreencastPanel({ session }: AppProps) {
                   {screenOn ? t("Screen off") : t("Screen on")}</button>
               </>
             )}
+            <button
+              type="button"
+              className="screencast-btn screencast-btn-ctrl screencast-btn-immersive"
+              onClick={() => void toggleImmersive()}
+              title={t("Immersive mode (F11)")}
+              aria-label={t("Immersive mode (F11)")}
+            >
+              {t("⛶ Immersive")}</button>
           </>
         ) : (
           <>
@@ -839,6 +921,9 @@ export function ScreencastPanel({ session }: AppProps) {
         )}
         {status === "error" && (
           <span className="screencast-error">⚠ {errorMsg}</span>
+        )}
+        {immersiveError && (
+          <span className="screencast-error">⚠ {immersiveError}</span>
         )}
       </div>
 
