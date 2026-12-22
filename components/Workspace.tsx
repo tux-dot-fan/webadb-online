@@ -1180,6 +1180,9 @@ function DesktopWindow({
     />
   );
 
+  // Capture phase on purpose: xterm.js swallows mousedown inside the
+  // terminal, so a bubble-phase handler never sees the click and the old
+  // window keeps focus. Capture runs before any child can stop propagation.
   return (
     <div
       className={[
@@ -1190,7 +1193,7 @@ function DesktopWindow({
         isMaximized ? "maximized" : "",
       ].join(" ")}
       style={style}
-      onMouseDown={onFocus}
+      onMouseDownCapture={onFocus}
     >
       <div
         className="window-titlebar"
