@@ -34,6 +34,7 @@ import {
   type DiskRates,
   type PowerSource,
   type PowerSample,
+  type BatteryReading,
   type CpuFreq,
   type GpuSource,
   type GpuSample,
@@ -105,9 +106,9 @@ const METRIC_GROUPS: { label: string; metrics: MetricKey[] }[] = [
 const METRICS: { key: MetricKey; label: string; hint: string }[] = [
   { key: "cpu", label: "CPU", hint: "Load, total and per core" },
   { key: "memory", label: "Memory", hint: "Used, cache, free, swap" },
-  { key: "network", label: "Network", hint: "Bytes per second, both ways" },
+  { key: "network", label: "Network", hint: "Bytes per second, both ways, plus session totals" },
   { key: "disk", label: "Disk", hint: "Bytes per second, both ways" },
-  { key: "power", label: "Power", hint: "Milliwatts, where the device reports it" },
+  { key: "power", label: "Power", hint: "Milliwatts, plus battery level and change" },
   { key: "cpufreq", label: "CPU frequency", hint: "Clock per core, in MHz" },
   { key: "gpuutil", label: "GPU utilisation", hint: "Load percentage" },
   { key: "gpufreq", label: "GPU frequency", hint: "Clock in MHz" },
@@ -224,8 +225,13 @@ interface LogSample {
   cpuTotal: number | null;
   mem: MemoryInfo | null;
   net: { rxRate: number; txRate: number } | null;
+  /** Network bytes since the collection session started. */
+  netTotal: { rxBytes: number; txBytes: number } | null;
   disk: { readRate: number; writeRate: number } | null;
   powerMw: number | null;
+  /** Battery percentage at this tick, and change from the session start. */
+  batteryPct: number | null;
+  batteryDeltaPct: number | null;
   /** Clock per core, in MHz. */
   cpuFreq: number[] | null;
   /** GPU load and clock, either of which can be missing. */
@@ -266,9 +272,9 @@ const EXPORT_DIM_SOURCE: Record<ExportDim, MetricKey[]> = {
 const EXPORT_DIMS: { key: ExportDim; label: string; hint: string }[] = [
   { key: "cpu", label: "CPU", hint: "Total, plus one column per core" },
   { key: "memory", label: "Memory", hint: "Used, available, free, buffers, cached, dirty, swap" },
-  { key: "network", label: "Network", hint: "Bytes per second, both directions" },
+  { key: "network", label: "Network", hint: "Bytes per second, both directions, plus session totals" },
   { key: "disk", label: "Disk", hint: "Bytes per second read and written" },
-  { key: "power", label: "Power", hint: "Milliwatts, where the device reports it" },
+  { key: "power", label: "Power", hint: "Milliwatts, battery level, and change since start" },
   { key: "cpufreq", label: "CPU frequency", hint: "One column per core, in MHz" },
   { key: "gpu", label: "GPU", hint: "Load percentage and clock in MHz" },
   { key: "temp", label: "Temperature", hint: "One column per component, in °C" },
@@ -340,14 +346,20 @@ function fmtMemAxis(maxKib: number): (v: number) => string {
   return (v: number) => `${(v / div).toFixed(gib || mib ? 2 : 0)} ${unit}`;
 }
 
+/** Byte counts across any magnitude (traffic totals, not rates). */
+function fmtDataSize(bytes: number): string {
+  const v = Math.max(0, bytes);
+  if (v < 1024) return `${Math.round(v)} B`;
+  if (v < 1024 * 1024) return `${(v / 1024).toFixed(1)} KB`;
+  if (v < 1024 * 1024 * 1024) {
+    return `${(v / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  return `${(v / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
 /** Throughput, in bytes per second. */
 function fmtRate(bytesPerSec: number): string {
-  if (bytesPerSec < 1024) return `${Math.round(bytesPerSec)} B/s`;
-  if (bytesPerSec < 1024 * 1024) return `${(bytesPerSec / 1024).toFixed(1)} KB/s`;
-  if (bytesPerSec < 1024 * 1024 * 1024) {
-    return `${(bytesPerSec / (1024 * 1024)).toFixed(1)} MB/s`;
-  }
-  return `${(bytesPerSec / (1024 * 1024 * 1024)).toFixed(2)} GB/s`;
+  return `${fmtDataSize(bytesPerSec)}/s`;
 }
 
 /**
@@ -535,6 +547,12 @@ export function SystemMonitorPanel({ session }: Props) {
   const [powerNow, setPowerNow] = useState<PowerSample | null>(null);
   const [powerSource, setPowerSource] = useState<PowerSource | null>(null);
   const [powerHistory, setPowerHistory] = useState<number[]>([]);
+  /** Battery level read independently from the power source. */
+  const [batteryNow, setBatteryNow] = useState<BatteryReading | null>(null);
+  /** Battery percentage at the first reading of this collection session. */
+  const [batteryStartPct, setBatteryStartPct] = useState<number | null>(null);
+  /** Total network bytes since collection started. */
+  const [netTotals, setNetTotals] = useState({ rxBytes: 0, txBytes: 0 });
 
   /** CPU clock per core, and the GPU's load and clock. */
   const [cpuFreqNow, setCpuFreqNow] = useState<CpuFreq[] | null>(null);
@@ -572,6 +590,11 @@ export function SystemMonitorPanel({ session }: Props) {
     setPowerNow(null);
     setPowerSource(null);
     setPowerError(null);
+    setBatteryNow(null);
+    setBatteryStartPct(null);
+    batteryStartRef.current = null;
+    netTotalsRef.current = { rxBytes: 0, txBytes: 0 };
+    setNetTotals({ rxBytes: 0, txBytes: 0 });
     setCpuFreqHistory([]);
     setCpuFreqNow(null);
     setCpuFreqError(null);
@@ -614,6 +637,10 @@ export function SystemMonitorPanel({ session }: Props) {
   const prevNetRef = useRef<NetCounters | null>(null);
   const prevDiskRef = useRef<DiskCounters | null>(null);
   const prevAtRef = useRef<number>(0);
+  /** Battery baseline for the session delta; a ref so the tick sees it. */
+  const batteryStartRef = useRef<number | null>(null);
+  /** Network byte totals accumulated from consecutive RX/TX counters. */
+  const netTotalsRef = useRef({ rxBytes: 0, txBytes: 0 });
   /** Set once a source is denied by the device, so we stop asking for it. */
   const netBlockedRef = useRef(false);
   const diskBlockedRef = useRef(false);
@@ -640,7 +667,7 @@ export function SystemMonitorPanel({ session }: Props) {
     // of the collect checkboxes is to stop paying for it, not to hide it.
     const collectNow = collectRef.current;
 
-    const [coreRes, netRes, diskRes, powerRes, cpuFreqRes, gpuRes, tempRes] =
+    const [coreRes, netRes, diskRes, powerRes, cpuFreqRes, gpuRes, tempRes, batteryRes] =
       await Promise.allSettled([
         // The two base readings follow their own checkboxes; the process
         // list is not a chart, it is the Processes tab, and stays.
@@ -694,6 +721,10 @@ export function SystemMonitorPanel({ session }: Props) {
         // Thermal zones: one small loop over /sys/class/thermal, no probe
         // — the zone set is fixed for the session and a change is cheap.
         collectNow.temp ? client.getTemperatures() : Promise.resolve(null),
+        // Battery level is independent of the power sensor: a powercap
+        // source has no percentage, and the fuel gauge often lives on a
+        // different power_supply entry.
+        collectNow.power ? client.readBattery() : Promise.resolve(null),
       ]);
 
     // ── Core sources: if these fail the panel really is broken ─────────────
@@ -732,8 +763,23 @@ export function SystemMonitorPanel({ session }: Props) {
     // ── Optional sources: each one fails on its own ───────────────────────
     if (netRes.status === "fulfilled" && netRes.value) {
       setNetError(null);
-      const net = computeNetworkRates(prevNetRef.current, netRes.value, dtSec);
+      const prevCounters = prevNetRef.current;
+      const net = computeNetworkRates(prevCounters, netRes.value, dtSec);
       prevNetRef.current = netRes.value;
+      // Accumulate session byte totals from consecutive boot counters.
+      // A negative delta means the device rebooted/counter reset — don't
+      // subtract from the session total.
+      if (prevCounters) {
+        const rxDelta = Math.max(0, netRes.value.rxBytes - prevCounters.rxBytes);
+        const txDelta = Math.max(0, netRes.value.txBytes - prevCounters.txBytes);
+        if (rxDelta || txDelta) {
+          netTotalsRef.current = {
+            rxBytes: netTotalsRef.current.rxBytes + rxDelta,
+            txBytes: netTotalsRef.current.txBytes + txDelta,
+          };
+          setNetTotals(netTotalsRef.current);
+        }
+      }
       setNetNow(net);
       if (dtSec > 0) netSample = net;
       // The first tick has no previous sample, so there is no rate yet —
@@ -743,6 +789,10 @@ export function SystemMonitorPanel({ session }: Props) {
       const msg = errText(netRes.reason);
       setNetError(msg);
       if (isPermissionDenied(msg)) netBlockedRef.current = true;
+    } else {
+      // Network collection is off (or blocked): forget the previous
+      // counters so re-enabling doesn't diff across the gap and spike.
+      prevNetRef.current = null;
     }
 
     if (diskRes.status === "fulfilled" && diskRes.value) {
@@ -765,6 +815,18 @@ export function SystemMonitorPanel({ session }: Props) {
       setPowerHistory((prev) => push(prev, powerRes.value!.milliwatts));
     } else if (powerRes.status === "rejected") {
       setPowerError(errText(powerRes.reason));
+    }
+
+    // ── Battery level (collected with Power) ──────────────────────────────
+    if (batteryRes.status === "fulfilled" && batteryRes.value) {
+      const reading = batteryRes.value;
+      setBatteryNow(reading);
+      if (batteryStartRef.current === null) {
+        batteryStartRef.current = reading.capacity;
+        setBatteryStartPct(reading.capacity);
+      }
+    } else if (batteryRes.status === "rejected") {
+      // Battery is optional; keep the last value rather than failing Power.
     }
 
     // ── CPU clock ─────────────────────────────────────────────────────────
@@ -837,10 +899,26 @@ export function SystemMonitorPanel({ session }: Props) {
         cpuTotal: row.reduce((a, b) => a + b, 0) / Math.max(1, row.length),
         mem: nextMem ?? null,
         net: netSample,
+        netTotal: netSample
+          ? {
+              rxBytes: netTotalsRef.current.rxBytes,
+              txBytes: netTotalsRef.current.txBytes,
+            }
+          : null,
         disk: diskSample,
         powerMw:
           powerRes.status === "fulfilled" && powerRes.value
             ? powerRes.value.milliwatts
+            : null,
+        batteryPct:
+          batteryRes.status === "fulfilled" && batteryRes.value
+            ? batteryRes.value.capacity
+            : null,
+        batteryDeltaPct:
+          batteryRes.status === "fulfilled" &&
+          batteryRes.value &&
+          batteryStartRef.current !== null
+            ? round1(batteryRes.value.capacity - batteryStartRef.current)
             : null,
         cpuFreq: cpuFreqSample,
         gpu: gpuSample,
@@ -990,6 +1068,9 @@ export function SystemMonitorPanel({ session }: Props) {
           powerNow={powerNow}
           powerSource={powerSource}
           powerError={powerError}
+          batteryNow={batteryNow}
+          batteryStartPct={batteryStartPct}
+          netTotals={netTotals}
           cpuFreqNow={cpuFreqNow}
           cpuFreqHistory={cpuFreqHistory}
           cpuFreqError={cpuFreqError}
@@ -1082,6 +1163,9 @@ interface GeneralTabProps {
   powerNow: PowerSample | null;
   powerSource: PowerSource | null;
   powerError: string | null;
+  batteryNow: BatteryReading | null;
+  batteryStartPct: number | null;
+  netTotals: { rxBytes: number; txBytes: number };
   cpuFreqNow: CpuFreq[] | null;
   cpuFreqHistory: number[][];
   cpuFreqError: string | null;
@@ -1170,6 +1254,9 @@ function GeneralTab({
   powerNow,
   powerSource,
   powerError,
+  batteryNow,
+  batteryStartPct,
+  netTotals,
   cpuFreqNow,
   cpuFreqHistory,
   cpuFreqError,
@@ -1471,6 +1558,12 @@ function GeneralTab({
   }, [tempNow]);
 
   const powerMaxW = niceMax(powerHistory.map((mw) => mw / 1000));
+  const batteryPct = batteryNow?.capacity ?? powerNow?.capacity ?? null;
+  const batteryDelta =
+    batteryNow && batteryStartPct !== null
+      ? round1(batteryNow.capacity - batteryStartPct)
+      : null;
+  const batteryStatus = batteryNow?.status ?? powerNow?.status ?? null;
   const fmtPowerAxis = (maxW: number) => (v: number) =>
     maxW >= 1 ? `${v.toFixed(2)} W` : `${Math.round(v * 1000)} mW`;
   const memUsedPct = mem && mem.total > 0
@@ -1747,6 +1840,12 @@ function GeneralTab({
               ]}
               onToggle={(i) => toggleSeries(`net:${["rx", "tx"][i]}`)}
             />
+            <p className="muted monitor-net-note">
+              {t("Since start: ↓ {0} · ↑ {1}", {
+                0: fmtDataSize(netTotals.rxBytes),
+                1: fmtDataSize(netTotals.txBytes),
+              })}
+            </p>
           </>
         )}
       </MonitorSection>
@@ -1811,15 +1910,43 @@ function GeneralTab({
       <MonitorSection
         title={t("Power")}
         summary={
-          powerNow && !powerError ? (
+          (powerNow && !powerError) || batteryPct !== null ? (
             <span className="muted">
-              {fmtPower(powerNow.milliwatts)}
-              {powerNow.status ? ` · ${powerNow.status}` : ""}
-              {powerNow.capacity != null ? ` · ${powerNow.capacity}%` : ""}
+              {powerNow && !powerError ? fmtPower(powerNow.milliwatts) : null}
+              {powerNow && !powerError && powerNow.status ? ` · ${powerNow.status}` : ""}
+              {(!powerNow || powerError) && batteryPct !== null ? `${batteryPct}%` : ""}
             </span>
           ) : undefined
         }
       >
+        {batteryPct !== null && (
+          <div className="monitor-battery-row">
+            <span className="monitor-battery-label">{t("Battery")}</span>
+            <span className="monitor-battery-value">{batteryPct}%</span>
+            {batteryDelta !== null && (
+              <span
+                className={
+                  "monitor-battery-delta" +
+                  (batteryDelta < 0
+                    ? " is-down"
+                    : batteryDelta > 0
+                      ? " is-up"
+                      : " is-flat")
+                }
+              >
+                {batteryDelta > 0 ? "+" : ""}{batteryDelta}% {t("since start")}
+              </span>
+            )}
+            {batteryStartPct !== null && (
+              <span className="monitor-battery-meta">
+                {t("started at {0}%", { 0: batteryStartPct })}
+              </span>
+            )}
+            {batteryStatus && (
+              <span className="monitor-battery-meta">{batteryStatus}</span>
+            )}
+          </div>
+        )}
         {powerError ? (
           <p className="muted monitor-source-unavailable">
             {t("Not available on this device — no readable power sensor.")}</p>
@@ -2215,9 +2342,13 @@ function buildCsv(samples: LogSample[], dims: Set<ExportDim>): string {
       "swap_total_kb", "swap_used_kb",
     );
   }
-  if (dims.has("network")) header.push("net_rx_bps", "net_tx_bps");
+  if (dims.has("network")) {
+    header.push("net_rx_bps", "net_tx_bps", "net_rx_total_bytes", "net_tx_total_bytes");
+  }
   if (dims.has("disk")) header.push("disk_read_bps", "disk_write_bps");
-  if (dims.has("power")) header.push("power_mw");
+  if (dims.has("power")) {
+    header.push("power_mw", "battery_pct", "battery_delta_pct");
+  }
   if (dims.has("cpufreq")) {
     for (let i = 0; i < cores; i++) header.push(`cpu${i}_mhz`);
   }
@@ -2262,12 +2393,19 @@ function buildCsv(samples: LogSample[], dims: Set<ExportDim>): string {
       );
     }
     if (dims.has("network")) {
-      row.push(cell(s.net?.rxRate, 0), cell(s.net?.txRate, 0));
+      row.push(
+        cell(s.net?.rxRate, 0),
+        cell(s.net?.txRate, 0),
+        cell(s.netTotal?.rxBytes, 0),
+        cell(s.netTotal?.txBytes, 0),
+      );
     }
     if (dims.has("disk")) {
       row.push(cell(s.disk?.readRate, 0), cell(s.disk?.writeRate, 0));
     }
-    if (dims.has("power")) row.push(cell(s.powerMw, 0));
+    if (dims.has("power")) {
+      row.push(cell(s.powerMw, 0), cell(s.batteryPct, 1), cell(s.batteryDeltaPct, 1));
+    }
     if (dims.has("cpufreq")) {
       for (let i = 0; i < cores; i++) row.push(cell(s.cpuFreq?.[i] ?? null, 0));
     }
@@ -2319,12 +2457,23 @@ function buildJson(samples: LogSample[], dims: Set<ExportDim>): string {
         : null;
     }
     if (dims.has("network")) {
-      o.network = s.net ? { rx_bps: s.net.rxRate, tx_bps: s.net.txRate } : null;
+      o.network = s.net
+        ? {
+            rx_bps: s.net.rxRate,
+            tx_bps: s.net.txRate,
+            rx_total_bytes: s.netTotal?.rxBytes ?? null,
+            tx_total_bytes: s.netTotal?.txBytes ?? null,
+          }
+        : null;
     }
     if (dims.has("disk")) {
       o.disk = s.disk ? { read_bps: s.disk.readRate, write_bps: s.disk.writeRate } : null;
     }
-    if (dims.has("power")) o.power_mw = s.powerMw;
+    if (dims.has("power")) {
+      o.power_mw = s.powerMw;
+      o.battery_pct = s.batteryPct;
+      o.battery_delta_pct = s.batteryDeltaPct;
+    }
     if (dims.has("cpufreq")) o.cpu_freq_mhz = s.cpuFreq;
     if (dims.has("gpu")) {
       o.gpu = s.gpu

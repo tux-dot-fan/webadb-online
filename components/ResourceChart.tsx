@@ -146,6 +146,8 @@ interface StackedAreaChartProps {
   windowSec?: number;
   /** The seconds between two samples. */
   sampleSec?: number;
+  /** Seconds between x-axis ticks/grid lines. Defaults to 5 s with windowSec. */
+  xTickSec?: number;
   /**
    * Stack the series (the default) or draw them as independent lines.
    *
@@ -172,11 +174,14 @@ export function StackedAreaChart({
   emptyLabel = "Collecting data…",
   windowSec,
   sampleSec,
+  xTickSec = 5,
   stacked = true,
 }: StackedAreaChartProps) {
   const { t } = useI18n();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  /** Sample index under the pointer; drives the guide, dots and tooltip. */
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -215,6 +220,52 @@ export function StackedAreaChart({
   };
   const yAt = (v: number) => plotH - (Math.max(0, Math.min(max, v)) / max) * plotH;
 
+  // X-axis ticks are anchored to the fixed window: one line every xTickSec,
+  // from the oldest edge to "now". Labels thin out when the plot is narrow,
+  // but the grid lines themselves stay at the requested interval.
+  const xTicks: { x: number; agoSec: number; index: number }[] = [];
+  if (windowSec && xTickSec > 0) {
+    const steps = Math.max(1, Math.round(windowSec / xTickSec));
+    for (let k = 0; k <= steps; k++) {
+      const frac = k / steps;
+      xTicks.push({
+        x: frac * plotW,
+        agoSec: (1 - frac) * windowSec,
+        index: k,
+      });
+    }
+  }
+  const xLabelStride =
+    xTicks.length > 0 && plotW / xTicks.length < 22
+      ? plotW / xTicks.length < 11
+        ? 4
+        : 2
+      : 1;
+
+  const hover =
+    hoverIndex !== null && hoverIndex >= 0 && hoverIndex < samples
+      ? hoverIndex
+      : null;
+
+  function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const wrap = wrapRef.current;
+    if (!wrap || samples === 0 || plotW <= 0) return;
+    const rect = wrap.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    if (x < 0 || x > plotW) {
+      setHoverIndex(null);
+      return;
+    }
+    // Invert xAt(): sample i sits at (firstSlot + i) / (slots - 1).
+    const slotPos =
+      (x / plotW) * Math.max(1, slots - 1) - firstSlot;
+    if (slotPos < -0.5 || slotPos > samples - 1 + 0.5) {
+      setHoverIndex(null);
+      return;
+    }
+    setHoverIndex(Math.max(0, Math.min(samples - 1, Math.round(slotPos))));
+  }
+
   // Cumulative stack: cum[k][i] is the top edge of series k at sample i.
   // Non-stacked, each entry is simply that series' own value.
   const cum: number[][] = [];
@@ -241,7 +292,12 @@ export function StackedAreaChart({
   const fmtTick = formatTick ?? ((v: number) => `${Math.round(v)}%`);
 
   return (
-    <div className="rc-wrap" ref={wrapRef}>
+    <div
+      className="rc-wrap"
+      ref={wrapRef}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={() => setHoverIndex(null)}
+    >
       {width > 0 && (
         <svg
           className="rc-svg"
@@ -263,6 +319,26 @@ export function StackedAreaChart({
               <text className="rc-ylabel" x={plotW + 6} y={yAt(t) + 3.5}>
                 {fmtTick(t)}
               </text>
+            </g>
+          ))}
+
+          {/* Vertical x grid at every xTickSec; labels are drawn below. */}
+          {xTicks.map((tk) => (
+            <g key={`xgrid-${tk.index}`}>
+              <line
+                className="rc-xgrid"
+                x1={tk.x}
+                x2={tk.x}
+                y1={0}
+                y2={plotH}
+              />
+              <line
+                className="rc-xtick"
+                x1={tk.x}
+                x2={tk.x}
+                y1={plotH}
+                y2={plotH + 3}
+              />
             </g>
           ))}
 
@@ -313,25 +389,101 @@ export function StackedAreaChart({
             );
           })}
 
-          {/* X labels — the first sits on the left edge and the last on the
-              right edge, so "now" really is at "now". */}
-          {xLabels?.map((label, i) => {
-            const last = xLabels.length - 1;
-            const anchor =
-              i === 0 ? "start" : i === last ? "end" : "middle";
-            return (
-              <text
-                key={label + i}
-                className="rc-xlabel"
-                style={{ textAnchor: anchor }}
-                x={(i / (last || 1)) * plotW}
-                y={height - 4}
-              >
-                {label}
-              </text>
-            );
-          })}
+          {/* Hover guide + dots at the nearest real sample. */}
+          {hover !== null && (
+            <g className="rc-hover-layer" pointerEvents="none">
+              <line
+                className="rc-hover-line"
+                x1={xAt(hover)}
+                x2={xAt(hover)}
+                y1={0}
+                y2={plotH}
+              />
+              {used.map((s, k) => (
+                <circle
+                  key={`hover-dot-${s.key}`}
+                  className="rc-hover-dot"
+                  cx={xAt(hover)}
+                  cy={yAt(cum[k][hover])}
+                  r={3.2}
+                  fill={s.color}
+                />
+              ))}
+            </g>
+          )}
+
+          {/* X labels — generated from the fixed window at xTickSec, with
+              compact labels so every tick fits when there is room. */}
+          {xTicks.length > 0
+            ? xTicks.map((tk) => {
+                const isLast = tk.index === xTicks.length - 1;
+                if (tk.index % xLabelStride !== 0 && !isLast) return null;
+                const anchor =
+                  tk.index === 0 ? "start" : isLast ? "end" : "middle";
+                return (
+                  <text
+                    key={`xlabel-${tk.index}`}
+                    className="rc-xlabel"
+                    style={{ textAnchor: anchor }}
+                    x={tk.x}
+                    y={height - 4}
+                  >
+                    {tk.agoSec <= 0 ? t("now") : `-${Math.round(tk.agoSec)}s`}
+                  </text>
+                );
+              })
+            : xLabels?.map((label, i) => {
+                const last = xLabels.length - 1;
+                const anchor =
+                  i === 0 ? "start" : i === last ? "end" : "middle";
+                return (
+                  <text
+                    key={label + i}
+                    className="rc-xlabel"
+                    style={{ textAnchor: anchor }}
+                    x={(i / (last || 1)) * plotW}
+                    y={height - 4}
+                  >
+                    {label}
+                  </text>
+                );
+              })}
         </svg>
+      )}
+      {hover !== null && width > 0 && (
+        <div
+          className={"rc-tooltip" + (used.length > 6 ? " is-many" : "")}
+          style={{
+            left: Math.min(
+              Math.max(xAt(hover) + 10, 6),
+              Math.max(6, width - (used.length > 6 ? 250 : 190)),
+            ),
+            top: 8,
+          }}
+          role="status"
+        >
+          <div className="rc-tooltip-head">
+            {sampleSec
+              ? hover === samples - 1
+                ? t("now")
+                : t("{0}s ago", { 0: Math.round((samples - 1 - hover) * sampleSec) })
+              : t("Sample {0}", { 0: hover + 1 })}
+          </div>
+          <div className="rc-tooltip-rows">
+            {used.map((s) => (
+              <div className="rc-tooltip-row" key={s.key}>
+                <span
+                  className="rc-swatch"
+                  style={{ background: s.color, borderColor: s.color }}
+                />
+                <span className="rc-tooltip-name">{s.label}</span>
+                <span className="rc-tooltip-val">
+                  {fmtTick(s.values[hover] ?? 0)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
       {samples === 0 && <div className="rc-empty muted">{emptyLabel}</div>}
     </div>

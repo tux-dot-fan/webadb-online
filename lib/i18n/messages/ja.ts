@@ -754,4 +754,13 @@ export const ja: Record<string, string> = {
   "{0} buffered · Resume": "{0} 行をバッファー · 再開",
   "{0} hidden by filters.": "フィルターで {0} 行を非表示。",
   "✓ Copied": "✓ コピー済み",
+  "Battery": "バッテリー",
+  "Bytes per second, both ways, plus session totals": "秒間バイト数（双方向）とセッション合計",
+  "Milliwatts, plus battery level and change": "ミリワット、バッテリー残量と変化",
+  "Since start: ↓ {0} · ↑ {1}": "開始以降: ↓ {0} · ↑ {1}",
+  "since start": "開始以降",
+  "started at {0}%": "開始時 {0}%",
+  "Sample {0}": "サンプル {0}",
+  "now": "現在",
+  "{0}s ago": "{0} 秒前",
 };

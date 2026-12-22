@@ -740,4 +740,13 @@ export const zhCN: Record<string, string> = {
   "{0} buffered · Resume": "已缓存 {0} 行 · 继续",
   "{0} hidden by filters.": "已过滤隐藏 {0} 行。",
   "✓ Copied": "✓ 已复制",
+  "Battery": "电池",
+  "Bytes per second, both ways, plus session totals": "每秒字节数（双向）及会话累计",
+  "Milliwatts, plus battery level and change": "毫瓦，以及电池电量和变化",
+  "Since start: ↓ {0} · ↑ {1}": "自开始以来：↓ {0} · ↑ {1}",
+  "since start": "自开始以来",
+  "started at {0}%": "起始 {0}%",
+  "Sample {0}": "样本 {0}",
+  "now": "现在",
+  "{0}s ago": "{0} 秒前",
 };

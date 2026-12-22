@@ -995,6 +995,39 @@ export class AdbClient {
   }
 
   /**
+   * Read the battery level independently of the power sensor chosen by
+   * {@link probePowerSource}. Some devices only expose powercap zones
+   * (which carry no battery percentage), and the fuel gauge is often on
+   * a different power_supply entry than the power/current source.
+   *
+   * Reads every power_supply capacity, preferring type=Battery, then a
+   * battery-ish name, then any entry with a plausible 0–100 capacity.
+   * Falls back to `dumpsys battery` when sysfs is not readable.
+   */
+  async readBattery(): Promise<BatteryReading | null> {
+    const s = this.requireSession();
+    let out = "";
+    try {
+      out = await spawnText(s.adb, [
+        'for d in /sys/class/power_supply/*; do n=${d##*/}; ' +
+          'c=$(cat $d/capacity 2>/dev/null); [ -n "$c" ] || continue; ' +
+          't=$(cat $d/type 2>/dev/null); s=$(cat $d/status 2>/dev/null); ' +
+          'echo "$n|$t|$c|$s"; done; exit 0',
+      ]);
+    } catch {
+      // sysfs may be restricted on some ROMs — try dumpsys below.
+    }
+    const parsed = parseBatteryReading(out);
+    if (parsed) return parsed;
+    try {
+      const dump = await spawnText(s.adb, ["dumpsys", "battery"]);
+      return parseBatteryDumpReading(dump);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Read the current power draw from a source found by
    * {@link probePowerSource}.
    *
@@ -3146,6 +3179,14 @@ export interface PowercapZone {
   maxEnergyRangeUj: number | null;
 }
 
+/** Battery level/status read independently of the power source. */
+export interface BatteryReading {
+  /** Charge percentage, 0–100. */
+  capacity: number;
+  /** "Charging" / "Discharging" / "Full" / null when unknown. */
+  status: string | null;
+}
+
 /** One reading of the device's power draw. */
 export interface PowerSample {
   /** Whole-device power draw in milliwatts. */
@@ -3158,6 +3199,49 @@ export interface PowerSample {
   status: string | null;
   /** Battery charge percentage. */
   capacity: number | null;
+}
+
+/**
+ * Parse the `readBattery` sysfs loop output:
+ *   <name>|<type>|<capacity>|<status>
+ * Prefers type=Battery, then battery-like names, then any valid entry.
+ */
+export function parseBatteryReading(text: string): BatteryReading | null {
+  let fallback: BatteryReading | null = null;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line) continue;
+    const parts = line.split("|");
+    if (parts.length < 3) continue;
+    const name = parts[0].trim();
+    const type = parts[1].trim().toLowerCase();
+    const capacity = num(parts[2]);
+    if (capacity === null || capacity < 0 || capacity > 100) continue;
+    const status = parts[3]?.trim() || null;
+    const rec: BatteryReading = { capacity, status };
+    if (type === "battery") return rec;
+    if (!fallback && /batt|bms|fuel/i.test(name)) fallback = rec;
+    else if (!fallback) fallback = rec;
+  }
+  return fallback;
+}
+
+/** Parse the fallback `dumpsys battery` output. */
+export function parseBatteryDumpReading(text: string): BatteryReading | null {
+  const level = /^\s*level:\s*(\d+)\s*$/m.exec(text);
+  if (!level) return null;
+  const capacity = Number.parseInt(level[1], 10);
+  if (!Number.isFinite(capacity) || capacity < 0 || capacity > 100) return null;
+  const statusNum = /^\s*status:\s*(\d+)\s*$/m.exec(text);
+  const names: Record<number, string> = {
+    1: "Unknown",
+    2: "Charging",
+    3: "Discharging",
+    4: "Not charging",
+    5: "Full",
+  };
+  const status = statusNum ? names[Number.parseInt(statusNum[1], 10)] ?? null : null;
+  return { capacity, status };
 }
 
 /** Parse a number out of a sysfs value, or null if it is not one. */
