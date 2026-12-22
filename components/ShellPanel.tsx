@@ -64,6 +64,8 @@ export interface ShellPanelHandle {
   runCommand(cmd: string): void;
   /** Move keyboard focus to the terminal canvas. */
   focus(): void;
+  /** Show or hide the terminal sidebar without losing the PTY. */
+  toggleSidebar(): void;
 }
 
 interface Props {
@@ -292,6 +294,9 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
         const term = termRef.current;
         if (!term) return;
         term.focus();
+      },
+      toggleSidebar() {
+        setSidebarOpen((open) => !open);
       },
     }), []);
 
@@ -621,20 +626,6 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
               }}
               onClose={() => setSidebarOpen(false)}
             />
-          )}
-          {!sidebarOpen && (
-            <button
-              type="button"
-              className="shell-sidebar-reveal"
-              onClick={() => setSidebarOpen(true)}
-              title={t("Show sidebar")}
-              aria-label={t("Show sidebar")}
-            >
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                <rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
-                <path d="M9 4v16M12.5 9.5 16 12l-3.5 2.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
           )}
           <div
             key={remountKey}

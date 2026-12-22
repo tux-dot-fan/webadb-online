@@ -618,6 +618,7 @@ export const zhCN: Record<string, string> = {
   "Right-click for options": "右键查看更多选项",
   "Hide sidebar": "隐藏侧边栏",
   "Show sidebar": "显示侧边栏",
+  "Toggle sidebar": "展开/收起侧边栏",
   "APK tools": "APK 工具",
   "⬇ Export APK": "⬇ 导出 APK",
   "🔬 Inspect APK": "🔬 解析 APK",

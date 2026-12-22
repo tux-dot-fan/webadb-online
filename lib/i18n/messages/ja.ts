@@ -632,6 +632,7 @@ export const ja: Record<string, string> = {
   "Right-click for options": "右クリックでオプション",
   "Hide sidebar": "サイドバーを隠す",
   "Show sidebar": "サイドバーを表示",
+  "Toggle sidebar": "サイドバーの表示切替",
   "APK tools": "APK ツール",
   "⬇ Export APK": "⬇ APK をエクスポート",
   "🔬 Inspect APK": "🔬 APK を解析",

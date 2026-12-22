@@ -1021,6 +1021,26 @@ pre {
   min-width: 0;
 }
 
+.window-title-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.window-title-action:hover {
+  color: var(--text);
+  background: var(--bg-elev);
+  border-color: var(--border);
+}
+
 .window-controls {
   display: flex;
   gap: 4px;
@@ -3498,7 +3518,10 @@ section.panel .panel-desc {
   position: relative;
 }
 .shell-panel-body.sidebar-closed {
-  grid-template-columns: 0 1fr;
+  /* One column: the floating reveal button is absolutely positioned, so
+     the xterm container is the only in-flow child. With the old
+     `0 1fr` grid it landed in the zero-width first track and vanished. */
+  grid-template-columns: 1fr;
   gap: 0;
 }
 /* When closed, hide the sidebar entirely so the collapse is instant
@@ -3560,30 +3583,6 @@ section.panel .panel-desc {
 .shell-sidebar-collapse:hover {
   color: var(--text);
   background: var(--bg-elev);
-}
-/* Floating edge control shown only while the terminal sidebar is hidden. */
-.shell-sidebar-reveal {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 5;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--bg-elev);
-  color: var(--text-dim);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-  cursor: pointer;
-}
-.shell-sidebar-reveal:hover {
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
-  background: var(--bg-elev-2);
 }
 .shell-sidebar-body {
   flex: 1 1 auto;

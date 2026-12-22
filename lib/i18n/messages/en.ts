@@ -543,6 +543,7 @@ export const en = [
   "Threads",
   "Thumbnail size",
   "Time",
+  "Toggle sidebar",
   "Tool: {0}",
   "Total",
   "Turn off root mode",

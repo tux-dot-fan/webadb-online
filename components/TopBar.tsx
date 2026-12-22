@@ -49,6 +49,8 @@ interface TopBarProps {
     onMinimize: () => void;
     onMaximize: () => void;
     onClose: () => void;
+    /** Shell-only: show/hide the terminal sidebar from the mirrored chrome. */
+    onToggleSidebar?: () => void;
   };
   /** Called when the user picks "Open Settings" from the menu. */
   onOpenSettings: () => void;
@@ -412,6 +414,20 @@ export function TopBar({
           <LanguageSwitcher />
           {windowControls?.isMaximized && (
             <div className="topbar-window-controls" aria-label={t("Window controls")}>
+              {windowControls.onToggleSidebar && (
+                <button
+                  type="button"
+                  className="topbar-ctrl topbar-ctrl-sidebar"
+                  onClick={windowControls.onToggleSidebar}
+                  title={t("Toggle sidebar")}
+                  aria-label={t("Toggle sidebar")}
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
+                    <path d="M9 4v16" fill="none" stroke="currentColor" strokeWidth="1.7" />
+                  </svg>
+                </button>
+              )}
               <button
                 type="button"
                 className="topbar-ctrl topbar-ctrl-minimize"

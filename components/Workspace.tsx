@@ -853,6 +853,10 @@ export function Workspace({ buildVersion, buildGitHash, buildTimestamp }: Worksp
                 onMinimize: () => toggleMinimize(topWin.id),
                 onMaximize: () => toggleMaximizeWithSave(topWin.id),
                 onClose: () => closeWindow(topWin.id),
+                onToggleSidebar:
+                  topWin.appId === "shell"
+                    ? () => shellHandlesRef.current.get(topWin.id)?.toggleSidebar()
+                    : undefined,
               }
             : undefined
         }
@@ -1133,6 +1137,7 @@ function DesktopWindow({
   shellInitialCmd, onShellOpen, onLaunchApp, onShellHandle,
 }: DesktopWindowProps) {
   const { t } = useI18n();
+  const shellRef = useRef<ShellPanelHandle | null>(null);
   // Apps that don't need an ADB session (Launcher / Dash / Settings) render
   // even before a device is connected. Everything else gates on session.
   if (def.requiresSession !== false && !session) return null;
@@ -1167,7 +1172,10 @@ function DesktopWindow({
 
   const panelNode = isShell ? (
     <ShellPanel
-      ref={(h) => onShellHandle?.(h)}
+      ref={(h) => {
+        shellRef.current = h;
+        onShellHandle?.(h);
+      }}
       session={safeSession as AdbSession}
       initialCommand={shellInitialCmd ?? win.shellCmd ?? undefined}
     />
@@ -1202,6 +1210,24 @@ function DesktopWindow({
       >
         <span className="window-title-icon">{def.icon}</span>
         <span className="window-title-text">{t(def.title)}</span>
+        {isShell && (
+          <button
+            type="button"
+            className="window-title-action"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              shellRef.current?.toggleSidebar();
+            }}
+            title={t("Toggle sidebar")}
+            aria-label={t("Toggle sidebar")}
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
+              <path d="M9 4v16" fill="none" stroke="currentColor" strokeWidth="1.7" />
+            </svg>
+          </button>
+        )}
         <div className="window-controls">
           <button
             className="window-ctrl window-ctrl-minimize"
