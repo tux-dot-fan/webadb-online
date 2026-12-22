@@ -39,6 +39,7 @@ import { useRootMode } from "@/lib/use-root-mode";
 import { SplitHandle, useSplitWidth } from "@/components/SplitHandle";
 import { ContextMenu, type ContextMenuItem } from "@/components/ContextMenu";
 import { ShellEditorDialog } from "@/components/ShellEditorDialog";
+import { BenchmarksSection } from "@/components/BenchmarksSection";
 import {
   DEFAULT_COMMANDS, loadSavedCommands, newCommandId, saveSavedCommands,
   type SavedCommand,
@@ -1252,6 +1253,9 @@ function FilesTab({ session, adb, kind, onRunCommand }: FilesTabProps) {
 
   return (
     <div className="shell-files">
+      {kind === "script" && (
+        <BenchmarksSection adb={adb} onRunCommand={onRunCommand} />
+      )}
       <div className="shell-files-head">
         <code className="shell-files-dir" title={dir}>{dir}</code>
         <button className="ghost small" onClick={reload} disabled={busy} title={t("Refresh")}>
