@@ -11,6 +11,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import type { AdbClient, BatteryReading } from "@/lib/adb-client";
 import {
   chargingDeviceLabel,
@@ -29,6 +30,11 @@ interface Props {
 
 function shellQuote(s: string): string {
   return `'${s.replace(/'/g, `'\\''`)}'`;
+}
+
+/** Keep simple numeric values bare; quote command-style MCA values. */
+function echoArg(s: string): string {
+  return /^[A-Za-z0-9_./:-]+$/.test(s) ? s : shellQuote(s);
 }
 
 export function ChargingControlDialog({ adb, battery, onClose, onProbe }: Props) {
@@ -86,7 +92,7 @@ export function ChargingControlDialog({ adb, battery, onClose, onProbe }: Props)
   const targetEnable = selected?.enabled === false;
   const actionLabel = targetEnable ? t("Resume charging") : t("Pause charging");
   const directCommand = selected
-    ? `echo ${targetEnable ? selected.onValue : selected.offValue} > ${selected.path}`
+    ? `echo ${echoArg(targetEnable ? selected.onValue : selected.offValue)} > ${selected.path}`
     : "";
   const displayCommand = selected
     ? isRoot
@@ -141,7 +147,7 @@ export function ChargingControlDialog({ adb, battery, onClose, onProbe }: Props)
     }
   }
 
-  return (
+  const dialog = (
     <div className="modal-backdrop charging-backdrop" role="presentation" onClick={onClose}>
       <div
         className="modal-window sm-charging"
@@ -310,6 +316,25 @@ export function ChargingControlDialog({ adb, battery, onClose, onProbe }: Props)
                 )}
               </section>
 
+              {probe.xmPowerNodes.length > 0 && (
+                <details className="charging-xm">
+                  <summary>
+                    Xiaomi MCA · <code>/sys/class/xm_power/charger/charge_interface/</code>
+                  </summary>
+                  <div className="charging-xm-list">
+                    {probe.xmPowerNodes.map((node) => (
+                      <div className="charging-xm-row" key={node.name}>
+                        <code>{node.name}</code>
+                        <span className="charging-xm-value">{node.value || "—"}</span>
+                        {!node.writable && (
+                          <span className="charging-badge is-warn">{t("Read-only")}</span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+
               <section className="charging-command-card">
                 <div className="charging-command-head">
                   <span>{t("Command")}</span>
@@ -378,4 +403,9 @@ export function ChargingControlDialog({ adb, battery, onClose, onProbe }: Props)
       </div>
     </div>
   );
+
+  // The window subtree is its own stacking context; without a portal the
+  // floating dock (z-index 9999) paints above the dialog and covers its
+  // footer. Render at body level so the modal is genuinely topmost.
+  return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
 }

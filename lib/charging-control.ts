@@ -52,14 +52,40 @@ export interface ChargingNode extends ChargingNodeDef {
   enabled: boolean | null;
 }
 
+export interface ChargingInterfaceNode {
+  name: string;
+  value: string;
+  writable: boolean;
+}
+
 export interface ChargingProbe {
   device: ChargingDeviceInfo;
   candidates: ChargingNode[];
   /** Best candidate for this device, even when it is not writable. */
   selected: ChargingNode | null;
+  /** Every readable file under Xiaomi's xm_power charge_interface dir. */
+  xmPowerNodes: ChargingInterfaceNode[];
 }
 
 export const CHARGING_METHODS: ChargingNodeDef[] = [
+  {
+    id: "xm_power/charge_enable",
+    path: "/sys/class/xm_power/charger/charge_interface/charge_enable",
+    label: "xm_power/charge_enable",
+    onValue: "qsc all 1",
+    offValue: "qsc all 0",
+    tags: ["Xiaomi", "Redmi", "POCO", "Surge MCA"],
+    note: "Xiaomi Surge MCA voter switch. Values are commands: 'qsc all 1' resumes and 'qsc all 0' stops charging.",
+  },
+  {
+    id: "xm_power/input_suspend",
+    path: "/sys/class/xm_power/charger/charge_interface/input_suspend",
+    label: "xm_power/input_suspend",
+    onValue: "micharge all 0",
+    offValue: "micharge all 1",
+    tags: ["Xiaomi", "Redmi", "POCO", "Surge MCA"],
+    note: "Xiaomi MCA input-suspend voter. The micharge voter is used so the framework also reports DISCHARGING.",
+  },
   {
     id: "battery/charging_enabled",
     path: "/sys/class/power_supply/battery/charging_enabled",
@@ -85,6 +111,22 @@ export const CHARGING_METHODS: ChargingNodeDef[] = [
     onValue: "1",
     offValue: "0",
     tags: ["Qualcomm", "vendor kernels"],
+  },
+  {
+    id: "battery/charge_enable",
+    path: "/sys/class/power_supply/battery/charge_enable",
+    label: "charge_enable",
+    onValue: "1",
+    offValue: "0",
+    tags: ["Qualcomm", "Xiaomi"],
+  },
+  {
+    id: "battery/charging_enable",
+    path: "/sys/class/power_supply/battery/charging_enable",
+    label: "charging_enable",
+    onValue: "1",
+    offValue: "0",
+    tags: ["Xiaomi", "vendor kernels"],
   },
   {
     id: "battery/input_suspend",
@@ -252,7 +294,11 @@ const PREFERENCE_RULES: { name: string; test: (d: ChargingDeviceInfo) => boolean
     name: "Xiaomi",
     test: (d) => /xiaomi|redmi|poco/i.test(`${d.manufacturer} ${d.brand} ${d.model}`),
     order: [
+      "xm_power/charge_enable",
+      "xm_power/input_suspend",
       "battery/charging_enabled",
+      "battery/charge_enable",
+      "battery/charging_enable",
       "battery/input_suspend",
       "battery/charge_disable",
       "battery/battery_charging_enabled",
@@ -315,6 +361,8 @@ const GENERIC_ORDER = [
   "battery/charging_enabled",
   "battery/battery_charging_enabled",
   "battery/charge_enabled",
+  "battery/charge_enable",
+  "battery/charging_enable",
   "battery/charge_disable",
   "battery/input_suspend",
   "battery/store_mode",
@@ -326,11 +374,21 @@ const GENERIC_ORDER = [
 
 const METHOD_BY_ID = new Map(CHARGING_METHODS.map((m) => [m.id, m]));
 
+function chargingValueMatches(spec: string, actual: string): boolean {
+  if (actual === spec) return true;
+  const specTokens = spec.trim().split(/\s+/);
+  // Command-style MCA switches read back a shortened form such as
+  // "qsc 0" after writing "qsc all 0"; compare the final state token.
+  if (specTokens.length < 2) return false;
+  const actualTokens = actual.trim().split(/\s+/);
+  return actualTokens[actualTokens.length - 1] === specTokens[specTokens.length - 1];
+}
+
 export function chargingNodeEnabled(def: Pick<ChargingNodeDef, "onValue" | "offValue">, value: string): boolean | null {
   const v = value.trim();
   if (!v) return null;
-  if (v === def.offValue) return false;
-  if (v === def.onValue) return true;
+  if (chargingValueMatches(def.offValue, v)) return false;
+  if (chargingValueMatches(def.onValue, v)) return true;
   return null;
 }
 
@@ -405,6 +463,26 @@ export function parseChargingNodes(out: string): ChargingNode[] {
       value,
       writable: parts[2] === "1",
       enabled: chargingNodeEnabled(def, value),
+    });
+  }
+  return nodes;
+}
+
+export function parseChargingXmNodes(out: string): ChargingInterfaceNode[] {
+  const nodes: ChargingInterfaceNode[] = [];
+  const seen = new Set<string>();
+  for (const raw of out.split("\n")) {
+    const line = raw.trimEnd();
+    if (!line.startsWith("XM|")) continue;
+    const parts = line.split("|");
+    if (parts.length < 4) continue;
+    const name = parts[1].trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    nodes.push({
+      name,
+      writable: parts[2] === "1",
+      value: parts[3].trim(),
     });
   }
   return nodes;

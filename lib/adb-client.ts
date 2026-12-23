@@ -23,6 +23,7 @@ import {
   CHARGING_METHODS,
   parseChargingDeviceProps,
   parseChargingNodes,
+  parseChargingXmNodes,
   pickChargingNode,
   type ChargingProbe,
   type ChargingNode,
@@ -1057,13 +1058,24 @@ export class AdbClient {
       `for p in ${pathList}; do if [ -e "$p" ]; then ` +
       'v=$(cat "$p" 2>/dev/null); w=0; [ -w "$p" ] && w=1; ' +
       'echo "NODE|$p|$w|$v"; fi; done; exit 0';
-    const [devOut, nodeOut] = await Promise.all([
+    const xmCmd =
+      'D=/sys/class/xm_power/charger/charge_interface; ' +
+      'if [ -d "$D" ]; then for f in "$D"/*; do [ -f "$f" ] || continue; ' +
+      'n=${f##*/}; v=$(cat "$f" 2>/dev/null); w=0; [ -w "$f" ] && w=1; ' +
+      'echo "XM|$n|$w|$v"; done; fi; exit 0';
+    const [devOut, nodeOut, xmOut] = await Promise.all([
       spawnText(s.adb, [propCmd]),
       spawnText(s.adb, [nodeCmd]),
+      spawnText(s.adb, [xmCmd]),
     ]);
     const device = parseChargingDeviceProps(devOut);
     const candidates = parseChargingNodes(nodeOut);
-    return { device, candidates, selected: pickChargingNode(device, candidates) };
+    return {
+      device,
+      candidates,
+      selected: pickChargingNode(device, candidates),
+      xmPowerNodes: parseChargingXmNodes(xmOut),
+    };
   }
 
   /**
