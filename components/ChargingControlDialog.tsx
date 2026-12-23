@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 import type { AdbClient, BatteryReading } from "@/lib/adb-client";
 import {
   chargingDeviceLabel,
+  chargingNodeWriteValue,
   describeChipset,
   type ChargingProbe,
 } from "@/lib/charging-control";
@@ -92,7 +93,7 @@ export function ChargingControlDialog({ adb, battery, onClose, onProbe }: Props)
   const targetEnable = selected?.enabled === false;
   const actionLabel = targetEnable ? t("Resume charging") : t("Pause charging");
   const directCommand = selected
-    ? `echo ${echoArg(targetEnable ? selected.onValue : selected.offValue)} > ${selected.path}`
+    ? `echo ${echoArg(chargingNodeWriteValue(selected, targetEnable, selected.value))} > ${selected.path}`
     : "";
   const displayCommand = selected
     ? isRoot

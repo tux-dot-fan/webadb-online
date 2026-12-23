@@ -24,6 +24,7 @@ import {
   parseChargingDeviceProps,
   parseChargingNodes,
   parseChargingXmNodes,
+  chargingNodeWriteValue,
   pickChargingNode,
   type ChargingProbe,
   type ChargingNode,
@@ -1091,7 +1092,7 @@ export class AdbClient {
     if (!/^\/(sys|proc)\//.test(node.path)) {
       throw new Error(`Refusing to write non-sysfs charging path: ${node.path}`);
     }
-    const value = enable ? node.onValue : node.offValue;
+    const value = chargingNodeWriteValue(node, enable, node.value);
     const out = await spawnText(s.adb, [
       `echo ${escapeArg(value)} > ${escapeArg(node.path)} && cat ${escapeArg(node.path)}`,
     ]);
