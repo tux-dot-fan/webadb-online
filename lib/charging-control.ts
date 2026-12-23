@@ -75,7 +75,7 @@ export const CHARGING_METHODS: ChargingNodeDef[] = [
     onValue: "qsc all 1",
     offValue: "qsc all 0",
     tags: ["Xiaomi", "Redmi", "POCO", "Surge MCA"],
-    note: "Xiaomi Surge MCA voter switch. Writes '<voter> all 1' to resume and '<voter> all 0' to stop; the node's current voter is reused, qsc by default.",
+    note: "Xiaomi Surge MCA voter switch. Resumes with 'qsc all 1' and stops with 'qsc all 0'.",
   },
   {
     id: "xm_power/input_suspend",
@@ -84,7 +84,7 @@ export const CHARGING_METHODS: ChargingNodeDef[] = [
     onValue: "shell all 0",
     offValue: "shell all 1",
     tags: ["Xiaomi", "Redmi", "POCO", "Surge MCA"],
-    note: "Xiaomi MCA input-suspend voter. Uses the voter name already present in the node if there is one; otherwise the shell voter.",
+    note: "Xiaomi MCA input-suspend voter. Stops with 'shell all 1' and resumes with 'shell all 0'.",
   },
   {
     id: "battery/charging_enabled",
@@ -472,26 +472,18 @@ export function parseChargingNodes(out: string): ChargingNode[] {
  * Pick the value to write for a switch.
  *
  * Most switches are plain 0/1. Xiaomi MCA switches instead take
- * `[voter_client] [target] [state]`; voter names are chosen by the
- * caller (qsc, micharge, shell, bypass…). When the node already reports a
- * voter, reuse it so the write releases the same voter slot instead of
- * creating a second competing one.
+ * `[voter_client] [target] [state]`. The node's readback is not a reliable
+ * voter source — it may report `bulk 0` regardless of who last wrote — so use
+ * the explicit command for the selected method rather than reusing the first
+ * readback token.
  */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function chargingNodeWriteValue(
   def: Pick<ChargingNodeDef, "onValue" | "offValue">,
   enable: boolean,
-  currentValue = "",
+  _currentValue = "",
 ): string {
-  const spec = enable ? def.onValue : def.offValue;
-  const specTokens = spec.trim().split(/\s+/);
-  if (specTokens.length < 2) return spec;
-  const actualTokens = currentValue.trim().split(/\s+/);
-  const first = actualTokens[0] ?? "";
-  const hasVoter =
-    actualTokens.length >= 2 && first !== "" && !/^\d+$/.test(first);
-  if (!hasVoter) return spec;
-  const state = specTokens[specTokens.length - 1];
-  return `${first} all ${state}`;
+  return enable ? def.onValue : def.offValue;
 }
 
 export function parseChargingXmNodes(out: string): ChargingInterfaceNode[] {
