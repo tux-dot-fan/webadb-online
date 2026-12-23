@@ -44,6 +44,8 @@ import {
   computeDiskRates,
 } from "@/lib/adb-client";
 import { ChartLegend, StackedAreaChart, coreColor } from "@/components/ResourceChart";
+import { ChargingControlDialog } from "@/components/ChargingControlDialog";
+import type { ChargingProbe } from "@/lib/charging-control";
 import { useI18n } from "@/lib/i18n/provider";
 import { Trans } from "@/lib/i18n/trans";
 
@@ -551,6 +553,9 @@ export function SystemMonitorPanel({ session }: Props) {
   const [batteryNow, setBatteryNow] = useState<BatteryReading | null>(null);
   /** Battery percentage at the first reading of this collection session. */
   const [batteryStartPct, setBatteryStartPct] = useState<number | null>(null);
+  /** Charging-control probe; also drives the power card's toggle label. */
+  const [chargingProbe, setChargingProbe] = useState<ChargingProbe | null>(null);
+  const [chargingOpen, setChargingOpen] = useState(false);
   /** Total network bytes since collection started. */
   const [netTotals, setNetTotals] = useState({ rxBytes: 0, txBytes: 0 });
 
@@ -612,10 +617,30 @@ export function SystemMonitorPanel({ session }: Props) {
     prevDiskRef.current = null;
     // The new device may expose its power a different way — probe again.
     powerProbeRef.current = null;
+    setChargingProbe(null);
+    setChargingOpen(false);
     // The log describes the previous device; it must not end up in this
     // device's export.
     logRef.current = [];
   }, [session]);
+
+  // Keep the power card's toggle label honest without waiting for the
+  // dialog: one cheap probe when the Power block becomes visible.
+  useEffect(() => {
+    if (!visible.power) return;
+    let cancelled = false;
+    getAdbClient()
+      .probeChargingControl()
+      .then((probe) => {
+        if (!cancelled) setChargingProbe(probe);
+      })
+      .catch(() => {
+        // Charging control is optional; the power chart still works.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session, visible.power]);
 
   /**
    * Changing the poll interval changes the spacing between samples, so
@@ -1085,8 +1110,10 @@ export function SystemMonitorPanel({ session }: Props) {
           intervalMs={intervalMs}
           visible={visible}
           memDetails={memDetails}
+          chargingProbe={chargingProbe}
           onToggleMetric={toggleShow}
           onToggleMemDetails={toggleMemDetails}
+          onOpenCharging={() => setChargingOpen(true)}
         />
       )}
       {exportOpen && (
@@ -1094,6 +1121,14 @@ export function SystemMonitorPanel({ session }: Props) {
           log={logRef.current}
           collected={collect}
           onClose={() => setExportOpen(false)}
+        />
+      )}
+      {chargingOpen && (
+        <ChargingControlDialog
+          adb={getAdbClient()}
+          battery={batteryNow}
+          onClose={() => setChargingOpen(false)}
+          onProbe={setChargingProbe}
         />
       )}
       {collectOpen && (
@@ -1128,17 +1163,22 @@ export function SystemMonitorPanel({ session }: Props) {
 function MonitorSection({
   title,
   summary,
+  action,
   children,
 }: {
   title: string;
   summary?: React.ReactNode;
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <section className="monitor-section">
       <div className="monitor-section-head">
         <h3>{title}</h3>
-        {summary}
+        <div className="monitor-section-tools">
+          {summary}
+          {action}
+        </div>
       </div>
       {children}
     </section>
@@ -1182,8 +1222,10 @@ interface GeneralTabProps {
   visible: Record<MetricKey, boolean>;
   /** Whether the memory block's detail list is expanded. */
   memDetails: boolean;
+  chargingProbe: ChargingProbe | null;
   onToggleMetric: (key: MetricKey, on: boolean) => void;
   onToggleMemDetails: (on: boolean) => void;
+  onOpenCharging: () => void;
 }
 
 /** GNOME's memory colours: apps blue, cache green, free grey. */
@@ -1271,8 +1313,10 @@ function GeneralTab({
   intervalMs,
   visible,
   memDetails,
+  chargingProbe,
   onToggleMetric,
   onToggleMemDetails,
+  onOpenCharging,
 }: GeneralTabProps) {
   const { t } = useI18n();
   const [cpuMode, setCpuMode] = useState<"all" | "total">("all");
@@ -1909,6 +1953,30 @@ function GeneralTab({
       {visible.power && (
       <MonitorSection
         title={t("Power")}
+        action={
+          <button
+            type="button"
+            className={
+              "monitor-charge-btn" +
+              (chargingProbe?.selected?.enabled === false ? " is-paused" : "")
+            }
+            onClick={onOpenCharging}
+            title={t("Pause or resume charging for an accurate power reading")}
+          >
+            <span aria-hidden="true">
+              {chargingProbe?.selected?.enabled === false
+                ? "▶"
+                : chargingProbe?.selected?.enabled === true
+                  ? "⏸"
+                  : "🔌"}
+            </span>
+            {chargingProbe?.selected?.enabled === false
+              ? t("Resume charging")
+              : chargingProbe?.selected?.enabled === true
+                ? t("Pause charging")
+                : t("Charging control")}
+          </button>
+        }
         summary={
           (powerNow && !powerError) || batteryPct !== null ? (
             <span className="muted">

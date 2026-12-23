@@ -20,6 +20,14 @@ import {
   type RootVia,
 } from "./root-mode";
 import {
+  CHARGING_METHODS,
+  parseChargingDeviceProps,
+  parseChargingNodes,
+  pickChargingNode,
+  type ChargingProbe,
+  type ChargingNode,
+} from "./charging-control";
+import {
   AdbDaemonWebUsbDevice,
   AdbDaemonWebUsbDeviceManager,
   AdbDefaultInterfaceFilter,
@@ -1025,6 +1033,57 @@ export class AdbClient {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Probe the device's charging switches.
+   *
+   * Only paths from the curated CHARGING_METHODS list are touched. The
+   * probe reports every node that exists, its current value, and whether
+   * the current shell uid can write it; `selected` is the best match for
+   * this manufacturer/platform. Writes require root (or root mode).
+   */
+  async probeChargingControl(): Promise<ChargingProbe> {
+    const s = this.requireSession();
+    const propCmd =
+      "for p in ro.product.manufacturer ro.product.brand ro.product.model " +
+      "ro.product.device ro.board.platform ro.hardware " +
+      "ro.build.version.release ro.build.version.sdk; do " +
+      'echo "PROP|$p=$(getprop $p 2>/dev/null)"; done; ' +
+      'echo "UID|$(id -u 2>/dev/null)"; ' +
+      'echo "SU|$(command -v su 2>/dev/null)"; exit 0';
+    const pathList = CHARGING_METHODS.map((m) => escapeArg(m.path)).join(" ");
+    const nodeCmd =
+      `for p in ${pathList}; do if [ -e "$p" ]; then ` +
+      'v=$(cat "$p" 2>/dev/null); w=0; [ -w "$p" ] && w=1; ' +
+      'echo "NODE|$p|$w|$v"; fi; done; exit 0';
+    const [devOut, nodeOut] = await Promise.all([
+      spawnText(s.adb, [propCmd]),
+      spawnText(s.adb, [nodeCmd]),
+    ]);
+    const device = parseChargingDeviceProps(devOut);
+    const candidates = parseChargingNodes(nodeOut);
+    return { device, candidates, selected: pickChargingNode(device, candidates) };
+  }
+
+  /**
+   * Write one charging switch and return the value read back.
+   *
+   * The path is validated against the curated list's /sys or /proc
+   * prefixes so callers cannot turn this into an arbitrary file write.
+   * Permission errors are thrown as normal command failures for the
+   * dialog to display.
+   */
+  async writeChargingNode(node: ChargingNode, enable: boolean): Promise<string> {
+    const s = this.requireSession();
+    if (!/^\/(sys|proc)\//.test(node.path)) {
+      throw new Error(`Refusing to write non-sysfs charging path: ${node.path}`);
+    }
+    const value = enable ? node.onValue : node.offValue;
+    const out = await spawnText(s.adb, [
+      `echo ${escapeArg(value)} > ${escapeArg(node.path)} && cat ${escapeArg(node.path)}`,
+    ]);
+    return out.trim();
   }
 
   /**
