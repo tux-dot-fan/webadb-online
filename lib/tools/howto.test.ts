@@ -46,6 +46,8 @@ const BLOCKS = [
   "net",
   "battery",
   "sensor",
+  "mirror",
+  "control",
 ] as const;
 
 console.log("the steps of every tool");

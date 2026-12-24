@@ -197,6 +197,8 @@ package name, a serial number, a message — is sent anywhere.
 | Network tools | `/tools/network-tools/` | Reads the addresses, DNS servers, Wi-Fi and Bluetooth, switches the airplane mode, the mobile data and the Wi-Fi, captures packets with tcpdump and inspects the USB link. |
 | Battery doctor | `/tools/battery-doctor/` | Reads the battery's charge, temperature, voltage and health, works out how worn the cells are from the design capacity, ranks what drained it, simulates a low battery and sets a charge limit where the phone supports one. |
 | Sensor simulator | `/tools/sensor-simulator/` | Sets a fake GPS position that every app on the phone believes: pick it on a map, search for a place, paste a map link, walk it along a route, and switch the sensor service into data-injection mode. No mock location app, no root. |
+| Screen mirroring | `/tools/screen-mirror/` | Mirrors an Android phone's screen and audio to a browser window, with full-screen video for watching videos on a PC. USB only, no app on the phone and no root. |
+| Phone control | `/tools/phone-control/` | Controls an Android phone from the computer with the mouse and keyboard, with the screen and audio, plus Back, Home, Recents and rotation. USB only, no app on the phone and no root. |
 
 The property lab, the identity editor and the frequency lab write to
 the device, so they need a root shell for the parts that change

@@ -85,6 +85,18 @@ export const en: ToolsMessages = {
   summary: "Make the phone think it is somewhere else.",
   short: "Mock GPS",
 },
+
+      "screen-mirror": {
+  name: "Screen mirroring",
+  summary: "Mirror a phone screen to the computer with sound and full-screen video.",
+  short: "Screen mirror",
+},
+
+      "phone-control": {
+  name: "Phone control",
+  summary: "Control a phone from the computer with the mouse and keyboard, with sound.",
+  short: "Phone control",
+},
     }, 
     navHeading: "Features",
     openTool: "Open the tool",
@@ -2005,6 +2017,258 @@ export const en: ToolsMessages = {
       heading: "Try it",
       body: "Read the inventory, set a position, and watch the phone believe it.",
       primary: "Open the tool",
+      secondary: "All tools",
+    },
+  },
+  mirror: {
+    features: [
+      "Phone screen in a browser window",
+      "Full-screen video with the phone's sound",
+      "Works over USB with no app on the phone",
+      "No install, no account and no root",
+    ],
+    metaTitle: "Mirror Android screen to PC — watch phone video and audio in the browser",
+    metaDescription:
+      "Mirror an Android phone screen to a computer in the browser, with sound and full-screen video. Use USB, install nothing on the phone, and need no root.",
+    title: "Screen mirroring",
+    lead: "Put your phone's screen in a browser window on the computer, with its sound. Use it to watch a video, follow a stream, or show a phone screen full screen — the picture and audio come over the same USB cable.",
+    badges: {
+      live: "Live screen and sound",
+      audio: "Played in the browser",
+      browser: "Runs in Chrome, Edge or Opera",
+    },
+    warning: {
+      heading: "A live mirror, not a recording",
+      body: "The phone screen and its audio play live in this tab; nothing is uploaded to a server. A long session uses the phone's battery and the USB port.",
+      items: [
+        "Keep the phone unlocked and the USB cable connected.",
+        "Some apps block screen capture and show a black frame. That is the app, not the browser.",
+        "Audio needs Android 11 or newer; older phones mirror the picture without sound.",
+      ],
+    },
+    how: {
+      heading: "How it works",
+      lead: "Three steps, and no app to install on the phone.",
+      steps: [
+        {
+          title: "Connect over USB",
+          body: "Plug the phone in, allow USB debugging, and pick it in the browser's device chooser. The page talks to the phone over WebUSB.",
+        },
+        {
+          title: "Start the mirror",
+          body: "The browser sends a small server to the phone, starts it, and opens a live video and audio stream. Nothing is installed as an app.",
+        },
+        {
+          title: "Go full screen",
+          body: "Use the full-screen button to fill the display, then use the volume slider to set the sound in the browser.",
+        },
+      ],
+    },
+    panel: {
+      connect: "Connect a phone",
+      connecting: "Waiting for the phone…",
+      disconnect: "Disconnect",
+      start: "Start mirroring",
+      starting: "Starting…",
+      stop: "Stop",
+      fullscreen: "Full screen",
+      exitFullscreen: "Exit full screen",
+      mute: "Mute sound",
+      unmute: "Unmute sound",
+      volume: "Browser volume",
+      back: "Back",
+      home: "Home",
+      recents: "Recents",
+      rotate: "Rotate",
+      connected: "Connected",
+      notConnected: "No phone connected",
+      connectFailed: "The connection failed",
+      unsupported: "This browser cannot mirror the screen. Use a recent Chrome, Edge or Opera on a desktop.",
+      fullscreenUnavailable: "Full screen is not available in this browser.",
+      hint: "The phone must be unlocked, with USB debugging enabled. Nothing is installed on the phone.",
+      steps: {
+        fetching: "Loading the mirroring server",
+        pushing: "Sending the server to the phone",
+        starting: "Starting the streaming server",
+        config: "Receiving the video configuration",
+        firstFrame: "Waiting for the first frame",
+        playing: "Playing",
+      },
+    },
+    limits: {
+      heading: "What this can and cannot do",
+      lead: "The browser and the USB link set the limits.",
+      items: [
+        {
+          title: "USB, not the internet",
+          body: "The phone talks to the browser over the USB cable. It is a local mirror, not a remote stream, and it does not need an account or a server.",
+        },
+        {
+          title: "The phone stays in charge",
+          body: "This page only watches the screen and plays the sound. It does not tap, type or change anything on the phone.",
+        },
+        {
+          title: "Some apps refuse capture",
+          body: "Banking, video and protected apps can block screen capture. The mirror shows a black frame until you leave that app.",
+        },
+        {
+          title: "Audio depends on Android",
+          body: "Device audio starts at Android 11. On older phones the picture still mirrors, but the browser receives no sound.",
+        },
+      ],
+    },
+    faq: {
+      heading: "Questions",
+      lead: "What people ask before mirroring a phone to a computer.",
+      items: [
+        {
+          q: "How do I mirror my Android phone to my computer without installing an app?",
+          a: "Connect the phone by USB, open this page in Chrome, Edge or Opera, allow USB debugging, and press Start mirroring. The browser sends a temporary server over ADB; no app is installed on the phone.",
+        },
+        {
+          q: "Can I watch a video on my phone on a PC with sound?",
+          a: "Yes. The page plays the phone's screen and audio in the browser. Use the full-screen button and the volume slider. Audio needs Android 11 or newer.",
+        },
+        {
+          q: "Does screen mirroring use the internet?",
+          a: "No. The video and audio travel over the USB cable between the phone and the browser. The page does not upload the screen to a server.",
+        },
+        {
+          q: "Why is the mirrored screen black?",
+          a: "Some apps block screen capture for privacy or DRM. Leave the protected app, or mirror the home screen, and the picture returns.",
+        },
+      ],
+    },
+    closing: {
+      heading: "Watch the phone on the big screen",
+      body: "Connect the cable and start the mirror. It runs in the browser with no app on the phone.",
+      primary: "Open the mirror",
+      secondary: "All tools",
+    },
+  },
+  control: {
+    features: [
+      "Tap, type and scroll from the computer",
+      "Full-screen view with the phone's sound",
+      "Back, Home, Recents and rotation buttons",
+      "USB only, with no app on the phone",
+    ],
+    metaTitle: "Control your Android phone from a computer in the browser",
+    metaDescription:
+      "Control an Android phone from a PC browser: mouse, keyboard, scroll, Back, Home and Recents, with the phone's screen and sound. Over USB, no app on the phone and no root.",
+    title: "Phone control",
+    lead: "Use the phone from the computer: click, drag, scroll and type on the mirrored screen, and hear the phone's sound. The browser sends the input over the same USB cable the picture arrives on.",
+    badges: {
+      live: "Live screen and sound",
+      audio: "Played in the browser",
+      browser: "Runs in Chrome, Edge or Opera",
+    },
+    warning: {
+      heading: "Your mouse and keyboard control the phone",
+      body: "Every click and key press is sent to the phone, so the phone can open apps, send a message or change a setting. Watch the mirrored screen before typing. The page has no undo button.",
+      items: [
+        "Keep the phone unlocked and the USB cable connected.",
+        "The keyboard sends text to whatever field is focused on the phone. Click the field on the mirror first.",
+        "Audio needs Android 11 or newer; older phones control the picture without sound.",
+      ],
+    },
+    how: {
+      heading: "How it works",
+      lead: "Connect, start, then use the phone as if it were on the desk.",
+      steps: [
+        {
+          title: "Connect over USB",
+          body: "Plug the phone in, allow USB debugging, and pick it in the browser's device chooser. The page talks to the phone over WebUSB.",
+        },
+        {
+          title: "Start the session",
+          body: "The browser sends a small server to the phone and opens the video, audio and control streams. Nothing is installed as an app.",
+        },
+        {
+          title: "Click and type",
+          body: "Click the mirror to focus it. Tap, drag and scroll with the mouse; type with the keyboard; use Back, Home and Recents in the toolbar.",
+        },
+      ],
+    },
+    panel: {
+      connect: "Connect a phone",
+      connecting: "Waiting for the phone…",
+      disconnect: "Disconnect",
+      start: "Start control",
+      starting: "Starting…",
+      stop: "Stop",
+      fullscreen: "Full screen",
+      exitFullscreen: "Exit full screen",
+      mute: "Mute sound",
+      unmute: "Unmute sound",
+      volume: "Browser volume",
+      back: "Back",
+      home: "Home",
+      recents: "Recents",
+      rotate: "Rotate",
+      connected: "Connected",
+      notConnected: "No phone connected",
+      connectFailed: "The connection failed",
+      unsupported: "This browser cannot control the phone. Use a recent Chrome, Edge or Opera on a desktop.",
+      fullscreenUnavailable: "Full screen is not available in this browser.",
+      hint: "Click inside the mirror first; the keyboard then goes to the phone. Nothing is installed on the phone.",
+      steps: {
+        fetching: "Loading the control server",
+        pushing: "Sending the server to the phone",
+        starting: "Starting the streaming server",
+        config: "Receiving the video configuration",
+        firstFrame: "Waiting for the first frame",
+        playing: "Playing",
+      },
+    },
+    limits: {
+      heading: "What this can and cannot do",
+      lead: "The browser and the USB link set the limits.",
+      items: [
+        {
+          title: "USB, not the internet",
+          body: "The phone talks to the browser over the USB cable. It is not a remote-control service over the internet and it needs no account or server.",
+        },
+        {
+          title: "One phone at a time",
+          body: "WebUSB connects to one device at a time. Disconnect the current phone before connecting another one.",
+        },
+        {
+          title: "Some apps block capture",
+          body: "Banking, video and protected apps can block screen capture. The mirror shows a black frame, and the blind controls should not be used.",
+        },
+        {
+          title: "Audio depends on Android",
+          body: "Device audio starts at Android 11. On older phones the screen and controls still work, but the browser receives no sound.",
+        },
+      ],
+    },
+    faq: {
+      heading: "Questions",
+      lead: "What people ask before controlling a phone from a computer.",
+      items: [
+        {
+          q: "How can I control my Android phone from my computer without installing an app?",
+          a: "Connect the phone by USB, open this page in Chrome, Edge or Opera, allow USB debugging, and press Start control. The browser sends a temporary server over ADB; no app is installed on the phone.",
+        },
+        {
+          q: "Can I use a mouse and keyboard on the phone from a PC?",
+          a: "Yes. Click the mirror to focus it, then click, drag, scroll and type. The phone's on-screen keyboard is not opened; the computer keyboard sends the text.",
+        },
+        {
+          q: "Does this work over the internet?",
+          a: "No. The connection is over the USB cable between the phone and the browser. There is no remote server and no account.",
+        },
+        {
+          q: "Does phone control include sound?",
+          a: "Yes on Android 11 or newer. The phone's audio plays in the browser and can be muted or set with the volume slider. Older phones show the screen without sound.",
+        },
+      ],
+    },
+    closing: {
+      heading: "Keep the phone in your hand, use it on the desktop",
+      body: "Connect the cable, start the session, and use the keyboard and mouse on the phone.",
+      primary: "Open phone control",
       secondary: "All tools",
     },
   },

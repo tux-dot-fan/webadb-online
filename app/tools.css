@@ -2933,3 +2933,256 @@
   color: var(--tk-text-dim);
   background: var(--tk-neutral-soft);
 }
+
+
+/* ── Screen mirroring / phone control ───────────────────────────────────── */
+
+.tk-scrcpy {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tk-scrcpy-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tk-scrcpy-copy .tk-panel-title {
+  margin-bottom: 4px;
+}
+
+.tk-scrcpy-copy .tk-panel-lead {
+  margin: 0;
+  max-width: 56ch;
+}
+
+.tk-scrcpy-connection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tk-scrcpy-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--tk-text-dim);
+}
+
+.tk-scrcpy-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tk-text-faint);
+}
+
+.tk-scrcpy-status.is-on .tk-scrcpy-dot {
+  background: var(--tk-success);
+  box-shadow: 0 0 0 3px var(--tk-success-soft);
+}
+
+.tk-scrcpy-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.tk-scrcpy-note {
+  font-size: 12px;
+  color: var(--tk-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.tk-scrcpy-volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--tk-text-dim);
+}
+
+.tk-scrcpy-volume input[type="range"] {
+  width: 88px;
+  accent-color: var(--tk-accent);
+}
+
+.tk-scrcpy-divider {
+  width: 1px;
+  height: 20px;
+  background: var(--tk-border);
+}
+
+.tk-scrcpy-error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--tk-danger-soft);
+  color: var(--tk-danger);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.tk-scrcpy-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 300px;
+  max-height: 68vh;
+  overflow: hidden;
+  border: 1px solid var(--tk-border);
+  border-radius: 14px;
+  background: #07090d;
+}
+
+.tk-scrcpy-stage:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+}
+
+.tk-scrcpy-stage::backdrop {
+  background: #000;
+}
+
+.tk-scrcpy-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  background: #000;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.tk-scrcpy-stage:fullscreen .tk-scrcpy-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.tk-scrcpy-canvas:focus {
+  outline: none;
+}
+
+.tk-scrcpy-canvas:focus-visible {
+  outline: 2px solid var(--tk-accent);
+  outline-offset: -2px;
+}
+
+.tk-scrcpy-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  color: rgba(255, 255, 255, 0.72);
+  text-align: center;
+}
+
+.tk-scrcpy-empty p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.tk-scrcpy-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: rgba(4, 8, 14, 0.72);
+  color: rgba(255, 255, 255, 0.88);
+  text-align: center;
+  pointer-events: none;
+}
+
+.tk-scrcpy-progress-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tk-scrcpy-progress-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.tk-scrcpy-step {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.tk-scrcpy-step.is-done {
+  color: rgba(190, 255, 220, 0.86);
+}
+
+.tk-scrcpy-step.is-active {
+  color: #fff;
+  font-weight: 600;
+}
+
+.tk-scrcpy-step.is-todo {
+  color: rgba(255, 255, 255, 0.38);
+}
+
+.tk-scrcpy-bullet {
+  width: 14px;
+  flex: 0 0 auto;
+  text-align: center;
+}
+
+.tk-scrcpy-detail {
+  margin-left: 6px;
+  color: var(--tk-accent);
+  font-family: var(--tk-mono);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.tk-scrcpy-elapsed {
+  font-family: var(--tk-mono);
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+@media (max-width: 640px) {
+  .tk-scrcpy {
+    gap: 10px;
+  }
+
+  .tk-scrcpy-stage {
+    aspect-ratio: 9 / 14;
+    min-height: 260px;
+    max-height: 62vh;
+  }
+
+  .tk-scrcpy-volume span {
+    display: none;
+  }
+}

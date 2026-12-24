@@ -65,6 +65,8 @@ MARKS = {
     "network-tools": "\U0001F4E1",
     "battery-doctor": "\U0001F50B",
     "sensor-simulator": "\U0001F3AE",
+    "screen-mirror": "\U0001F4FA",
+    "phone-control": "\U0001F5B1\uFE0F",
 }
 
 

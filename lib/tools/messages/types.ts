@@ -1159,6 +1159,68 @@ export interface SensorMessages {
   closing: { heading: string; body: string; primary: string; secondary: string };
 }
 
+export interface ScrcpyPanelMessages {
+  connect: string;
+  connecting: string;
+  disconnect: string;
+  start: string;
+  starting: string;
+  stop: string;
+  fullscreen: string;
+  exitFullscreen: string;
+  mute: string;
+  unmute: string;
+  volume: string;
+  back: string;
+  home: string;
+  recents: string;
+  rotate: string;
+  connected: string;
+  notConnected: string;
+  connectFailed: string;
+  unsupported: string;
+  fullscreenUnavailable: string;
+  hint: string;
+  steps: {
+    fetching: string;
+    pushing: string;
+    starting: string;
+    config: string;
+    firstFrame: string;
+    playing: string;
+  };
+}
+
+export interface MirrorMessages {
+  features: string[];
+  metaTitle: string;
+  metaDescription: string;
+  title: string;
+  lead: string;
+  badges: { live: string; audio: string; browser: string };
+  warning: { heading: string; body: string; items: string[] };
+  how: { heading: string; lead: string; steps: { title: string; body: string }[] };
+  panel: ScrcpyPanelMessages;
+  limits: { heading: string; lead: string; items: { title: string; body: string }[] };
+  faq: { heading: string; lead: string; items: { q: string; a: string }[] };
+  closing: { heading: string; body: string; primary: string; secondary: string };
+}
+
+export interface ControlMessages {
+  features: string[];
+  metaTitle: string;
+  metaDescription: string;
+  title: string;
+  lead: string;
+  badges: { live: string; audio: string; browser: string };
+  warning: { heading: string; body: string; items: string[] };
+  how: { heading: string; lead: string; steps: { title: string; body: string }[] };
+  panel: ScrcpyPanelMessages;
+  limits: { heading: string; lead: string; items: { title: string; body: string }[] };
+  faq: { heading: string; lead: string; items: { q: string; a: string }[] };
+  closing: { heading: string; body: string; primary: string; secondary: string };
+}
+
 export interface ToolsMessages {
   index: IndexMessages;
   uninstall: UninstallMessages;
@@ -1172,5 +1234,7 @@ export interface ToolsMessages {
   net: NetMessages;
   battery: BatteryMessages;
   sensor: SensorMessages;
+  mirror: MirrorMessages;
+  control: ControlMessages;
   common: CommonMessages;
 }

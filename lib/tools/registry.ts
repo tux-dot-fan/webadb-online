@@ -138,6 +138,18 @@ export const TOOLS: readonly ToolEntry[] = [
     risk: "caution",
     related: ["network-tools", "frequency-lab"],
   },
+  {
+    id: "screen-mirror",
+    path: "/tools/screen-mirror/",
+    risk: "safe",
+    related: ["phone-control"],
+  },
+  {
+    id: "phone-control",
+    path: "/tools/phone-control/",
+    risk: "caution",
+    related: ["screen-mirror"],
+  },
 ];
 
 /**

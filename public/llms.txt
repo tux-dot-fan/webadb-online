@@ -105,6 +105,13 @@ the page.
   it on a map, search for a place, paste a map link, walk it along a
   route, and switch the sensor service into data-injection mode. No
   mock location app, no root.
+- **Screen mirroring** — https://webadb.online/tools/screen-mirror/
+  Mirror an Android phone's screen and audio to a browser window, with
+  full-screen video for watching on a PC. USB only, no app on the phone.
+- **Phone control** — https://webadb.online/tools/phone-control/
+  Control an Android phone from the computer with the mouse and
+  keyboard, with the screen and audio. Back, Home, Recents and rotation
+  are included; USB only, no app on the phone.
 
 Each tool has its own URL, its own metadata and its own language
 versions under `/tools/<locale>/`.
