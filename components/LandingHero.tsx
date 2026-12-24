@@ -15,14 +15,22 @@
  * for users who arrive without a device already paired.
  */
 
+import { useEffect, useState } from "react";
+
 import { REGISTERED_APPS } from "@/lib/app-registry";
 import { useAdbState, useAdbSession, useAdbSupported } from "@/lib/use-adb";
 import { useConnectActions } from "@/lib/use-connect-actions";
 import { useI18n } from "@/lib/i18n/provider";
 import { Trans } from "@/lib/i18n/trans";
+import { LandingTools } from "@/components/LandingTools";
+import {
+  ConnectionGuideDialog,
+  classifyConnectError,
+  type ConnectGuideReason,
+} from "@/components/ConnectionGuide";
 
 export function LandingHero() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const features = REGISTERED_APPS.filter((a) => a.isOverlay !== true);
 
   return (
@@ -35,6 +43,14 @@ export function LandingHero() {
         <p className="landing-sub">
           {t("A full file manager, one-click APK install, a multi-window ADB terminal with saved shell shortcuts, a live device screencast with mouse control, an instant device screenshot button, live logcat with ANSI colors, per-core system monitor, and an installed-app manager — all from a single tab in Chrome, Edge, or Opera. No install, no drivers — plug in a USB cable and it runs entirely over WebUSB.")}</p>
         <div className="landing-cta">
+          <a
+            className="landing-cta-link"
+            href={locale === "en" ? "/tools/" : `/tools/${locale}/`}
+          >
+            <Trans id="🧰 Browser tools{0}" values={{ 0: <span className="landing-cta-link-arrow" aria-hidden="true">
+              →
+            </span> }} />
+          </a>
           <a className="landing-cta-link" href="/blog/">
             <Trans id="📝 Read the blog{0}" values={{ 0: <span className="landing-cta-link-arrow" aria-hidden="true">
               →
@@ -67,6 +83,8 @@ export function LandingHero() {
           </li>
         ))}
       </ul>
+
+      <LandingTools />
 
       <h2 className="landing-section-title">{t("How to connect")}</h2>
       <ol className="landing-steps">
@@ -106,6 +124,29 @@ function ConnectCallout() {
   const supported = useAdbSupported();
   const { busy, error, clearError, connect, disconnect, switchDevice } =
     useConnectActions();
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideReason, setGuideReason] = useState<ConnectGuideReason>("setup");
+
+  useEffect(() => {
+    if (!error) return;
+    const reason = classifyConnectError(error);
+    if (reason) {
+      setGuideReason(reason);
+      setGuideOpen(true);
+    }
+  }, [error]);
+
+  const errorText = (() => {
+    if (!error) return null;
+    const reason = classifyConnectError(error);
+    if (reason === "no-device") {
+      return t("No phone was picked in the browser dialog. Check USB debugging and the cable.");
+    }
+    if (reason === "auth") {
+      return t("The phone did not approve this computer. Unlock it and tap Allow.");
+    }
+    return error;
+  })();
 
   if (state.kind === "connected" && session) {
     return (
@@ -152,9 +193,20 @@ function ConnectCallout() {
         <div className="banner warn connect-callout-warn">
           {t("WebUSB is not available in this browser. Use Chrome, Edge, or Opera on desktop.")}</div>
       )}
-      {error && (
+      {state.kind === "requesting" && (
+        <p className="connect-callout-hint connect-callout-step">
+          {t("Pick your phone in the browser dialog. If the list is empty, USB debugging may be off.")}
+        </p>
+      )}
+      {state.kind === "connecting" && (
+        <div className="connect-auth-hint" role="status">
+          <strong>{t("Look at your phone.")}</strong>{" "}
+          {t("If a USB debugging prompt is showing, unlock the phone and tap Allow. Check Always allow to skip this next time.")}
+        </div>
+      )}
+      {errorText && (
         <div className="banner error connect-callout-error">
-          <span>{error}</span>
+          <span>{errorText}</span>
           <button
             type="button"
             className="banner-dismiss"
@@ -173,6 +225,25 @@ function ConnectCallout() {
           />
         </p>
       )}
+      <button
+        type="button"
+        className="connect-guide-link"
+        onClick={() => {
+          setGuideReason(error ? classifyConnectError(error) ?? "setup" : "setup");
+          setGuideOpen(true);
+        }}
+      >
+        {t("First time connecting? Open the connection guide")}
+      </button>
+      <ConnectionGuideDialog
+        open={guideOpen}
+        reason={guideReason}
+        onClose={() => setGuideOpen(false)}
+        onRetry={() => {
+          clearError();
+          void connect();
+        }}
+      />
     </div>
   );
 }

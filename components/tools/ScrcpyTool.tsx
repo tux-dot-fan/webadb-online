@@ -150,7 +150,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     } catch (e) {
       setError(
         e instanceof NoDeviceSelectedError
-          ? m.connectFailed
+          ? `${m.connectFailed}. ${m.hint}`
           : `${m.connectFailed}: ${e instanceof Error ? e.message : String(e)}`,
       );
     }

@@ -65,7 +65,7 @@ export const phoneControlEn: ControlMessages = {
     connectFailed: "The connection failed",
     unsupported: "This browser cannot control the phone. Use a recent Chrome, Edge or Opera on a desktop.",
     fullscreenUnavailable: "Full screen is not available in this browser.",
-    hint: "Click inside the mirror first; the keyboard then goes to the phone. Nothing is installed on the phone.",
+    hint: "Click inside the mirror first; the keyboard then goes to the phone. If a USB debugging prompt appears, tap Allow on the phone. Nothing is installed on the phone.",
     steps: {
       fetching: "Loading the control server",
       pushing: "Sending the server to the phone",

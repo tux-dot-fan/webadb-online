@@ -8694,3 +8694,300 @@ button.danger:hover {
   flex: 1 1 auto;
   min-width: 0;
 }
+
+
+/* ── Homepage bridge to the browser tools ───────────────────────────────── */
+
+.landing-tools {
+  max-width: 960px;
+  margin: 38px auto 8px;
+  padding: 0 24px;
+}
+
+.landing-tools-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin-bottom: 16px;
+}
+
+.landing-tools-head .landing-section-title {
+  margin: 0 0 4px;
+}
+
+.landing-tools-lead {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 13.5px;
+}
+
+.landing-tools-all {
+  color: var(--accent);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.landing-tools-all:hover {
+  text-decoration: underline;
+}
+
+.landing-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.landing-tool-category {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-elev);
+}
+
+.landing-tool-category-name {
+  margin: 0 0 5px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.landing-tool-category-desc {
+  margin: 0 0 12px;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.landing-tool-links {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-tool-links a {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.landing-tool-links a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.landing-tool-link-icon {
+  flex: 0 0 auto;
+  font-size: 15px;
+}
+
+@media (max-width: 700px) {
+  .landing-tools {
+    padding: 0 16px;
+  }
+
+  .landing-tools-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ── First-connection guide ─────────────────────────────────────────────── */
+
+.connect-callout-step {
+  margin-top: 8px;
+}
+
+.connect-auth-hint {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-elev));
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.connect-guide-link {
+  display: inline-flex;
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.connect-guide-backdrop {
+  z-index: 10000;
+}
+
+.connect-guide {
+  width: min(720px, calc(100vw - 32px));
+  max-height: min(760px, calc(100vh - 32px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.connect-guide-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.connect-guide-eyebrow {
+  margin-bottom: 5px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.connect-guide-title {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.connect-guide-lead {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--text-dim);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.connect-guide-close {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.connect-guide-close:hover {
+  color: var(--text);
+  background: var(--bg-elev-2);
+}
+
+.connect-guide-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 18px 22px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.connect-guide-step {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.connect-guide-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.connect-guide-step-body h3 {
+  margin: 0 0 3px;
+  color: var(--text);
+  font-size: 14.5px;
+}
+
+.connect-guide-step-body p {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.connect-guide-detail {
+  margin-top: 4px !important;
+  color: var(--text-dim) !important;
+  font-size: 12px !important;
+}
+
+.connect-guide-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-elev-2);
+}
+
+.connect-guide-btn {
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.connect-guide-btn:hover {
+  background: var(--bg-elev-2);
+}
+
+.connect-guide-btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+@media (max-width: 600px) {
+  .connect-guide-head {
+    padding: 16px 16px 12px;
+  }
+
+  .connect-guide-steps {
+    padding: 14px 16px;
+  }
+
+  .connect-guide-foot {
+    padding: 12px 16px;
+  }
+}

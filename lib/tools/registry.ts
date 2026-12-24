@@ -38,9 +38,24 @@
  */
 export type ToolRisk = "safe" | "caution" | "danger";
 
+/** The section a tool is listed under on the tools index. */
+export type ToolCategory = "mirror" | "inspect" | "tune" | "clean";
+
+/** The order the categories are shown in. */
+export const TOOL_CATEGORY_ORDER: readonly ToolCategory[] = [
+  "mirror",
+  "inspect",
+  "tune",
+  "clean",
+];
+
 export interface ToolEntry {
   /** Stable id, used in analytics events and as the React key. */
   id: string;
+  /** The section of the tools index this tool belongs to. */
+  category: ToolCategory;
+  /** Emoji shown on the index card. */
+  icon: string;
   /** Site-absolute English path, with a trailing slash. */
   path: string;
   /** How dangerous the tool is. */
@@ -74,78 +89,104 @@ export type ToolLocale = (typeof TOOL_LOCALES)[number];
 export const TOOLS: readonly ToolEntry[] = [
   {
     id: "uninstall-preinstalled-apps",
+    category: "clean",
+    icon: "🗑",
     path: "/tools/uninstall-preinstalled-apps/",
     risk: "caution",
     related: ["apk-analyzer", "property-lab"],
   },
   {
     id: "export-messages",
+    category: "clean",
+    icon: "💬",
     path: "/tools/export-messages/",
     risk: "safe",
     related: ["database-viewer", "crash-collector"],
   },
   {
     id: "identity-editor",
+    category: "tune",
+    icon: "🏷",
     path: "/tools/identity-editor/",
     risk: "danger",
     related: ["property-lab", "apk-analyzer"],
   },
   {
     id: "property-lab",
+    category: "tune",
+    icon: "🛠️",
     path: "/tools/property-lab/",
     risk: "danger",
     related: ["identity-editor", "uninstall-preinstalled-apps", "crash-collector"],
   },
   {
     id: "apk-analyzer",
+    category: "inspect",
+    icon: "📦",
     path: "/tools/apk-analyzer/",
     risk: "safe",
     related: ["uninstall-preinstalled-apps", "crash-collector", "database-viewer", "identity-editor"],
   },
   {
     id: "frequency-lab",
+    category: "tune",
+    icon: "📈",
     path: "/tools/frequency-lab/",
     risk: "danger",
     related: ["network-tools", "battery-doctor", "sensor-simulator"],
   },
   {
     id: "database-viewer",
+    category: "inspect",
+    icon: "🗃️",
     path: "/tools/database-viewer/",
     risk: "caution",
     related: ["export-messages", "apk-analyzer"],
   },
   {
     id: "crash-collector",
+    category: "inspect",
+    icon: "🚨",
     path: "/tools/crash-collector/",
     risk: "safe",
     related: ["apk-analyzer", "property-lab", "export-messages", "network-tools"],
   },
   {
     id: "network-tools",
+    category: "inspect",
+    icon: "📡",
     path: "/tools/network-tools/",
     risk: "caution",
     related: ["crash-collector", "frequency-lab", "battery-doctor", "sensor-simulator"],
   },
   {
     id: "battery-doctor",
+    category: "inspect",
+    icon: "🔋",
     path: "/tools/battery-doctor/",
     risk: "caution",
     related: ["network-tools", "frequency-lab"],
   },
   {
     id: "sensor-simulator",
+    category: "tune",
+    icon: "🎮",
     path: "/tools/sensor-simulator/",
     risk: "caution",
     related: ["network-tools", "frequency-lab"],
   },
   {
     id: "screen-mirror",
+    category: "mirror",
+    icon: "📺",
     path: "/tools/screen-mirror/",
     risk: "safe",
     related: ["phone-control"],
   },
   {
     id: "phone-control",
+    category: "mirror",
+    icon: "🖱️",
     path: "/tools/phone-control/",
     risk: "caution",
     related: ["screen-mirror"],

@@ -65,7 +65,7 @@ export const screenMirrorEn: MirrorMessages = {
     connectFailed: "The connection failed",
     unsupported: "This browser cannot mirror the screen. Use a recent Chrome, Edge or Opera on a desktop.",
     fullscreenUnavailable: "Full screen is not available in this browser.",
-    hint: "The phone must be unlocked, with USB debugging enabled. Nothing is installed on the phone.",
+    hint: "The phone must be unlocked, with USB debugging enabled. If a USB debugging prompt appears, tap Allow on the phone. Nothing is installed on the phone.",
     steps: {
       fetching: "Loading the mirroring server",
       pushing: "Sending the server to the phone",

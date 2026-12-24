@@ -3186,3 +3186,83 @@
     display: none;
   }
 }
+
+
+/* ── Categorized tools index cards ──────────────────────────────────────── */
+
+.tk-tool-categories {
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+  margin-top: 8px;
+}
+
+.tk-tool-category-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin-bottom: 14px;
+}
+
+.tk-tool-category-head .tk-h3 {
+  margin: 0;
+}
+
+.tk-tool-category-head .tk-body {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--tk-text-dim);
+  font-size: 14px;
+}
+
+.tk-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 14px;
+}
+
+.tk-tool-grid .tk-tool {
+  padding: 18px;
+}
+
+.tk-tool-grid .tk-tool-link {
+  height: 100%;
+}
+
+.tk-tool-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.tk-tool-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.tk-tool-grid .tk-tool-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.tk-tool-grid .tk-tool-summary {
+  margin-top: 7px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  flex: 1 1 auto;
+}
+
+.tk-tool-grid .tk-tool-go {
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .tk-tool-grid {
+    grid-template-columns: 1fr;
+  }
+}

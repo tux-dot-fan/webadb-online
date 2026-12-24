@@ -13,6 +13,7 @@ import { ToolsChrome } from "@/components/tools/ToolsChrome";
 import { interpolate, type ToolsMessages } from "@/lib/tools/messages";
 import {
   TOOLS,
+  TOOL_CATEGORY_ORDER,
   localizedIndexPath,
   localizedToolPath,
 } from "@/lib/tools/registry";
@@ -104,32 +105,46 @@ export function ToolsIndexPage({ locale, messages }: ToolsIndexPageProps) {
         <div className="tk-section-head">
           <h2 className="tk-h2">{m.listHeading}</h2>
         </div>
-        {/*
-         * The navigation column on the left is already the list of
-         * tools, so this is a description of them rather than a second
-         * menu: the name and what the tool is for, and nothing else.
-         */}
-        <div className="tk-tool-list">
-          {TOOLS.map((tool) => {
-            const copy = m.tools[tool.id];
+        <div className="tk-tool-categories">
+          {TOOL_CATEGORY_ORDER.map((category) => {
+            const categoryTools = TOOLS.filter((tool) => tool.category === category);
+            const categoryCopy = m.categories[category];
             return (
-              <article className="tk-tool" key={tool.id}>
-                <Link
-                  href={localizedToolPath(tool.path, locale)}
-                  className="tk-tool-link"
-                >
-                  <h3 className="tk-tool-title">
-                    {copy?.name ?? m.toolName}
-                  </h3>
-                  <p className="tk-tool-summary">{copy?.summary ?? m.toolSummary}</p>
-                  <span className="tk-tool-foot">
-                    <span className={`tk-risk tk-risk-${tool.risk}`}>
-                      {messages.common.risk[tool.risk]}
-                    </span>
-                    <span className="tk-tool-go">{m.openTool} →</span>
-                  </span>
-                </Link>
-              </article>
+              <section className="tk-tool-category" key={category}>
+                <div className="tk-tool-category-head">
+                  <h3 className="tk-h3">{categoryCopy.name}</h3>
+                  <p className="tk-body">{categoryCopy.summary}</p>
+                </div>
+                <div className="tk-tool-grid">
+                  {categoryTools.map((tool) => {
+                    const copy = m.tools[tool.id];
+                    return (
+                      <article className="tk-tool" key={tool.id}>
+                        <Link
+                          href={localizedToolPath(tool.path, locale)}
+                          className="tk-tool-link"
+                        >
+                          <span className="tk-tool-top">
+                            <span className="tk-tool-icon" aria-hidden="true">
+                              {tool.icon}
+                            </span>
+                            <span className={`tk-risk tk-risk-${tool.risk}`}>
+                              {messages.common.risk[tool.risk]}
+                            </span>
+                          </span>
+                          <h4 className="tk-tool-title">
+                            {copy?.name ?? m.toolName}
+                          </h4>
+                          <p className="tk-tool-summary">
+                            {copy?.summary ?? m.toolSummary}
+                          </p>
+                          <span className="tk-tool-go">{m.openTool} →</span>
+                        </Link>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
             );
           })}
         </div>

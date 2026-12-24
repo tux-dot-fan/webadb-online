@@ -15,6 +15,24 @@ export const en: ToolsMessages = {
     title: "Tools that do one thing, properly",
     lead: "Every tool here answers a question you would otherwise answer with a hundred lines of adb: what is in this app's database, what just crashed, how worn the battery is, where the phone thinks it is.",
     listHeading: "What do you want to do?",
+    categories: {
+      mirror: {
+        name: "Mirror & control",
+        summary: "See the phone screen on the computer, and use it from the keyboard and mouse.",
+      },
+      inspect: {
+        name: "Inspect & diagnose",
+        summary: "Read what the phone is doing: apps, databases, crashes, network and battery.",
+      },
+      tune: {
+        name: "Tune & simulate",
+        summary: "Change how the phone behaves: identity, properties, frequencies and sensors.",
+      },
+      clean: {
+        name: "Clean & export",
+        summary: "Take apps off the phone, or take data out of it.",
+      },
+    },
     toolName: "Uninstall preinstalled apps",
     toolSummary:
       "See what your phone shipped with, what each app actually does, and remove the bloatware without rooting and without bricking anything.",
@@ -2085,7 +2103,7 @@ export const en: ToolsMessages = {
       connectFailed: "The connection failed",
       unsupported: "This browser cannot mirror the screen. Use a recent Chrome, Edge or Opera on a desktop.",
       fullscreenUnavailable: "Full screen is not available in this browser.",
-      hint: "The phone must be unlocked, with USB debugging enabled. Nothing is installed on the phone.",
+      hint: "The phone must be unlocked, with USB debugging enabled. If a USB debugging prompt appears, tap Allow on the phone. Nothing is installed on the phone.",
       steps: {
         fetching: "Loading the mirroring server",
         pushing: "Sending the server to the phone",
@@ -2211,7 +2229,7 @@ export const en: ToolsMessages = {
       connectFailed: "The connection failed",
       unsupported: "This browser cannot control the phone. Use a recent Chrome, Edge or Opera on a desktop.",
       fullscreenUnavailable: "Full screen is not available in this browser.",
-      hint: "Click inside the mirror first; the keyboard then goes to the phone. Nothing is installed on the phone.",
+      hint: "Click inside the mirror first; the keyboard then goes to the phone. If a USB debugging prompt appears, tap Allow on the phone. Nothing is installed on the phone.",
       steps: {
         fetching: "Loading the control server",
         pushing: "Sending the server to the phone",

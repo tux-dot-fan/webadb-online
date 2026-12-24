@@ -77,7 +77,7 @@ export function TopBar({
   buildVersion,
   buildGitHash,
 }: TopBarProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const state = useAdbState();
   const session = useAdbSession();
   const supported = useAdbSupported();
@@ -296,6 +296,16 @@ export function TopBar({
                 onClick={() => {
                   setMenuOpen(false);
                   onOpenSearch();
+                }}
+              />
+              <MenuItem
+                icon="🧰"
+                label={t("Browser tools")}
+                hint={t("Android tools in the browser")}
+                onClick={() => {
+                  setMenuOpen(false);
+                  window.location.href =
+                    locale === "en" ? "/tools/" : `/tools/${locale}/`;
                 }}
               />
               <MenuSep />

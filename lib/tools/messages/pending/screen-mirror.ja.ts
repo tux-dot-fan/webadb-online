@@ -65,7 +65,7 @@ export const screenMirrorJa: MirrorMessages = {
     connectFailed: "接続に失敗しました",
     unsupported: "このブラウザーではミラーリングできません。パソコンの新しい Chrome、Edge、Opera を使ってください。",
     fullscreenUnavailable: "このブラウザーでは全画面にできません。",
-    hint: "スマホのロックを解除し、USB デバッグを有効にしてください。スマホには何もインストールしません。",
+    hint: "スマホのロックを解除し、USB デバッグを有効にしてください。USB デバッグの確認が表示されたら、スマホで「許可」をタップしてください。スマホには何もインストールしません。",
     steps: {
       fetching: "ミラーリングサーバーを読み込む",
       pushing: "サーバーをスマホに送る",

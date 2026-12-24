@@ -269,6 +269,11 @@ export interface IndexMessages {
   lead: string;
   /** Heading above the tool list. */
   listHeading: string;
+  /** The four groups of tools on the index page. */
+  categories: Record<
+    "mirror" | "inspect" | "tune" | "clean",
+    { name: string; summary: string }
+  >;
   /** The tool's name. Used where one tool is referred to on its own. */
   toolName: string;
   /** The tool's one-line summary. */

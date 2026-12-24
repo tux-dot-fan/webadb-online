@@ -65,7 +65,7 @@ export const phoneControlZh: ControlMessages = {
     connectFailed: "连接失败",
     unsupported: "这个浏览器不能控制手机。请使用电脑上较新的 Chrome、Edge 或 Opera。",
     fullscreenUnavailable: "当前浏览器无法进入全屏。",
-    hint: "请先在画面里点一下，之后键盘输入才会发送到手机。手机上不会安装任何东西。",
+    hint: "请先在画面里点一下，之后键盘输入才会发送到手机。如果手机弹出 USB 调试提示，请点“允许”。手机上不会安装任何东西。",
     steps: {
       fetching: "加载控制服务",
       pushing: "把服务发送到手机",

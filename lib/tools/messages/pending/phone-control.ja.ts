@@ -65,7 +65,7 @@ export const phoneControlJa: ControlMessages = {
     connectFailed: "接続に失敗しました",
     unsupported: "このブラウザーではスマホを操作できません。パソコンの新しい Chrome、Edge、Opera を使ってください。",
     fullscreenUnavailable: "このブラウザーでは全画面にできません。",
-    hint: "先にミラーリング画面をクリックしてください。その後、キーボード入力がスマホに送られます。スマホには何もインストールしません。",
+    hint: "先にミラーリング画面をクリックしてください。その後、キーボード入力がスマホに送られます。USB デバッグの確認が表示されたら、スマホで「許可」をタップしてください。スマホには何もインストールしません。",
     steps: {
       fetching: "操作サーバーを読み込む",
       pushing: "サーバーをスマホに送る",

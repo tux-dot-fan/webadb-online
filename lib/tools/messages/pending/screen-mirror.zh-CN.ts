@@ -65,7 +65,7 @@ export const screenMirrorZh: MirrorMessages = {
     connectFailed: "连接失败",
     unsupported: "这个浏览器不能投屏。请使用电脑上较新的 Chrome、Edge 或 Opera。",
     fullscreenUnavailable: "当前浏览器无法进入全屏。",
-    hint: "手机需要保持解锁并开启 USB 调试。手机上不会安装任何东西。",
+    hint: "手机需要保持解锁并开启 USB 调试。如果手机弹出 USB 调试提示，请点“允许”。手机上不会安装任何东西。",
     steps: {
       fetching: "加载投屏服务",
       pushing: "把服务发送到手机",

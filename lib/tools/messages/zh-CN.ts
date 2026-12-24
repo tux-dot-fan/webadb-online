@@ -15,6 +15,24 @@ export const zhCN: ToolsMessages = {
     title: "把一件事做到位的工具",
     lead: "这里的每一个工具，都是为了回答一个本来得写一百行 adb 才能回答的问题：这个应用的数据库里有什么、刚才崩在哪里、电池到底有多老、手机以为自己在哪里。",
     listHeading: "你想做什么？",
+    categories: {
+      mirror: {
+        name: "投屏与操作",
+        summary: "在电脑上看手机画面，并用键盘鼠标操作手机。",
+      },
+      inspect: {
+        name: "检查与诊断",
+        summary: "查看手机正在做什么：应用、数据库、崩溃日志、网络和电池。",
+      },
+      tune: {
+        name: "调整与模拟",
+        summary: "改变手机的行为：机型、系统属性、频率和传感器。",
+      },
+      clean: {
+        name: "清理与导出",
+        summary: "从手机里移除应用，或把数据导出到电脑。",
+      },
+    },
     toolName: "卸载预装应用",
     toolSummary:
       "看清手机出厂时都塞了什么、每个应用到底在做什么，然后不 root、不变砖地把预装应用清掉。",
@@ -2070,7 +2088,7 @@ export const zhCN: ToolsMessages = {
       connectFailed: "连接失败",
       unsupported: "这个浏览器不能投屏。请使用电脑上较新的 Chrome、Edge 或 Opera。",
       fullscreenUnavailable: "当前浏览器无法进入全屏。",
-      hint: "手机需要保持解锁并开启 USB 调试。手机上不会安装任何东西。",
+      hint: "手机需要保持解锁并开启 USB 调试。如果手机弹出 USB 调试提示，请点“允许”。手机上不会安装任何东西。",
       steps: {
         fetching: "加载投屏服务",
         pushing: "把服务发送到手机",
@@ -2196,7 +2214,7 @@ export const zhCN: ToolsMessages = {
       connectFailed: "连接失败",
       unsupported: "这个浏览器不能控制手机。请使用电脑上较新的 Chrome、Edge 或 Opera。",
       fullscreenUnavailable: "当前浏览器无法进入全屏。",
-      hint: "请先在画面里点一下，之后键盘输入才会发送到手机。手机上不会安装任何东西。",
+      hint: "请先在画面里点一下，之后键盘输入才会发送到手机。如果手机弹出 USB 调试提示，请点“允许”。手机上不会安装任何东西。",
       steps: {
         fetching: "加载控制服务",
         pushing: "把服务发送到手机",
