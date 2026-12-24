@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { SiteScripts } from "@/components/SiteScripts";
+import { ConsentManager } from "@/components/ConsentManager";
 import "../globals.css";
 import "../xterm.css";
+import "../consent.css";
 
 const SITE_URL = "https://webadb.online";
 const OG_IMAGE = `${SITE_URL}/og-image.png`;
@@ -153,7 +155,10 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <ConsentManager />
+      </body>
     </html>
   );
 }

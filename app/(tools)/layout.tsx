@@ -1,11 +1,14 @@
 import type { Metadata, Viewport } from "next";
 
 import { SiteScripts } from "@/components/SiteScripts";
+import { ConsentManager } from "@/components/ConsentManager";
 import { ToolsChrome } from "@/components/tools/ToolsChrome";
 import { ToolsShell } from "@/components/tools/ToolsShell";
 import { ToolsPageViewTracker } from "@/components/tools/ToolsPageViewTracker";
+import { ToolsFooter } from "@/components/tools/ToolsFooter";
 import { messagesFor } from "@/lib/tools/messages";
 import "@/app/tools.css";
+import "@/app/consent.css";
 
 const SITE_URL = "https://webadb.online";
 
@@ -91,6 +94,11 @@ export default function ToolsLayout({
             {children}
           </ToolsShell>
         </main>
+        <ToolsFooter
+          backToAppLabel={messages.common.backToApp}
+          blogLabel={messages.common.blog}
+        />
+        <ConsentManager />
       </body>
     </html>
   );

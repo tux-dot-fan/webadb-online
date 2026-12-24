@@ -84,6 +84,11 @@ const STATIC_URLS = new Set([
   "/blog/tags/",
   "/blog/atom.xml",
   "/blog/categories/",
+  "/about/",
+  "/contact/",
+  "/privacy/",
+  "/terms/",
+  "/cookies/",
   ...TOOL_PATHS,
 ]);
 

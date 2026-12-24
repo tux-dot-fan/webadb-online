@@ -10,6 +10,41 @@
       <p class="footer-cta"><a href="https://webadb.online/" data-i18n="Use webadb now">Use webadb now</a></p>
       &copy; <%= date(new Date(), 'YYYY') %> <%= config.author || config.title %><br>
       <span data-i18n="powered_by"><%= __('powered_by') %></span> <a href="https://hexo.io/" target="_blank">Hexo</a>
+      <p class="footer-legal">
+        <a href="https://webadb.online/privacy/">Privacy</a> ·
+        <a href="https://webadb.online/terms/">Terms</a> ·
+        <a href="https://webadb.online/about/">About</a> ·
+        <a href="https://webadb.online/contact/">Contact</a>
+      </p>
     </div>
   </div>
 </footer>
+
+<div id="webadb-consent" class="webadb-consent" hidden>
+  <div>
+    <strong>Cookies</strong>
+    <p>We use essential storage for your preferences, and analytics cookies to understand how the tools are used. If ads are enabled, advertising cookies may also be used. <a href="https://webadb.online/privacy/">Privacy policy</a> · <a href="https://webadb.online/cookies/">Cookie policy</a></p>
+  </div>
+  <div class="webadb-consent-actions">
+    <button type="button" id="webadb-consent-reject">Reject non-essential</button>
+    <button type="button" id="webadb-consent-accept">Accept all</button>
+  </div>
+</div>
+<script>
+(function () {
+  var key = "webadb.online:consent";
+  var box = document.getElementById("webadb-consent");
+  if (!box) return;
+  var existing = null;
+  try { existing = localStorage.getItem(key); } catch (e) {}
+  if (existing !== "accepted" && existing !== "rejected") box.hidden = false;
+  function choose(value) {
+    try { localStorage.setItem(key, value); } catch (e) {}
+    box.hidden = true;
+  }
+  var accept = document.getElementById("webadb-consent-accept");
+  var reject = document.getElementById("webadb-consent-reject");
+  if (accept) accept.addEventListener("click", function () { choose("accepted"); });
+  if (reject) reject.addEventListener("click", function () { choose("rejected"); });
+})();
+</script>

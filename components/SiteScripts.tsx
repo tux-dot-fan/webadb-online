@@ -26,8 +26,9 @@
 export const THEME_BOOT_SCRIPT = `(function(){try{var k="webadb.online:theme";var v=localStorage.getItem(k);var t=(v==="light"||v==="dark")?v:(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.setAttribute("data-theme",t);}catch(e){}})();`;
 
 /** Google Analytics 4 — measurement ID is the only thing that changes. */
+export const GA4_MEASUREMENT_ID = "G-Z6XNXQMH3E";
 export const GA4_SNIPPET = `window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
+if (typeof window.gtag !== 'function') { window.gtag = function(){ window.dataLayer.push(arguments); }; }
 gtag('js', new Date());
 gtag('config', 'G-Z6XNXQMH3E');`;
 
@@ -49,6 +50,17 @@ gtag('config', 'G-Z6XNXQMH3E');`;
  * mode that needs the history-autocapture extension, which the plain
  * snippet does not load.
  */
+export const CONSENT_DEFAULT_SNIPPET = `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('consent', 'default', {
+  ad_storage: 'denied',
+  ad_user_data: 'denied',
+  ad_personalization: 'denied',
+  analytics_storage: 'denied',
+  functionality_storage: 'granted',
+  security_storage: 'granted',
+});`;
+
 export const POSTHOG_SNIPPET = `!function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
 posthog.init('phc_u2sfoccS7JAdCMcL2y3psFZNe2tfGXmporBMS9sRR9TE', {
 api_host: 'https://us.i.posthog.com',
@@ -56,7 +68,7 @@ defaults: '2026-08-30',
 capture_pageview: true,
 })`;
 
-/** The analytics + theme scripts, ready to drop into a `<head>`. */
+/** Theme boot + Consent Mode defaults. Analytics is loaded only after consent. */
 export function SiteScripts() {
   return (
     <>
@@ -65,17 +77,11 @@ export function SiteScripts() {
           Without this the user sees a light flash for ~100 ms while the
           JS bundle loads. */}
       <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
-      {/* Google Analytics 4 — measurement ID is the only thing that
-          changes between environments. gtag.js ships CORP cross-origin
-          headers, so it works under the COEP: require-corp policy on
-          the main app. The async + inline pattern matches Google's
-          recommended install (kept verbatim for tooling compatibility). */}
-      <script
-        async
-        src="https://www.googletagmanager.com/gtag/js?id=G-Z6XNXQMH3E"
-      />
-      <script dangerouslySetInnerHTML={{ __html: GA4_SNIPPET }} />
-      <script dangerouslySetInnerHTML={{ __html: POSTHOG_SNIPPET }} />
+      {/* Consent Mode defaults. Analytics is only allowed to load after
+          the visitor accepts non-essential cookies (see ConsentManager).
+          Keeping the default denied also means any future AdSense or
+          Google tag added to the page starts in the correct state. */}
+      <script dangerouslySetInnerHTML={{ __html: CONSENT_DEFAULT_SNIPPET }} />
     </>
   );
 }

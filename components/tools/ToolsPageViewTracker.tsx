@@ -25,6 +25,8 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
+import { readConsent } from "@/lib/consent";
+
 interface GtagWindow {
   gtag?: (command: string, event: string, params?: Record<string, unknown>) => void;
   posthog?: {
@@ -41,6 +43,7 @@ export function ToolsPageViewTracker() {
       first.current = false;
       return;
     }
+    if (readConsent() !== "accepted") return;
 
     try {
       const win = window as unknown as GtagWindow;

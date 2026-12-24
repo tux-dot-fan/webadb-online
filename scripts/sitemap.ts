@@ -77,6 +77,16 @@ entries.push(
   { loc: `${SITE}/blog/atom.xml`, changefreq: "daily", priority: "0.6" },
 );
 
+// Policy and about pages. These are small but they are real pages that
+// AdSense reviewers and search users look for, so keep them discoverable.
+entries.push(
+  { loc: `${SITE}/about/`, changefreq: "monthly", priority: "0.5" },
+  { loc: `${SITE}/contact/`, changefreq: "monthly", priority: "0.4" },
+  { loc: `${SITE}/privacy/`, changefreq: "yearly", priority: "0.3" },
+  { loc: `${SITE}/terms/`, changefreq: "yearly", priority: "0.3" },
+  { loc: `${SITE}/cookies/`, changefreq: "yearly", priority: "0.3" },
+);
+
 // The tools section — one URL per locale, because every language is
 // its own document (the language lives in the URL, not in a client-side
 // store). The paths come from the tool registry, so the sitemap can
@@ -144,5 +154,5 @@ ${entries
 writeFileSync(outFile, xml);
 console.log(
   `Wrote public/sitemap.xml (${entries.length} URLs, ` +
-    `${entries.length - 5} blog posts)`,
+    `${entries.length - 10} blog posts)`,
 );

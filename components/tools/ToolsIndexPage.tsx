@@ -10,7 +10,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ToolsChrome } from "@/components/tools/ToolsChrome";
-import { interpolate, type ToolsMessages } from "@/lib/tools/messages";
+import type { ToolsMessages } from "@/lib/tools/messages";
 import {
   TOOLS,
   TOOL_CATEGORY_ORDER,
@@ -91,7 +91,6 @@ export interface ToolsIndexPageProps {
 
 export function ToolsIndexPage({ locale, messages }: ToolsIndexPageProps) {
   const m = messages.index;
-  const c = messages.common;
 
   return (
     <>
@@ -171,12 +170,6 @@ export function ToolsIndexPage({ locale, messages }: ToolsIndexPageProps) {
         </div>
       </section>
 
-      <footer className="tk-footer">
-        <a href="/">{c.backToApp}</a>
-        <a href="/blog/">{c.blog}</a>
-        <span className="tk-footer-spacer" />
-        <span>{interpolate(m.toolName, {})}</span>
-      </footer>
     </>
   );
 }

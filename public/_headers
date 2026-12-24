@@ -48,6 +48,41 @@
   Cross-Origin-Opener-Policy: unsafe-none
   Cross-Origin-Resource-Policy: same-origin
 
+# Tools pages are standalone content pages. They do not need
+# SharedArrayBuffer, so relax COEP to allow Google AdSense / consent
+# iframes (which often do not send CORP headers) without weakening the
+# main app's cross-origin isolation.
+/tools/*
+  Cross-Origin-Embedder-Policy: unsafe-none
+  Cross-Origin-Opener-Policy: unsafe-none
+  Cross-Origin-Resource-Policy: same-origin
+
+# Policy pages never load ads or analytics; keep them outside COEP too.
+/privacy/*
+  Cross-Origin-Embedder-Policy: unsafe-none
+  Cross-Origin-Opener-Policy: unsafe-none
+  Cross-Origin-Resource-Policy: same-origin
+
+/terms/*
+  Cross-Origin-Embedder-Policy: unsafe-none
+  Cross-Origin-Opener-Policy: unsafe-none
+  Cross-Origin-Resource-Policy: same-origin
+
+/cookies/*
+  Cross-Origin-Embedder-Policy: unsafe-none
+  Cross-Origin-Opener-Policy: unsafe-none
+  Cross-Origin-Resource-Policy: same-origin
+
+/about/*
+  Cross-Origin-Embedder-Policy: unsafe-none
+  Cross-Origin-Opener-Policy: unsafe-none
+  Cross-Origin-Resource-Policy: same-origin
+
+/contact/*
+  Cross-Origin-Embedder-Policy: unsafe-none
+  Cross-Origin-Opener-Policy: unsafe-none
+  Cross-Origin-Resource-Policy: same-origin
+
 # Security headers, applied globally.
 /*
   X-Content-Type-Options: nosniff

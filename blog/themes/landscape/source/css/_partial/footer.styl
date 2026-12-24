@@ -12,3 +12,63 @@
 #footer-info
   line-height: line-height
   font-size: 0.85em
+
+.footer-legal
+  margin-top: 8px
+  font-size: 0.9em
+
+.webadb-consent
+  position: fixed
+  z-index: 2147483000
+  left: 16px
+  right: 16px
+  bottom: 16px
+  max-width: 920px
+  margin: 0 auto
+  padding: 16px 18px
+  display: flex
+  flex-wrap: wrap
+  align-items: center
+  justify-content: space-between
+  gap: 14px
+  background: #fff
+  color: #1b2233
+  border: 1px solid #d4dbe6
+  border-radius: 18px
+  box-shadow: 0 18px 48px rgba(16, 24, 40, 0.18)
+  font-size: 13px
+  line-height: 1.45
+
+  &[hidden]
+    display: none
+
+  strong
+    display: block
+    margin-bottom: 4px
+
+  p
+    margin: 0
+    color: #5a6479
+
+  a
+    color: #2563eb
+    text-decoration: underline
+
+.webadb-consent-actions
+  display: flex
+  gap: 8px
+
+  button
+    padding: 8px 13px
+    border: 1px solid #d4dbe6
+    border-radius: 999px
+    background: transparent
+    color: #1b2233
+    font: inherit
+    font-weight: 600
+    cursor: pointer
+
+  #webadb-consent-accept
+    border-color: #2563eb
+    background: #2563eb
+    color: #fff

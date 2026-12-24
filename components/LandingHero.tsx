@@ -22,6 +22,7 @@ import { useAdbState, useAdbSession, useAdbSupported } from "@/lib/use-adb";
 import { useConnectActions } from "@/lib/use-connect-actions";
 import { useI18n } from "@/lib/i18n/provider";
 import { Trans } from "@/lib/i18n/trans";
+import { openConsentSettings } from "@/lib/consent";
 import { LandingTools } from "@/components/LandingTools";
 import {
   ConnectionGuideDialog,
@@ -101,6 +102,15 @@ export function LandingHero() {
       <p className="landing-foot">
         {t("WebADB is open source and runs entirely client-side. Your USB traffic never leaves the browser; nothing is uploaded to any server.")}</p>
 
+      <nav className="landing-legal" aria-label="Legal">
+        <a href="/privacy/">Privacy</a>
+        <a href="/terms/">Terms</a>
+        <a href="/about/">About</a>
+        <a href="/contact/">Contact</a>
+        <button type="button" onClick={openConsentSettings}>
+          Cookie settings
+        </button>
+      </nav>
     </section>
   );
 }

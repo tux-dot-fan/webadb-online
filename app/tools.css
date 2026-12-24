@@ -1378,6 +1378,40 @@
   flex: 1;
 }
 
+.tk-footer-site {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 20px 36px;
+}
+
+.tk-legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.tk-legal-links a,
+.tk-legal-links button {
+  color: var(--tk-text-faint);
+  text-decoration: none;
+  font: inherit;
+}
+
+.tk-legal-links a:hover,
+.tk-legal-links button:hover {
+  color: var(--tk-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tk-legal-links button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
 /* ── Small screens ──────────────────────────────────────────────────────── */
 
 @media (max-width: 640px) {

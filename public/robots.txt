@@ -25,10 +25,9 @@
 # ── 1. Default ──────────────────────────────────────────────────────────────
 User-agent: *
 Allow: /
-Disallow: /_next/
-# AI bots that ignore crawl-delay or ship known-bad UA strings — block
-# them so they don't add to the firehose without giving us a fair
-# signal. Anything legitimate honors the policy above.
+# Next.js chunks are needed for Googlebot to render pages correctly. Do
+# not disallow /_next/ — the static HTML is complete, but CSS/JS still
+# affect rendering, Core Web Vitals and AdSense review quality.
 
 # ── 2. AI-specific ──────────────────────────────────────────────────────────
 # OpenAI: training + browsing. Both opted-in.
@@ -79,8 +78,6 @@ Disallow: /
 
 # ── 3. Sitemaps + AI-optimized surfaces ─────────────────────────────────────
 Sitemap: https://webadb.online/sitemap.xml
-# AI-optimized content surfaces (Markdown summary + full prose).
-# Defined in llms.txt / llms-full.txt at the site root; see those
-# files for the actual content.
-Sitemap: https://webadb.online/llms.txt
-Sitemap: https://webadb.online/llms-full.txt
+# AI-optimized content surfaces live at /llms.txt and /llms-full.txt.
+# They are Markdown, not XML sitemaps; list them in documentation/links,
+# not as Sitemap: directives (Search Console ignores/warns on them).
