@@ -2078,7 +2078,7 @@ export const en: ToolsMessages = {
         },
         {
           title: "Go full screen",
-          body: "Use the full-screen button to fill the display, then use the volume slider to set the sound in the browser.",
+          body: "Use Full screen to fill the display, or Fill browser to make the stage use the whole tab. Then use the volume slider to set the sound in the browser.",
         },
       ],
     },
@@ -2091,6 +2091,8 @@ export const en: ToolsMessages = {
       stop: "Stop",
       fullscreen: "Full screen",
       exitFullscreen: "Exit full screen",
+      fillBrowser: "Fill browser",
+      exitFill: "Exit fill",
       mute: "Mute sound",
       unmute: "Unmute sound",
       volume: "Browser volume",
@@ -2145,7 +2147,7 @@ export const en: ToolsMessages = {
         },
         {
           q: "Can I watch a video on my phone on a PC with sound?",
-          a: "Yes. The page plays the phone's screen and audio in the browser. Use the full-screen button and the volume slider. Audio needs Android 11 or newer.",
+          a: "Yes. The page plays the phone's screen and audio in the browser. Use Full screen or Fill browser, and the volume slider. Audio needs Android 11 or newer.",
         },
         {
           q: "Does screen mirroring use the internet?",
@@ -2217,6 +2219,8 @@ export const en: ToolsMessages = {
       stop: "Stop",
       fullscreen: "Full screen",
       exitFullscreen: "Exit full screen",
+      fillBrowser: "Fill browser",
+      exitFill: "Exit fill",
       mute: "Mute sound",
       unmute: "Unmute sound",
       volume: "Browser volume",

@@ -53,6 +53,8 @@ export const phoneControlEn: ControlMessages = {
     stop: "Stop",
     fullscreen: "Full screen",
     exitFullscreen: "Exit full screen",
+    fillBrowser: "Fill browser",
+    exitFill: "Exit fill",
     mute: "Mute sound",
     unmute: "Unmute sound",
     volume: "Browser volume",

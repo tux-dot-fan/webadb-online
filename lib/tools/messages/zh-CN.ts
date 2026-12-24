@@ -2063,7 +2063,7 @@ export const zhCN: ToolsMessages = {
         },
         {
           title: "进入全屏",
-          body: "点全屏按钮铺满显示器，再用音量滑块调节浏览器里的声音。",
+          body: "点“全屏”铺满显示器，或点“填满浏览器”让画面占满当前标签页；再用音量滑块调节浏览器里的声音。",
         },
       ],
     },
@@ -2076,6 +2076,8 @@ export const zhCN: ToolsMessages = {
       stop: "停止",
       fullscreen: "全屏",
       exitFullscreen: "退出全屏",
+      fillBrowser: "填满浏览器",
+      exitFill: "退出填满",
       mute: "静音",
       unmute: "取消静音",
       volume: "浏览器音量",
@@ -2130,7 +2132,7 @@ export const zhCN: ToolsMessages = {
         },
         {
           q: "能把手机上的视频投到电脑上并播放声音吗？",
-          a: "可以。页面会在浏览器里播放手机的画面和声音。使用全屏按钮和音量滑块即可。声音需要 Android 11 或更高版本。",
+          a: "可以。页面会在浏览器里播放手机的画面和声音。使用“全屏”或“填满浏览器”，配合音量滑块即可。声音需要 Android 11 或更高版本。",
         },
         {
           q: "投屏会消耗网络流量吗？",
@@ -2202,6 +2204,8 @@ export const zhCN: ToolsMessages = {
       stop: "停止",
       fullscreen: "全屏",
       exitFullscreen: "退出全屏",
+      fillBrowser: "填满浏览器",
+      exitFill: "退出填满",
       mute: "静音",
       unmute: "取消静音",
       volume: "浏览器音量",

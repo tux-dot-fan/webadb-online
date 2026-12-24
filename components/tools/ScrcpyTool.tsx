@@ -99,6 +99,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(1);
   const [isFull, setIsFull] = useState(false);
+  const [isFill, setIsFill] = useState(false);
 
   const session = conn.kind === "connected" ? getAdbClient().getSession() : null;
   const sessionKey = conn.kind === "connected" ? conn.serial : null;
@@ -117,6 +118,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     setStatus("idle");
     setProgress(null);
     setStageSize(null);
+    setIsFill(false);
   }, []);
 
   // Stop when the device goes away or the page unmounts. Keeping the server
@@ -142,6 +144,30 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
+
+  // "Fill browser" is an in-page presentation mode, not the Fullscreen API.
+  // It covers the site chrome and uses the whole tab viewport (below the
+  // browser's own address bar) while keeping Esc as a way out.
+  useEffect(() => {
+    if (!isFill) return;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsFill(false);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+    };
+  }, [isFill]);
 
   const connect = useCallback(async () => {
     setError("");
@@ -246,6 +272,17 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     handleRef.current?.setAudioVolume(next);
   }, [muted]);
 
+  const toggleFill = useCallback(async () => {
+    if (document.fullscreenElement) {
+      try {
+        await document.exitFullscreen();
+      } catch {
+        /* browser may already have left fullscreen */
+      }
+    }
+    setIsFill((value) => !value);
+  }, []);
+
   const toggleFullscreen = useCallback(async () => {
     const wrap = wrapRef.current;
     if (!wrap) return;
@@ -254,6 +291,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         await document.exitFullscreen();
       } else {
         await wrap.requestFullscreen();
+        // Fullscreen and fill are two ways to present the same stage;
+        // don't leave the in-page overlay underneath the Fullscreen API.
+        setIsFill(false);
       }
     } catch {
       setError(m.fullscreenUnavailable);
@@ -428,6 +468,14 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
             <button
               type="button"
               className="tk-btn tk-btn-sm"
+              onClick={() => void toggleFill()}
+              aria-pressed={isFill}
+            >
+              {isFill ? m.exitFill : m.fillBrowser}
+            </button>
+            <button
+              type="button"
+              className="tk-btn tk-btn-sm"
               onClick={() => void toggleFullscreen()}
             >
               {isFull ? m.exitFullscreen : m.fullscreen}
@@ -466,7 +514,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
 
       <div
         ref={wrapRef}
-        className={`tk-scrcpy-stage${status === "running" ? " is-running" : ""}`}
+        className={`tk-scrcpy-stage${status === "running" ? " is-running" : ""}${isFill ? " is-fill" : ""}`}
       >
         <canvas
           ref={canvasRef}
@@ -486,6 +534,16 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
           <div className="tk-scrcpy-empty">
             <p>{m.notConnected}</p>
           </div>
+        )}
+
+        {isFill && (
+          <button
+            type="button"
+            className="tk-scrcpy-fill-exit"
+            onClick={() => setIsFill(false)}
+          >
+            {m.exitFill}
+          </button>
         )}
 
         {status === "starting" && progress && (

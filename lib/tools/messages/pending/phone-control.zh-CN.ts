@@ -53,6 +53,8 @@ export const phoneControlZh: ControlMessages = {
     stop: "停止",
     fullscreen: "全屏",
     exitFullscreen: "退出全屏",
+    fillBrowser: "填满浏览器",
+    exitFill: "退出填满",
     mute: "静音",
     unmute: "取消静音",
     volume: "浏览器音量",

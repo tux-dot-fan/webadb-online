@@ -1173,6 +1173,8 @@ export interface ScrcpyPanelMessages {
   stop: string;
   fullscreen: string;
   exitFullscreen: string;
+  fillBrowser: string;
+  exitFill: string;
   mute: string;
   unmute: string;
   volume: string;

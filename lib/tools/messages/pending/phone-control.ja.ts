@@ -53,6 +53,8 @@ export const phoneControlJa: ControlMessages = {
     stop: "停止",
     fullscreen: "全画面",
     exitFullscreen: "全画面を終了",
+    fillBrowser: "ブラウザーいっぱいに表示",
+    exitFill: "表示を戻す",
     mute: "音声を消す",
     unmute: "音声を出す",
     volume: "ブラウザーの音量",
