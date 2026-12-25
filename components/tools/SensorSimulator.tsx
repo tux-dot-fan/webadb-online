@@ -507,9 +507,8 @@ export function SensorSimulator({ locale, messages: m }: SensorSimulatorProps) {
               onClick={() => void connect()}
               disabled={busy === "connect"}
             >
-              {m.sensors.read}
+              {busy === "connect" ? m.sensors.reading : m.sensors.read}
             </button>
-            <p className="tk-hint">{m.sensors.lead}</p>
           </div>
         ) : (
           <div className="tk-row tk-editor-actions">

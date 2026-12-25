@@ -13,6 +13,7 @@
 import { TOOLS, TOOL_CATEGORY_ORDER, localizedToolPath } from "@/lib/tools/registry";
 import { messagesFor } from "@/lib/tools/messages";
 import { useI18n } from "@/lib/i18n/provider";
+import { ToolIcon } from "@/components/tools/ToolIcon";
 
 export function LandingTools() {
   const { t, locale } = useI18n();
@@ -47,7 +48,7 @@ export function LandingTools() {
                   <li key={tool.id}>
                     <a href={localizedToolPath(tool.path, locale)}>
                       <span className="landing-tool-link-icon" aria-hidden="true">
-                        {tool.icon}
+                        <ToolIcon id={tool.id} />
                       </span>
                       <span>{index.tools[tool.id]?.name ?? tool.id}</span>
                     </a>

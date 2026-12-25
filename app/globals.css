@@ -8803,7 +8803,7 @@ button.danger:hover {
 
 .landing-tool-links a {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   color: var(--text);
   font-size: 13px;
@@ -8817,8 +8817,20 @@ button.danger:hover {
 }
 
 .landing-tool-link-icon {
+  display: grid;
+  width: 26px;
+  height: 26px;
   flex: 0 0 auto;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--accent-light);
+  color: var(--accent);
   font-size: 15px;
+}
+
+.landing-tool-link-icon svg {
+  width: 14px;
+  height: 14px;
 }
 
 @media (max-width: 700px) {

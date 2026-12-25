@@ -43,6 +43,7 @@ import {
   toolIdFromPath,
 } from "@/lib/tools/registry";
 import type { ToolsMessages } from "@/lib/tools/messages";
+import { ToolIcon } from "@/components/tools/ToolIcon";
 
 export interface ToolsShellProps {
   /** The locale this page is rendered in. */
@@ -72,7 +73,12 @@ export function ToolsShell({ locale, messages, children }: ToolsShellProps) {
     <div className="tk-shell">
       {/* ── The navigation column ─────────────────────────────────── */}
       <nav className="tk-nav" aria-label={messages.index.navHeading}>
-        <h2 className="tk-nav-heading">{messages.index.navHeading}</h2>
+        <div className="tk-nav-head">
+          <h2 className="tk-nav-heading">{messages.index.navHeading}</h2>
+          <span className="tk-nav-count" aria-hidden="true">
+            {String(TOOLS.length).padStart(2, "0")}
+          </span>
+        </div>
         <ul className="tk-nav-list">
           {items.map((item) => (
             <li key={item.id}>
@@ -81,6 +87,10 @@ export function ToolsShell({ locale, messages, children }: ToolsShellProps) {
                 className={`tk-nav-item${item.active ? " is-active" : ""}`}
                 aria-current={item.active ? "page" : undefined}
               >
+                <span className="tk-nav-icon" aria-hidden="true">
+                  <ToolIcon id={item.id} />
+                </span>
+                <span className="tk-nav-label">{item.label}</span>
                 {item.risk !== "safe" && (
                   <span
                     className={`tk-nav-risk tk-risk-${item.risk}`}
@@ -88,7 +98,6 @@ export function ToolsShell({ locale, messages, children }: ToolsShellProps) {
                     title={messages.common.risk[item.risk]}
                   />
                 )}
-                {item.label}
               </Link>
             </li>
           ))}

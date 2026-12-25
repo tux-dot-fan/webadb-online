@@ -10,6 +10,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ToolsChrome } from "@/components/tools/ToolsChrome";
+import { ToolIcon } from "@/components/tools/ToolIcon";
 import type { ToolsMessages } from "@/lib/tools/messages";
 import {
   TOOLS,
@@ -125,7 +126,7 @@ export function ToolsIndexPage({ locale, messages }: ToolsIndexPageProps) {
                         >
                           <span className="tk-tool-top">
                             <span className="tk-tool-icon" aria-hidden="true">
-                              {tool.icon}
+                              <ToolIcon id={tool.id} />
                             </span>
                             <span className={`tk-risk tk-risk-${tool.risk}`}>
                               {messages.common.risk[tool.risk]}
