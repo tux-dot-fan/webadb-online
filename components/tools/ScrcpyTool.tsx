@@ -355,13 +355,13 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   }, []);
 
   useEffect(() => {
-    if (!keyboardPassthrough || !isControl || status !== "running") return;
+    if (!keyboardPassthrough || status !== "running") return;
     const controller = handleRef.current?.controller;
     if (!controller) return;
     return attachKeyboardPassthrough(controller, {
       onEscape: () => setKeyboardPassthrough(false),
     });
-  }, [keyboardPassthrough, isControl, status]);
+  }, [keyboardPassthrough, status]);
 
   const toggleScreenPower = useCallback(() => {
     const controller = handleRef.current?.controller;
@@ -540,17 +540,15 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
             >
               {screenOn ? m.screenOff : m.screenOn}
             </button>
-            {isControl && (
-              <button
-                type="button"
-                className="tk-btn tk-btn-sm"
-                onClick={() => setKeyboardPassthrough((on) => !on)}
-                aria-pressed={keyboardPassthrough}
-                title={m.keyboardPassthroughHint}
-              >
-                {m.keyboardPassthrough}
-              </button>
-            )}
+            <button
+              type="button"
+              className="tk-btn tk-btn-sm"
+              onClick={() => setKeyboardPassthrough((on) => !on)}
+              aria-pressed={keyboardPassthrough}
+              title={m.keyboardPassthroughHint}
+            >
+              {m.keyboardPassthrough}
+            </button>
             {pip.supported && (
               <button
                 type="button"

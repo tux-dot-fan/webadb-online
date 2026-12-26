@@ -2135,8 +2135,8 @@ export const en: ToolsMessages = {
           body: "The phone talks to the browser over the USB cable. It is a local mirror, not a remote stream, and it does not need an account or a server.",
         },
         {
-          title: "The phone stays in charge",
-          body: "This page only watches the screen and plays the sound. It does not tap, type or change anything on the phone.",
+          title: "Watches by default",
+          body: "This page only watches the screen and plays the sound. If you need to type or use shortcuts, turn on Keyboard passthrough in the toolbar; otherwise it does not tap, type or change anything on the phone.",
         },
         {
           title: "Some apps refuse capture",
