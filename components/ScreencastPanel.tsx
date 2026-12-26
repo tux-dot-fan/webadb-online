@@ -54,6 +54,13 @@ import { listInstalledPackages, launchPackage } from "@/lib/screencast/apps";
 import { useI18n } from "@/lib/i18n/provider";
 import { Trans } from "@/lib/i18n/trans";
 import { useWakeLock } from "@/lib/use-wake-lock";
+import {
+  DEFAULT_SCRCPY_QUALITY,
+  SCRCPY_QUALITY,
+  SCRCPY_QUALITY_KEYS,
+  qualityOptionLabel,
+  type ScrcpyQualityKey,
+} from "@/lib/scrcpy/quality";
 
 /** Keycodes used by the panel. Full table in Android's KeyEvent.java. */
 const KEYCODE_HOME = 3;
@@ -150,6 +157,8 @@ export function ScreencastPanel({ session }: AppProps) {
   const [pickerLaunching, setPickerLaunching] = useState<string | null>(null);
   /** User-selected capture engine; scrcpy is the default. */
   const [captureMode, setCaptureMode] = useState<CaptureMode>("scrcpy");
+  const [qualityKey, setQualityKey] =
+    useState<ScrcpyQualityKey>(DEFAULT_SCRCPY_QUALITY);
   /** Engine actually running (or last run). */
   const [activeMode, setActiveMode] = useState<CaptureMode>("scrcpy");
   const [logs, setLogs] = useState<string[]>([]);
@@ -316,6 +325,7 @@ export function ScreencastPanel({ session }: AppProps) {
     setStats(null);
     setProgress({ step: "fetching-server", elapsedMs: 0 });
     const startTime = performance.now();
+    const quality = SCRCPY_QUALITY[qualityKey];
     let failed = false;
 
     try {
@@ -323,6 +333,9 @@ export function ScreencastPanel({ session }: AppProps) {
         canvas,
         audioMuted,
         audioVolume,
+        maxSize: quality.maxSize,
+        videoBitRate: quality.videoBitRate,
+        maxFps: quality.maxFps,
         onProgress: (kind, detail) => {
           setProgress({
             step: kind,
@@ -355,7 +368,7 @@ export function ScreencastPanel({ session }: AppProps) {
         },
         onSize: (width, height) => {
           setStats((prev) => ({
-            bitrate: 8_000_000,
+            bitrate: quality.videoBitRate,
             ...prev,
             width,
             height,
@@ -373,7 +386,7 @@ export function ScreencastPanel({ session }: AppProps) {
         () => ({ width: handle.width, height: handle.height }),
       );
       setStats((prev) => ({
-        bitrate: 8_000_000,
+        bitrate: quality.videoBitRate,
         ...prev,
         width: handle.width || prev?.width || 0,
         height: handle.height || prev?.height || 0,
@@ -383,7 +396,7 @@ export function ScreencastPanel({ session }: AppProps) {
       setErrorMsg(e instanceof Error ? e.message : String(e));
       setProgress(null);
     }
-  }, [session, audioMuted, audioVolume]);
+  }, [session, audioMuted, audioVolume, qualityKey]);
 
   // ── Start the selected pipeline (no app pre-launch) ─────────────────────
   const startStreaming = useCallback(async () => {
@@ -904,6 +917,27 @@ export function ScreencastPanel({ session }: AppProps) {
                 {captureMode === "scrcpy"
                   ? t("Engine: Scrcpy")
                   : t("Engine: Compatibility")}</button>
+            )}
+            {captureMode === "scrcpy" && status !== "starting" && (
+              <label className="screencast-quality">
+                <span>{t("Quality")}</span>
+                <select
+                  value={qualityKey}
+                  onChange={(e) =>
+                    setQualityKey(e.target.value as ScrcpyQualityKey)
+                  }
+                  title={t(
+                    "Lower quality uses less bandwidth and keeps audio and video in sync.",
+                  )}
+                  aria-label={t("Video quality")}
+                >
+                  {SCRCPY_QUALITY_KEYS.map((key) => (
+                    <option key={key} value={key}>
+                      {qualityOptionLabel(key, t("Original"))}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
           </>
         )}

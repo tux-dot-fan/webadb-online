@@ -39,6 +39,13 @@ import {
   keyCodeForKeyboardKey,
 } from "@/lib/scrcpy/input";
 import { useWakeLock } from "@/lib/use-wake-lock";
+import {
+  DEFAULT_SCRCPY_QUALITY,
+  SCRCPY_QUALITY,
+  SCRCPY_QUALITY_KEYS,
+  qualityOptionLabel,
+  type ScrcpyQualityKey,
+} from "@/lib/scrcpy/quality";
 
 type ScrcpyToolMode = "mirror" | "control";
 type ScrcpyToolMessages = MirrorMessages | ControlMessages;
@@ -101,6 +108,8 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [volume, setVolume] = useState(1);
   const [isFull, setIsFull] = useState(false);
   const [isFill, setIsFill] = useState(false);
+  const [qualityKey, setQualityKey] =
+    useState<ScrcpyQualityKey>(DEFAULT_SCRCPY_QUALITY);
 
   // Keep the local display awake for the whole mirror session, including
   // full-screen / fill-browser presentation. The API releases itself when
@@ -206,6 +215,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     setError("");
     setProgress({ step: "fetching-server", elapsedMs: 0 });
     const startedAt = performance.now();
+    const quality = SCRCPY_QUALITY[qualityKey];
     let failed = false;
 
     try {
@@ -213,9 +223,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         canvas,
         audioMuted: muted,
         audioVolume: volume,
-        maxSize: 1280,
-        videoBitRate: 8_000_000,
-        maxFps: 60,
+        maxSize: quality.maxSize,
+        videoBitRate: quality.videoBitRate,
+        maxFps: quality.maxFps,
         onProgress: (kind, detail) => {
           setProgress({
             step: kind,
@@ -261,7 +271,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       setError(e instanceof Error ? e.message : String(e));
       setProgress(null);
     }
-  }, [isControl, muted, volume]);
+  }, [isControl, muted, volume, qualityKey]);
 
   const toggleMute = useCallback(() => {
     const next = !muted;
@@ -429,6 +439,25 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       </div>
 
       <div className="tk-scrcpy-bar">
+        {session && status !== "running" && status !== "starting" && (
+          <label className="tk-scrcpy-quality">
+            <span>{m.quality}</span>
+            <select
+              value={qualityKey}
+              onChange={(e) =>
+                setQualityKey(e.target.value as ScrcpyQualityKey)
+              }
+              title={m.qualityHint}
+              aria-label={m.quality}
+            >
+              {SCRCPY_QUALITY_KEYS.map((key) => (
+                <option key={key} value={key}>
+                  {qualityOptionLabel(key, m.qualityNative)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {session && status !== "running" && status !== "starting" && (
           <button
             type="button"

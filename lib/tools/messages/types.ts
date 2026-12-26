@@ -1178,6 +1178,9 @@ export interface ScrcpyPanelMessages {
   mute: string;
   unmute: string;
   volume: string;
+  quality: string;
+  qualityHint: string;
+  qualityNative: string;
   back: string;
   home: string;
   recents: string;

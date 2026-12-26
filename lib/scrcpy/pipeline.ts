@@ -144,6 +144,26 @@ export async function startScrcpy(
   let audioReader: ReadableStreamDefaultReader<ScrcpyAudioStreamPacket> | null =
     null;
   let audioStopped = false;
+  // Audio packets are already arriving while the video decoder is still
+  // warming up. Playing them immediately makes sound lead the picture by the
+  // whole startup latency. Hold only the newest few packets until the first
+  // video frame is on the canvas, then start audio from "now" and discard the
+  // older startup history.
+  let audioGateOpen = false;
+  let pendingAudioConfig: ScrcpyAudioStreamPacket | null = null;
+  const pendingAudioData: ScrcpyAudioStreamPacket[] = [];
+  const flushAudioGate = () => {
+    if (!audioGateOpen || !audioPlayer) return;
+    const config = pendingAudioConfig;
+    pendingAudioConfig = null;
+    if (config) audioPlayer.push(config);
+    const data = pendingAudioData.splice(0);
+    for (const packet of data) audioPlayer.push(packet);
+  };
+  const openAudioGate = () => {
+    audioGateOpen = true;
+    flushAudioGate();
+  };
   if (opts.audio !== false) {
     if (
       typeof AudioDecoder === "undefined" ||
@@ -181,6 +201,8 @@ export async function startScrcpy(
 
   const closeAudio = async () => {
     audioStopped = true;
+    pendingAudioConfig = null;
+    pendingAudioData.length = 0;
     try {
       await audioReader?.cancel();
     } catch {
@@ -275,9 +297,12 @@ export async function startScrcpy(
     video: true,
     control: true,
     videoCodec: "h264",
-    videoBitRate: opts.videoBitRate ?? 8_000_000,
-    maxSize: opts.maxSize ?? 0,
-    maxFps: opts.maxFps ?? 0,
+    // Keep decoder load below real-time by default. Native resolution at
+    // 60 fps can make video lag behind the audio graph on laptop CPUs; 720p /
+    // 30 fps / 4 Mbps is the proven balanced point.
+    videoBitRate: opts.videoBitRate ?? 4_000_000,
+    maxSize: opts.maxSize ?? 1280,
+    maxFps: opts.maxFps ?? 30,
     tunnelForward: opts.tunnelForward ?? false,
     stayAwake: opts.stayAwake ?? false,
     powerOn: opts.powerOn ?? true,
@@ -342,9 +367,21 @@ export async function startScrcpy(
           audioPlayer = player;
           const reader = metadata.stream.getReader();
           audioReader = reader;
+          // The video may already have produced its first frame while the
+          // audio metadata was resolving; flush anything held for it.
+          flushAudioGate();
           for (;;) {
             const { done, value } = await reader.read();
             if (done || audioStopped) break;
+            if (!audioGateOpen) {
+              if (value.type === "configuration") {
+                pendingAudioConfig = value;
+              } else {
+                pendingAudioData.push(value);
+                if (pendingAudioData.length > 4) pendingAudioData.shift();
+              }
+              continue;
+            }
             player.push(value);
           }
         } catch (e) {
@@ -503,6 +540,9 @@ export async function startScrcpy(
         emitConfig(video.width, video.height);
       }
       log(`first frame rendered (${size.width}×${size.height})`);
+      // Start the audio at the same moment as the visible video. Any packets
+      // that arrived during decoder startup are history, not playback.
+      openAudioGate();
       opts.onProgress?.("first-frame", `${size.width}×${size.height}`);
       opts.onProgress?.("playing");
       opts.onReady?.();
