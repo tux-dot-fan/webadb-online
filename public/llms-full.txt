@@ -198,6 +198,7 @@ package name, a serial number, a message — is sent anywhere.
 | Battery doctor | `/tools/battery-doctor/` | Reads the battery's charge, temperature, voltage and health, works out how worn the cells are from the design capacity, ranks what drained it, simulates a low battery and sets a charge limit where the phone supports one. |
 | Sensor simulator | `/tools/sensor-simulator/` | Sets a fake GPS position that every app on the phone believes: pick it on a map, search for a place, paste a map link, walk it along a route, and switch the sensor service into data-injection mode. No mock location app, no root. |
 | Screen mirroring | `/tools/screen-mirror/` | Mirrors an Android phone's screen and audio to a browser window, with full-screen video for watching videos on a PC. USB only, no app on the phone and no root. |
+| Game mirroring | `/tools/game-mirror/` | Mirrors a phone game to the browser over USB. Advanced mode runs the game on a virtual display and launches an app there; keyboard passthrough and mouse control are supported. USB only, no app on the phone and no root. |
 | Phone control | `/tools/phone-control/` | Controls an Android phone from the computer with the mouse and keyboard, with the screen and audio, plus Back, Home, Recents and rotation. USB only, no app on the phone and no root. |
 
 The property lab, the identity editor and the frequency lab write to

@@ -41,6 +41,7 @@ import {
 import { useWakeLock } from "@/lib/use-wake-lock";
 import { useCanvasPip } from "@/lib/use-canvas-pip";
 import { attachKeyboardPassthrough } from "@/lib/scrcpy/keyboard-passthrough";
+import { listInstalledPackages } from "@/lib/screencast/apps";
 import {
   DEFAULT_SCRCPY_QUALITY,
   SCRCPY_QUALITY,
@@ -49,7 +50,19 @@ import {
   type ScrcpyQualityKey,
 } from "@/lib/scrcpy/quality";
 
-type ScrcpyToolMode = "mirror" | "control";
+type ScrcpyToolMode = "mirror" | "control" | "game";
+
+const GAME_DEFAULT_WIDTH = 1280;
+const GAME_DEFAULT_HEIGHT = 720;
+const GAME_DEFAULT_DPI = 240;
+/** Game mode caps the frame rate so input-to-pixel latency stays low. */
+const GAME_MAX_FPS = 60;
+const GAME_VIDEO_BITRATE = 8_000_000;
+
+function clampResolution(value: number, min: number, max: number, fallback: number) {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
 type ScrcpyToolMessages = MirrorMessages | ControlMessages;
 
 export interface ScrcpyToolProps {
@@ -86,7 +99,8 @@ function stepKey(kind: ScrcpyProgressKind): keyof ScrcpyPanelMessages["steps"] {
 
 export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const m = messages.panel;
-  const isControl = mode === "control";
+  const isControl = mode !== "mirror";
+  const isGame = mode === "game";
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const handleRef = useRef<ScrcpyHandle | null>(null);
@@ -114,6 +128,15 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     useState<ScrcpyQualityKey>(DEFAULT_SCRCPY_QUALITY);
   const [screenOn, setScreenOn] = useState(true);
   const [keyboardPassthrough, setKeyboardPassthrough] = useState(false);
+  const [advancedMode, setAdvancedMode] = useState(false);
+  const [gameApp, setGameApp] = useState("");
+  const [gameApps, setGameApps] = useState<string[]>([]);
+  const [gameAppsLoading, setGameAppsLoading] = useState(false);
+  const [gameLaunching, setGameLaunching] = useState(false);
+  const [gameError, setGameError] = useState("");
+  const [gameWidth, setGameWidth] = useState(GAME_DEFAULT_WIDTH);
+  const [gameHeight, setGameHeight] = useState(GAME_DEFAULT_HEIGHT);
+  const [gameDpi, setGameDpi] = useState(GAME_DEFAULT_DPI);
 
   // Keep the local display awake for the whole mirror session, including
   // full-screen / fill-browser presentation. The API releases itself when
@@ -122,7 +145,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const pip = useCanvasPip(
     canvasRef,
     status === "running",
-    Math.max(30, SCRCPY_QUALITY[qualityKey].maxFps),
+    isGame ? GAME_MAX_FPS : Math.max(30, SCRCPY_QUALITY[qualityKey].maxFps),
   );
 
   const session = conn.kind === "connected" ? getAdbClient().getSession() : null;
@@ -145,6 +168,8 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     setIsFill(false);
     setScreenOn(true);
     setKeyboardPassthrough(false);
+    setGameLaunching(false);
+    setGameError("");
   }, []);
 
   // Stop when the device goes away or the page unmounts. Keeping the server
@@ -226,9 +251,14 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     setError("");
     setScreenOn(true);
     setKeyboardPassthrough(false);
+    setGameLaunching(false);
+    setGameError("");
     setProgress({ step: "fetching-server", elapsedMs: 0 });
     const startedAt = performance.now();
     const quality = SCRCPY_QUALITY[qualityKey];
+    const resWidth = clampResolution(gameWidth, 320, 3840, GAME_DEFAULT_WIDTH);
+    const resHeight = clampResolution(gameHeight, 240, 2160, GAME_DEFAULT_HEIGHT);
+    const resDpi = clampResolution(gameDpi, 120, 640, GAME_DEFAULT_DPI);
     let failed = false;
 
     try {
@@ -236,9 +266,20 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         canvas,
         audioMuted: muted,
         audioVolume: volume,
-        maxSize: quality.maxSize,
-        videoBitRate: quality.videoBitRate,
-        maxFps: quality.maxFps,
+        // Game mode: use the chosen resolution as the cap, hold 60 fps and a
+        // high bitrate so motion stays smooth, and switch on the realtime
+        // profile (1 s keyframes, hardware decode, 20 ms audio lead).
+        maxSize: isGame ? Math.max(resWidth, resHeight) : quality.maxSize,
+        videoBitRate: isGame
+          ? Math.max(GAME_VIDEO_BITRATE, quality.videoBitRate)
+          : quality.videoBitRate,
+        maxFps: isGame ? GAME_MAX_FPS : quality.maxFps,
+        lowLatency: isGame,
+        newDisplay:
+          isGame && advancedMode
+            ? `${resWidth}x${resHeight}/${resDpi}`
+            : undefined,
+        vdSystemDecorations: false,
         onProgress: (kind, detail) => {
           setProgress({
             step: kind,
@@ -284,7 +325,17 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       setError(e instanceof Error ? e.message : String(e));
       setProgress(null);
     }
-  }, [isControl, muted, volume, qualityKey]);
+  }, [
+    advancedMode,
+    gameDpi,
+    gameHeight,
+    gameWidth,
+    isControl,
+    isGame,
+    muted,
+    volume,
+    qualityKey,
+  ]);
 
   const toggleMute = useCallback(() => {
     const next = !muted;
@@ -362,6 +413,42 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       onEscape: () => setKeyboardPassthrough(false),
     });
   }, [keyboardPassthrough, status]);
+
+  useEffect(() => {
+    if (!isGame || !advancedMode || !session) return;
+    let cancelled = false;
+    setGameAppsLoading(true);
+    void listInstalledPackages(session, { includeSystem: false })
+      .then((packages) => {
+        if (!cancelled) setGameApps(packages);
+      })
+      .catch(() => {
+        /* app list is optional */
+      })
+      .finally(() => {
+        if (!cancelled) setGameAppsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [advancedMode, isGame, session]);
+
+  const launchGame = useCallback(async () => {
+    const controller = handleRef.current?.controller;
+    const name = gameApp.trim();
+    if (!controller || !name) return;
+    setGameError("");
+    setGameLaunching(true);
+    try {
+      await controller.startApp(name, { forceStop: true });
+    } catch (e) {
+      setGameError(
+        `${m.gameLaunchFailed}: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    } finally {
+      setGameLaunching(false);
+    }
+  }, [gameApp, m.gameLaunchFailed]);
 
   const toggleScreenPower = useCallback(() => {
     const controller = handleRef.current?.controller;
@@ -471,7 +558,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       </div>
 
       <div className="tk-scrcpy-bar">
-        {session && status !== "running" && status !== "starting" && (
+        {session && status !== "running" && status !== "starting" && !isGame && (
           <label className="tk-scrcpy-quality">
             <span>{m.quality}</span>
             <select
@@ -489,6 +576,52 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               ))}
             </select>
           </label>
+        )}
+        {session && status !== "running" && status !== "starting" && isGame && (
+          <label className="tk-scrcpy-quality" title={m.gameResolutionHint}>
+            <span>{m.gameResolution}</span>
+            <input
+              type="number"
+              min={320}
+              max={3840}
+              step={10}
+              value={gameWidth}
+              onChange={(e) => setGameWidth(Number(e.target.value))}
+              aria-label={m.gameWidth}
+            />
+            <span aria-hidden="true">×</span>
+            <input
+              type="number"
+              min={240}
+              max={2160}
+              step={10}
+              value={gameHeight}
+              onChange={(e) => setGameHeight(Number(e.target.value))}
+              aria-label={m.gameHeight}
+            />
+            <span>{m.gameDpi}</span>
+            <input
+              type="number"
+              min={120}
+              max={640}
+              step={10}
+              value={gameDpi}
+              onChange={(e) => setGameDpi(Number(e.target.value))}
+              aria-label={m.gameDpiLabel}
+            />
+            <span className="tk-scrcpy-note">{m.gameRealtime}</span>
+          </label>
+        )}
+        {session && status !== "running" && status !== "starting" && isGame && (
+          <button
+            type="button"
+            className="tk-btn tk-btn-sm"
+            onClick={() => setAdvancedMode((on) => !on)}
+            aria-pressed={advancedMode}
+            title={m.gameAdvancedHint}
+          >
+            {m.gameAdvanced}
+          </button>
         )}
         {session && status !== "running" && status !== "starting" && (
           <button
@@ -591,6 +724,52 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                   {m.rotate}
                 </button>
               </>
+            )}
+            {isGame && advancedMode && (
+              <label className="tk-scrcpy-game-app">
+                <span>{m.gameApp}</span>
+                <input
+                  list="tk-scrcpy-game-apps"
+                  value={gameApp}
+                  onChange={(e) => setGameApp(e.target.value)}
+                  placeholder={m.gameAppPlaceholder}
+                  title={m.gameAppHint}
+                  aria-label={m.gameApp}
+                  disabled={gameLaunching}
+                  spellCheck={false}
+                  autoComplete="off"
+                />
+                <datalist id="tk-scrcpy-game-apps">
+                  {gameApps.map((pkg) => (
+                    <option key={pkg} value={pkg} />
+                  ))}
+                </datalist>
+                <button
+                  type="button"
+                  className="tk-btn tk-btn-primary tk-btn-sm"
+                  onClick={() => void launchGame()}
+                  disabled={!gameApp.trim() || gameLaunching}
+                >
+                  {gameLaunching ? m.gameLaunching : m.gameLaunch}
+                </button>
+                {isGame && advancedMode && (
+                  <span className="tk-scrcpy-note">{m.gameVirtualDisplay}</span>
+                )}
+              </label>
+            )}
+            {isGame && advancedMode && gameAppsLoading && (
+              <span className="tk-scrcpy-note">{m.gameAppsLoading}</span>
+            )}
+            {isGame && advancedMode && !gameAppsLoading && gameApps.length === 0 && (
+              <span className="tk-scrcpy-note">{m.gameAppsEmpty}</span>
+            )}
+            {gameError && (
+              <span
+                className="tk-scrcpy-note tk-scrcpy-pip-error"
+                role="alert"
+              >
+                ⚠ {gameError}
+              </span>
             )}
             {pip.error && (
               <span className="tk-scrcpy-note tk-scrcpy-pip-error">

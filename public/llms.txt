@@ -108,6 +108,10 @@ the page.
 - **Screen mirroring** — https://webadb.online/tools/screen-mirror/
   Mirror an Android phone's screen and audio to a browser window, with
   full-screen video for watching on a PC. USB only, no app on the phone.
+- **Game mirroring** — https://webadb.online/tools/game-mirror/
+  Run a phone game on a virtual display and play it in the browser, with
+  keyboard passthrough and mouse control. Advanced mode launches an app
+  on a virtual display (Android 13+).
 - **Phone control** — https://webadb.online/tools/phone-control/
   Control an Android phone from the computer with the mouse and
   keyboard, with the screen and audio. Back, Home, Recents and rotation

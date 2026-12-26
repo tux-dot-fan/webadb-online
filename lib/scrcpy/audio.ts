@@ -23,6 +23,8 @@ export interface ScrcpyAudioPlayerOptions {
   muted?: boolean;
   /** Browser-side playback volume, 0..1. Not forwarded to the device. */
   volume?: number;
+  /** Scheduling lead in seconds that absorbs decode jitter. Default 0.06. */
+  leadSeconds?: number;
   onLog?: (line: string) => void;
 }
 
@@ -44,6 +46,7 @@ export class ScrcpyAudioPlayer {
   #loggedPlaying = false;
   #muted: boolean;
   #volume: number;
+  #leadSeconds: number;
 
   constructor(options: ScrcpyAudioPlayerOptions) {
     this.#context = options.context;
@@ -51,6 +54,10 @@ export class ScrcpyAudioPlayer {
     this.#onLog = options.onLog;
     this.#muted = !!options.muted;
     this.#volume = clampVolume(options.volume ?? 1);
+    this.#leadSeconds = Math.max(
+      0,
+      options.leadSeconds ?? LEAD_SECONDS,
+    );
     this.#gain = this.#context.createGain();
     this.#applyGain();
     this.#gain.connect(this.#context.destination);
@@ -207,7 +214,7 @@ export class ScrcpyAudioPlayer {
       const now = this.#context.currentTime;
       if (this.#nextStart < now + 0.02) {
         // First packet, or we fell behind; start just ahead of now.
-        this.#nextStart = now + LEAD_SECONDS;
+        this.#nextStart = now + this.#leadSeconds;
       }
       const source = this.#context.createBufferSource();
       source.buffer = buffer;

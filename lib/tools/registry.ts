@@ -181,7 +181,15 @@ export const TOOLS: readonly ToolEntry[] = [
     icon: "📺",
     path: "/tools/screen-mirror/",
     risk: "safe",
-    related: ["phone-control"],
+    related: ["game-mirror", "phone-control"],
+  },
+  {
+    id: "game-mirror",
+    category: "mirror",
+    icon: "🎮",
+    path: "/tools/game-mirror/",
+    risk: "caution",
+    related: ["screen-mirror", "phone-control"],
   },
   {
     id: "phone-control",
@@ -189,7 +197,7 @@ export const TOOLS: readonly ToolEntry[] = [
     icon: "🖱️",
     path: "/tools/phone-control/",
     risk: "caution",
-    related: ["screen-mirror"],
+    related: ["screen-mirror", "game-mirror"],
   },
 ];
 

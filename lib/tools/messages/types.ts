@@ -1193,6 +1193,24 @@ export interface ScrcpyPanelMessages {
   screenOnHint: string;
   keyboardPassthrough: string;
   keyboardPassthroughHint: string;
+  gameAdvanced: string;
+  gameAdvancedHint: string;
+  gameVirtualDisplay: string;
+  gameApp: string;
+  gameAppHint: string;
+  gameAppPlaceholder: string;
+  gameLaunch: string;
+  gameLaunching: string;
+  gameAppsLoading: string;
+  gameAppsEmpty: string;
+  gameLaunchFailed: string;
+  gameResolution: string;
+  gameWidth: string;
+  gameHeight: string;
+  gameDpi: string;
+  gameDpiLabel: string;
+  gameResolutionHint: string;
+  gameRealtime: string;
   connected: string;
   notConnected: string;
   connectFailed: string;
@@ -1254,5 +1272,6 @@ export interface ToolsMessages {
   sensor: SensorMessages;
   mirror: MirrorMessages;
   control: ControlMessages;
+  game: MirrorMessages;
   common: CommonMessages;
 }

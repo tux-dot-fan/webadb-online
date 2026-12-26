@@ -57,12 +57,25 @@ export interface ScrcpyStartOptions {
   audioMuted?: boolean;
   /** Browser-side playback volume, 0..1. */
   audioVolume?: number;
+  /** Scheduling lead for audio, seconds. Lower = tighter A/V sync. */
+  audioLeadSeconds?: number;
+  /** Audio bitrate sent by the device, bits per second. */
+  audioBitRate?: number;
+  /**
+   * Realtime profile: keyframe every second, prefer hardware decode and a
+   * tighter audio lead so sound stays locked to the picture.
+   */
+  lowLatency?: boolean;
   maxSize?: number;
   videoBitRate?: number;
   maxFps?: number;
   tunnelForward?: boolean;
   stayAwake?: boolean;
   powerOn?: boolean;
+  /** scrcpy --new-display: e.g. "1280x720/240". Creates a virtual display. */
+  newDisplay?: string;
+  /** Hide system decorations on the virtual display. */
+  vdSystemDecorations?: boolean;
   onProgress?: (kind: ScrcpyProgressKind, detail?: string) => void;
   onLog?: (line: string) => void;
   onError?: (message: string) => void;
@@ -306,6 +319,12 @@ export async function startScrcpy(
     tunnelForward: opts.tunnelForward ?? false,
     stayAwake: opts.stayAwake ?? false,
     powerOn: opts.powerOn ?? true,
+    newDisplay: opts.newDisplay,
+    vdSystemDecorations: opts.newDisplay
+      ? opts.vdSystemDecorations ?? false
+      : undefined,
+    audioBitRate: opts.audioBitRate ?? (opts.lowLatency ? 192_000 : undefined),
+    videoCodecOptions: opts.lowLatency ? "i-frame-interval=1" : undefined,
     powerOffOnClose: false,
     clipboardAutosync: true,
     logLevel: "debug",
@@ -362,6 +381,7 @@ export async function startScrcpy(
             codec: metadata.codec,
             muted: opts.audioMuted,
             volume: opts.audioVolume,
+            leadSeconds: opts.audioLeadSeconds ?? (opts.lowLatency ? 0.02 : undefined),
             onLog: log,
           });
           audioPlayer = player;
@@ -492,7 +512,15 @@ export async function startScrcpy(
     const renderer = new BitmapVideoFrameRenderer({
       canvas: opts.canvas,
     });
-    decoder = new WebCodecsVideoDecoder({ codec, renderer });
+    decoder = new WebCodecsVideoDecoder({
+      codec,
+      renderer,
+      // Realtime sessions ask the browser for a hardware decoder first and
+      // skip the reorder buffer; WebCodecs still falls back to software.
+      ...(opts.lowLatency
+        ? { hardwareAcceleration: "prefer-hardware" as const, optimizeForLatency: true }
+        : {}),
+    });
   } catch (e) {
     await cleanupPartial();
     throw new Error(

@@ -127,6 +127,15 @@ export function ToolIcon({ id, className }: ToolIconProps) {
           <path d="M7.5 8.5h4M7.5 11.5h2.5" />
         </svg>
       );
+    case "game-mirror":
+      return (
+        <svg {...common}>
+          <rect x="3" y="4" width="18" height="13" rx="2.5" />
+          <path d="M8 21h8M12 17v4" />
+          <path d="M7.5 10.5h3M9 9v3" />
+          <circle cx="15.2" cy="10.6" r="1" fill="currentColor" stroke="none" />
+        </svg>
+      );
     case "phone-control":
       return (
         <svg {...common}>

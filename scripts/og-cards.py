@@ -66,6 +66,7 @@ MARKS = {
     "battery-doctor": "\U0001F50B",
     "sensor-simulator": "\U0001F3AE",
     "screen-mirror": "\U0001F4FA",
+    "game-mirror": "\U0001F3AE",
     "phone-control": "\U0001F5B1\uFE0F",
 }
 
