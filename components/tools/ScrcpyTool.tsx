@@ -38,6 +38,7 @@ import {
   injectKeyTap,
   keyCodeForKeyboardKey,
 } from "@/lib/scrcpy/input";
+import { useWakeLock } from "@/lib/use-wake-lock";
 
 type ScrcpyToolMode = "mirror" | "control";
 type ScrcpyToolMessages = MirrorMessages | ControlMessages;
@@ -100,6 +101,11 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [volume, setVolume] = useState(1);
   const [isFull, setIsFull] = useState(false);
   const [isFill, setIsFill] = useState(false);
+
+  // Keep the local display awake for the whole mirror session, including
+  // full-screen / fill-browser presentation. The API releases itself when
+  // the tab is hidden and the hook re-acquires on return.
+  useWakeLock(status === "running");
 
   const session = conn.kind === "connected" ? getAdbClient().getSession() : null;
   const sessionKey = conn.kind === "connected" ? conn.serial : null;

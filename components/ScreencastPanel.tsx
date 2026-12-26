@@ -53,6 +53,7 @@ import {
 import { listInstalledPackages, launchPackage } from "@/lib/screencast/apps";
 import { useI18n } from "@/lib/i18n/provider";
 import { Trans } from "@/lib/i18n/trans";
+import { useWakeLock } from "@/lib/use-wake-lock";
 
 /** Keycodes used by the panel. Full table in Android's KeyEvent.java. */
 const KEYCODE_HOME = 3;
@@ -157,6 +158,11 @@ export function ScreencastPanel({ session }: AppProps) {
   const [audioMuted, setAudioMuted] = useState(false);
   const [audioVolume, setAudioVolume] = useState(1);
   const audioSilent = audioMuted || audioVolume <= 0;
+
+  // Mirroring is often watched full-screen or while playing something on
+  // the phone. Hold a Screen Wake Lock for the duration of the stream so
+  // the browser's display doesn't sleep under the user.
+  useWakeLock(status === "running");
 
   /** Enter true browser fullscreen on the canvas wrapper: only the device
    *  screen (and progress/error overlays) remain, with no titlebar, toolbar,
