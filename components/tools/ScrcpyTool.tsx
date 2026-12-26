@@ -39,6 +39,7 @@ import {
   keyCodeForKeyboardKey,
 } from "@/lib/scrcpy/input";
 import { useWakeLock } from "@/lib/use-wake-lock";
+import { useCanvasPip } from "@/lib/use-canvas-pip";
 import {
   DEFAULT_SCRCPY_QUALITY,
   SCRCPY_QUALITY,
@@ -115,6 +116,11 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   // full-screen / fill-browser presentation. The API releases itself when
   // the tab is hidden and the hook re-acquires on return.
   useWakeLock(status === "running");
+  const pip = useCanvasPip(
+    canvasRef,
+    status === "running",
+    Math.max(30, SCRCPY_QUALITY[qualityKey].maxFps),
+  );
 
   const session = conn.kind === "connected" ? getAdbClient().getSession() : null;
   const sessionKey = conn.kind === "connected" ? conn.serial : null;
@@ -500,6 +506,17 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 aria-label={m.volume}
               />
             </label>
+            {pip.supported && (
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => void pip.toggle()}
+                aria-pressed={pip.active}
+                title={m.pip}
+              >
+                {pip.active ? m.exitPip : m.pip}
+              </button>
+            )}
             <button
               type="button"
               className="tk-btn tk-btn-sm"
@@ -531,6 +548,11 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                   {m.rotate}
                 </button>
               </>
+            )}
+            {pip.error && (
+              <span className="tk-scrcpy-note tk-scrcpy-pip-error">
+                {pip.error}
+              </span>
             )}
             {stageSize && (
               <span className="tk-scrcpy-note">

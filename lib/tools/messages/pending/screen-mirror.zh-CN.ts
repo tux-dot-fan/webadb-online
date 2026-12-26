@@ -55,6 +55,8 @@ export const screenMirrorZh: MirrorMessages = {
     exitFullscreen: "退出全屏",
     fillBrowser: "填满浏览器",
     exitFill: "退出填满",
+    pip: "画中画",
+    exitPip: "退出画中画",
     mute: "静音",
     unmute: "取消静音",
     volume: "浏览器音量",

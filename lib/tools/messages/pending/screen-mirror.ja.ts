@@ -55,6 +55,8 @@ export const screenMirrorJa: MirrorMessages = {
     exitFullscreen: "全画面を終了",
     fillBrowser: "ブラウザーいっぱいに表示",
     exitFill: "表示を戻す",
+    pip: "ピクチャー イン ピクチャー",
+    exitPip: "ピクチャー イン ピクチャーを終了",
     mute: "音声を消す",
     unmute: "音声を出す",
     volume: "ブラウザーの音量",

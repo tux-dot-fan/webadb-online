@@ -3220,6 +3220,10 @@
   outline-offset: 2px;
 }
 
+.tk-scrcpy-pip-error {
+  color: var(--tk-danger);
+}
+
 .tk-scrcpy-divider {
   width: 1px;
   height: 20px;

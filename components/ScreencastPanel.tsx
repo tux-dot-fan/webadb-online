@@ -54,6 +54,7 @@ import { listInstalledPackages, launchPackage } from "@/lib/screencast/apps";
 import { useI18n } from "@/lib/i18n/provider";
 import { Trans } from "@/lib/i18n/trans";
 import { useWakeLock } from "@/lib/use-wake-lock";
+import { useCanvasPip } from "@/lib/use-canvas-pip";
 import {
   DEFAULT_SCRCPY_QUALITY,
   SCRCPY_QUALITY,
@@ -172,6 +173,11 @@ export function ScreencastPanel({ session }: AppProps) {
   // the phone. Hold a Screen Wake Lock for the duration of the stream so
   // the browser's display doesn't sleep under the user.
   useWakeLock(status === "running");
+  const pip = useCanvasPip(
+    canvasRef,
+    status === "running" && activeMode === "scrcpy",
+    Math.max(30, SCRCPY_QUALITY[qualityKey].maxFps),
+  );
 
   /** Enter true browser fullscreen on the canvas wrapper: only the device
    *  screen (and progress/error overlays) remain, with no titlebar, toolbar,
@@ -883,6 +889,18 @@ export function ScreencastPanel({ session }: AppProps) {
               aria-label={t("Immersive mode (F11)")}
             >
               {t("⛶ Immersive")}</button>
+            {activeMode === "scrcpy" && pip.supported && (
+              <button
+                type="button"
+                className="screencast-btn screencast-btn-ctrl"
+                onClick={() => void pip.toggle()}
+                aria-pressed={pip.active}
+                title={t("Float the phone in a resizable always-on-top window")}
+              >
+                {pip.active
+                  ? t("Exit picture in picture")
+                  : t("Picture in picture")}</button>
+            )}
           </>
         ) : (
           <>
@@ -964,6 +982,9 @@ export function ScreencastPanel({ session }: AppProps) {
         )}
         {immersiveError && (
           <span className="screencast-error">⚠ {immersiveError}</span>
+        )}
+        {pip.error && (
+          <span className="screencast-error">⚠ {pip.error}</span>
         )}
       </div>
 
