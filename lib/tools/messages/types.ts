@@ -1211,6 +1211,12 @@ export interface ScrcpyPanelMessages {
   gameDpiLabel: string;
   gameResolutionHint: string;
   gameRealtime: string;
+  screenSizeOriginal: string;
+  screenSizeCustom: string;
+  gamepad: string;
+  gamepadHint: string;
+  gamepadNone: string;
+  gamepadConnected: string;
   connected: string;
   notConnected: string;
   connectFailed: string;

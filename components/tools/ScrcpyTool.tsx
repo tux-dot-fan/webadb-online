@@ -41,6 +41,16 @@ import {
 import { useWakeLock } from "@/lib/use-wake-lock";
 import { useCanvasPip } from "@/lib/use-canvas-pip";
 import { attachKeyboardPassthrough } from "@/lib/scrcpy/keyboard-passthrough";
+import {
+  attachGamepadForwarding,
+  listGamepads,
+  type ConnectedGamepad,
+} from "@/lib/scrcpy/gamepad";
+import {
+  applyScreenSize,
+  restoreScreenSize,
+  type WmSizeState,
+} from "@/lib/scrcpy/display-size";
 import { listInstalledPackages } from "@/lib/screencast/apps";
 import {
   DEFAULT_SCRCPY_QUALITY,
@@ -58,6 +68,21 @@ const GAME_DEFAULT_DPI = 240;
 /** Game mode caps the frame rate so input-to-pixel latency stays low. */
 const GAME_MAX_FPS = 60;
 const GAME_VIDEO_BITRATE = 8_000_000;
+
+/** Common aspect ratios offered for the mirrored picture, landscape pixels. */
+const SCREEN_PRESETS: { key: string; ratio: string; width: number; height: number }[] = [
+  { key: "16:9", ratio: "16:9", width: 1280, height: 720 },
+  { key: "16:9fhd", ratio: "16:9", width: 1920, height: 1080 },
+  { key: "18:9", ratio: "18:9", width: 2160, height: 1080 },
+  { key: "19.5:9", ratio: "19.5:9", width: 2340, height: 1080 },
+  { key: "20:9", ratio: "20:9", width: 2400, height: 1080 },
+  { key: "21:9", ratio: "21:9", width: 2560, height: 1080 },
+  { key: "21:9qhd", ratio: "21:9", width: 3440, height: 1440 },
+  { key: "32:9", ratio: "32:9", width: 3840, height: 1080 },
+  { key: "16:10", ratio: "16:10", width: 1920, height: 1200 },
+  { key: "3:2", ratio: "3:2", width: 2160, height: 1440 },
+  { key: "4:3", ratio: "4:3", width: 1440, height: 1080 },
+];
 
 function clampResolution(value: number, min: number, max: number, fallback: number) {
   if (!Number.isFinite(value)) return fallback;
@@ -137,6 +162,11 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [gameWidth, setGameWidth] = useState(GAME_DEFAULT_WIDTH);
   const [gameHeight, setGameHeight] = useState(GAME_DEFAULT_HEIGHT);
   const [gameDpi, setGameDpi] = useState(GAME_DEFAULT_DPI);
+  const [sizePreset, setSizePreset] = useState("original");
+  const [gamepadOn, setGamepadOn] = useState(false);
+  const [gamepads, setGamepads] = useState<ConnectedGamepad[]>([]);
+  const [gamepadIndex, setGamepadIndex] = useState<number | null>(null);
+  const screenSizePrevRef = useRef<WmSizeState | null>(null);
 
   // Keep the local display awake for the whole mirror session, including
   // full-screen / fill-browser presentation. The API releases itself when
@@ -157,6 +187,17 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     return client.subscribe((next) => setConn(next));
   }, []);
 
+  const restoreScreenSizeOverride = useCallback(() => {
+    const previous = screenSizePrevRef.current;
+    if (!previous) return;
+    screenSizePrevRef.current = null;
+    const s = getAdbClient().getSession();
+    if (!s) return;
+    void restoreScreenSize(s, previous).catch(() => {
+      /* device gone; next session can reset wm size manually */
+    });
+  }, []);
+
   const stop = useCallback(() => {
     const handle = handleRef.current;
     handleRef.current = null;
@@ -170,7 +211,8 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     setKeyboardPassthrough(false);
     setGameLaunching(false);
     setGameError("");
-  }, []);
+    restoreScreenSizeOverride();
+  }, [restoreScreenSizeOverride]);
 
   // Stop when the device goes away or the page unmounts. Keeping the server
   // alive after a disconnect leaves an orphaned app_process on the phone.
@@ -262,6 +304,18 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     let failed = false;
 
     try {
+      // Physical screen at a custom aspect ratio: wm size changes the logical
+      // display resolution (and thus the aspect ratio scrcpy captures). The
+      // override is persistent, so stop() restores the previous state.
+      if (isGame && !advancedMode && sizePreset !== "original") {
+        screenSizePrevRef.current = await applyScreenSize(
+          sessionNow,
+          resWidth,
+          resHeight,
+        );
+        // Give the display a moment to relayout before capture starts.
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      }
       const handle = await startScrcpy(sessionNow, {
         canvas,
         audioMuted: muted,
@@ -269,7 +323,11 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         // Game mode: use the chosen resolution as the cap, hold 60 fps and a
         // high bitrate so motion stays smooth, and switch on the realtime
         // profile (1 s keyframes, hardware decode, 20 ms audio lead).
-        maxSize: isGame ? Math.max(resWidth, resHeight) : quality.maxSize,
+        maxSize: isGame
+          ? advancedMode || sizePreset !== "original"
+            ? Math.max(resWidth, resHeight)
+            : 0
+          : quality.maxSize,
         videoBitRate: isGame
           ? Math.max(GAME_VIDEO_BITRATE, quality.videoBitRate)
           : quality.videoBitRate,
@@ -321,6 +379,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       setStatus("running");
       setProgress(null);
     } catch (e) {
+      restoreScreenSizeOverride();
       setStatus("error");
       setError(e instanceof Error ? e.message : String(e));
       setProgress(null);
@@ -335,6 +394,8 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     muted,
     volume,
     qualityKey,
+    restoreScreenSizeOverride,
+    sizePreset,
   ]);
 
   const toggleMute = useCallback(() => {
@@ -413,6 +474,48 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       onEscape: () => setKeyboardPassthrough(false),
     });
   }, [keyboardPassthrough, status]);
+
+  // A virtual display starts from the 16:9 default; "original" only makes
+  // sense for the phone's own screen (leave it alone).
+  useEffect(() => {
+    if (isGame && advancedMode && sizePreset === "original") {
+      setSizePreset("16:9");
+    }
+  }, [advancedMode, isGame, sizePreset]);
+
+  // Detect gamepads attached to the computer. Browsers only expose a pad
+  // after its first button press, so poll while the tool is in use.
+  useEffect(() => {
+    if (!isGame) return;
+    const refresh = () => {
+      const list = listGamepads();
+      setGamepads(list);
+      setGamepadIndex((current) => {
+        if (current != null && list.some((pad) => pad.index === current)) {
+          return current;
+        }
+        return list.length > 0 ? list[0].index : null;
+      });
+    };
+    refresh();
+    window.addEventListener("gamepadconnected", refresh);
+    window.addEventListener("gamepaddisconnected", refresh);
+    const timer = window.setInterval(refresh, 1000);
+    return () => {
+      window.removeEventListener("gamepadconnected", refresh);
+      window.removeEventListener("gamepaddisconnected", refresh);
+      window.clearInterval(timer);
+    };
+  }, [isGame]);
+
+  useEffect(() => {
+    if (!isGame || !gamepadOn || status !== "running") return;
+    const controller = handleRef.current?.controller;
+    if (!controller) return;
+    return attachGamepadForwarding(controller, {
+      getIndex: () => gamepadIndex,
+    });
+  }, [gamepadIndex, gamepadOn, isGame, status]);
 
   useEffect(() => {
     if (!isGame || !advancedMode || !session) return;
@@ -580,13 +683,40 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         {session && status !== "running" && status !== "starting" && isGame && (
           <label className="tk-scrcpy-quality" title={m.gameResolutionHint}>
             <span>{m.gameResolution}</span>
+            <select
+              value={sizePreset}
+              onChange={(e) => {
+                const key = e.target.value;
+                setSizePreset(key);
+                const preset = SCREEN_PRESETS.find((item) => item.key === key);
+                if (preset) {
+                  setGameWidth(preset.width);
+                  setGameHeight(preset.height);
+                }
+              }}
+              aria-label={m.gameResolution}
+            >
+              {!advancedMode && (
+                <option value="original">{m.screenSizeOriginal}</option>
+              )}
+              {SCREEN_PRESETS.map((preset) => (
+                <option key={preset.key} value={preset.key}>
+                  {preset.ratio} · {preset.width}×{preset.height}
+                </option>
+              ))}
+              <option value="custom">{m.screenSizeCustom}</option>
+            </select>
             <input
               type="number"
               min={320}
               max={3840}
               step={10}
               value={gameWidth}
-              onChange={(e) => setGameWidth(Number(e.target.value))}
+              disabled={!advancedMode && sizePreset === "original"}
+              onChange={(e) => {
+                setGameWidth(Number(e.target.value));
+                setSizePreset("custom");
+              }}
               aria-label={m.gameWidth}
             />
             <span aria-hidden="true">×</span>
@@ -596,19 +726,27 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               max={2160}
               step={10}
               value={gameHeight}
-              onChange={(e) => setGameHeight(Number(e.target.value))}
+              disabled={!advancedMode && sizePreset === "original"}
+              onChange={(e) => {
+                setGameHeight(Number(e.target.value));
+                setSizePreset("custom");
+              }}
               aria-label={m.gameHeight}
             />
-            <span>{m.gameDpi}</span>
-            <input
-              type="number"
-              min={120}
-              max={640}
-              step={10}
-              value={gameDpi}
-              onChange={(e) => setGameDpi(Number(e.target.value))}
-              aria-label={m.gameDpiLabel}
-            />
+            {advancedMode && (
+              <>
+                <span>{m.gameDpi}</span>
+                <input
+                  type="number"
+                  min={120}
+                  max={640}
+                  step={10}
+                  value={gameDpi}
+                  onChange={(e) => setGameDpi(Number(e.target.value))}
+                  aria-label={m.gameDpiLabel}
+                />
+              </>
+            )}
             <span className="tk-scrcpy-note">{m.gameRealtime}</span>
           </label>
         )}
@@ -682,6 +820,40 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
             >
               {m.keyboardPassthrough}
             </button>
+            {isGame && (
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => setGamepadOn((on) => !on)}
+                aria-pressed={gamepadOn}
+                title={m.gamepadHint}
+              >
+                {m.gamepad}
+              </button>
+            )}
+            {isGame && gamepadOn && gamepads.length === 0 && (
+              <span className="tk-scrcpy-note">{m.gamepadNone}</span>
+            )}
+            {isGame && gamepadOn && gamepads.length > 1 && (
+              <select
+                className="tk-scrcpy-gamepad-select"
+                value={gamepadIndex ?? ""}
+                onChange={(e) => setGamepadIndex(Number(e.target.value))}
+                aria-label={m.gamepad}
+                title={m.gamepad}
+              >
+                {gamepads.map((pad) => (
+                  <option key={pad.index} value={pad.index}>
+                    {pad.id.slice(0, 28)}
+                  </option>
+                ))}
+              </select>
+            )}
+            {isGame && gamepadOn && gamepads.length === 1 && (
+              <span className="tk-scrcpy-note" title={gamepads[0].id}>
+                {m.gamepadConnected}: {gamepads[0].id.slice(0, 24)}
+              </span>
+            )}
             {pip.supported && (
               <button
                 type="button"
