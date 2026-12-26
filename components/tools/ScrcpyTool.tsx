@@ -111,6 +111,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [isFill, setIsFill] = useState(false);
   const [qualityKey, setQualityKey] =
     useState<ScrcpyQualityKey>(DEFAULT_SCRCPY_QUALITY);
+  const [screenOn, setScreenOn] = useState(true);
 
   // Keep the local display awake for the whole mirror session, including
   // full-screen / fill-browser presentation. The API releases itself when
@@ -140,6 +141,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     setProgress(null);
     setStageSize(null);
     setIsFill(false);
+    setScreenOn(true);
   }, []);
 
   // Stop when the device goes away or the page unmounts. Keeping the server
@@ -219,6 +221,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
 
     setStatus("starting");
     setError("");
+    setScreenOn(true);
     setProgress({ step: "fetching-server", elapsedMs: 0 });
     const startedAt = performance.now();
     const quality = SCRCPY_QUALITY[qualityKey];
@@ -346,6 +349,16 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const rotate = useCallback(() => {
     void handleRef.current?.controller.rotateDevice().catch(() => {});
   }, []);
+
+  const toggleScreenPower = useCallback(() => {
+    const controller = handleRef.current?.controller;
+    if (!controller) return;
+    const next = !screenOn;
+    setScreenOn(next);
+    void controller.setDisplayPower(next).catch(() => {
+      setScreenOn(!next);
+    });
+  }, [screenOn]);
 
   // ── input handlers (control mode only) ─────────────────────────────────
   const pointerLike = (e: React.PointerEvent) => ({
@@ -506,6 +519,14 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 aria-label={m.volume}
               />
             </label>
+            <button
+              type="button"
+              className="tk-btn tk-btn-sm"
+              onClick={toggleScreenPower}
+              title={screenOn ? m.screenOffHint : m.screenOnHint}
+            >
+              {screenOn ? m.screenOff : m.screenOn}
+            </button>
             {pip.supported && (
               <button
                 type="button"

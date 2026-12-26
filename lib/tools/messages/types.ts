@@ -1187,6 +1187,10 @@ export interface ScrcpyPanelMessages {
   home: string;
   recents: string;
   rotate: string;
+  screenOff: string;
+  screenOn: string;
+  screenOffHint: string;
+  screenOnHint: string;
   connected: string;
   notConnected: string;
   connectFailed: string;
