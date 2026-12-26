@@ -619,6 +619,8 @@ export const ja: Record<string, string> = {
   "Scrcpy logs": "Scrcpy ログ",
   "Screen off": "画面をオフ",
   "Screen on": "画面をオン",
+  "Keyboard passthrough": "キーボードパススルー",
+  "Send every key except Esc directly to the phone. Browser shortcuts are suppressed. Press Esc to leave.": "Esc を除くすべてのキーをスマートフォンへ直接送信し、ブラウザのショートカットを抑止します。Esc で解除します。",
   "Starting scrcpy server": "Scrcpy サーバーを起動中",
   "Switch capture engine": "キャプチャエンジンを切り替え",
   "Turn the device screen off or on": "デバイス画面のオフ／オン",

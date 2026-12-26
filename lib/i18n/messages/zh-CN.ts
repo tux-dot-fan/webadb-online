@@ -605,6 +605,8 @@ export const zhCN: Record<string, string> = {
   "Scrcpy logs": "Scrcpy 日志",
   "Screen off": "关闭屏幕",
   "Screen on": "打开屏幕",
+  "Keyboard passthrough": "键盘透传",
+  "Send every key except Esc directly to the phone. Browser shortcuts are suppressed. Press Esc to leave.": "除 Esc 外，所有按键直接发送到手机，浏览器不处理快捷键。按 Esc 退出透传。",
   "Starting scrcpy server": "正在启动 Scrcpy 服务端",
   "Switch capture engine": "切换采集引擎",
   "Turn the device screen off or on": "关闭或打开设备屏幕",

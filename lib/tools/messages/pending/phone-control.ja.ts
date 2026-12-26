@@ -71,6 +71,8 @@ export const phoneControlJa: ControlMessages = {
     screenOn: "画面オン",
     screenOffHint: "スマートフォンの画面をオフにして省電力にします。ミラーリングと音声は継続します。",
     screenOnHint: "スマートフォンの画面をオンに戻します。",
+    keyboardPassthrough: "キーボードパススルー",
+    keyboardPassthroughHint: "Esc を除くすべてのキーをスマートフォンへ直接送信し、ブラウザのショートカットを抑止します。Esc で解除します。",
     connected: "接続済み",
     notConnected: "スマホが接続されていません",
     connectFailed: "接続に失敗しました",

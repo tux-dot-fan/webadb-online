@@ -1191,6 +1191,8 @@ export interface ScrcpyPanelMessages {
   screenOn: string;
   screenOffHint: string;
   screenOnHint: string;
+  keyboardPassthrough: string;
+  keyboardPassthroughHint: string;
   connected: string;
   notConnected: string;
   connectFailed: string;

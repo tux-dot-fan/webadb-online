@@ -71,6 +71,8 @@ export const screenMirrorEn: MirrorMessages = {
     screenOn: "Screen on",
     screenOffHint: "Turn the phone screen off to save battery. Mirroring and sound keep running.",
     screenOnHint: "Turn the phone screen back on.",
+    keyboardPassthrough: "Keyboard passthrough",
+    keyboardPassthroughHint: "Send every key except Esc directly to the phone. Browser shortcuts are suppressed. Press Esc to leave.",
     connected: "Connected",
     notConnected: "No phone connected",
     connectFailed: "The connection failed",

@@ -55,6 +55,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { Trans } from "@/lib/i18n/trans";
 import { useWakeLock } from "@/lib/use-wake-lock";
 import { useCanvasPip } from "@/lib/use-canvas-pip";
+import { attachKeyboardPassthrough } from "@/lib/scrcpy/keyboard-passthrough";
 import {
   DEFAULT_SCRCPY_QUALITY,
   SCRCPY_QUALITY,
@@ -165,6 +166,7 @@ export function ScreencastPanel({ session }: AppProps) {
   const [logs, setLogs] = useState<string[]>([]);
   const [showLogs, setShowLogs] = useState(false);
   const [screenOn, setScreenOn] = useState(true);
+  const [keyboardPassthrough, setKeyboardPassthrough] = useState(false);
   const [audioMuted, setAudioMuted] = useState(false);
   const [audioVolume, setAudioVolume] = useState(1);
   const audioSilent = audioMuted || audioVolume <= 0;
@@ -328,6 +330,7 @@ export function ScreencastPanel({ session }: AppProps) {
     setLogs([]);
     setShowLogs(false);
     setScreenOn(true);
+    setKeyboardPassthrough(false);
     setStats(null);
     setProgress({ step: "fetching-server", elapsedMs: 0 });
     const startTime = performance.now();
@@ -480,6 +483,7 @@ export function ScreencastPanel({ session }: AppProps) {
     setStats(null);
     setProgress(null);
     setScreenOn(true);
+    setKeyboardPassthrough(false);
   }, []);
 
   // ── Fuzzy-filter the picker as the user types ──────────────────────────
@@ -717,6 +721,7 @@ export function ScreencastPanel({ session }: AppProps) {
   };
 
   const onScrcpyKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    if (keyboardPassthrough) return;
     const handle = scrcpyRef.current;
     if (!handle) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -734,6 +739,17 @@ export function ScreencastPanel({ session }: AppProps) {
       });
     }
   };
+
+  useEffect(() => {
+    if (!keyboardPassthrough || status !== "running" || activeMode !== "scrcpy") {
+      return;
+    }
+    const controller = scrcpyRef.current?.controller;
+    if (!controller) return;
+    return attachKeyboardPassthrough(controller, {
+      onEscape: () => setKeyboardPassthrough(false),
+    });
+  }, [keyboardPassthrough, status, activeMode]);
 
   const sendBack = () => {
     const controller = scrcpyRef.current?.controller;
@@ -879,6 +895,14 @@ export function ScreencastPanel({ session }: AppProps) {
                   title={t("Turn the device screen off or on")}
                 >
                   {screenOn ? t("Screen off") : t("Screen on")}</button>
+                <button
+                  type="button"
+                  className="screencast-btn screencast-btn-ctrl"
+                  onClick={() => setKeyboardPassthrough((on) => !on)}
+                  aria-pressed={keyboardPassthrough}
+                  title={t("Send every key except Esc directly to the phone. Browser shortcuts are suppressed. Press Esc to leave.")}
+                >
+                  {t("Keyboard passthrough")}</button>
               </>
             )}
             <button

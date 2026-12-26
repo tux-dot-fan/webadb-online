@@ -501,6 +501,8 @@ export const en = [
   "Saved as {0} (local)",
   "Saved to {0}",
   "Saved {0}",
+  "Keyboard passthrough",
+  "Send every key except Esc directly to the phone. Browser shortcuts are suppressed. Press Esc to leave.",
   "Scrcpy logs",
   "Screen off",
   "Screen on",

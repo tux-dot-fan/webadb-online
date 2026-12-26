@@ -40,6 +40,7 @@ import {
 } from "@/lib/scrcpy/input";
 import { useWakeLock } from "@/lib/use-wake-lock";
 import { useCanvasPip } from "@/lib/use-canvas-pip";
+import { attachKeyboardPassthrough } from "@/lib/scrcpy/keyboard-passthrough";
 import {
   DEFAULT_SCRCPY_QUALITY,
   SCRCPY_QUALITY,
@@ -112,6 +113,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [qualityKey, setQualityKey] =
     useState<ScrcpyQualityKey>(DEFAULT_SCRCPY_QUALITY);
   const [screenOn, setScreenOn] = useState(true);
+  const [keyboardPassthrough, setKeyboardPassthrough] = useState(false);
 
   // Keep the local display awake for the whole mirror session, including
   // full-screen / fill-browser presentation. The API releases itself when
@@ -142,6 +144,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     setStageSize(null);
     setIsFill(false);
     setScreenOn(true);
+    setKeyboardPassthrough(false);
   }, []);
 
   // Stop when the device goes away or the page unmounts. Keeping the server
@@ -222,6 +225,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     setStatus("starting");
     setError("");
     setScreenOn(true);
+    setKeyboardPassthrough(false);
     setProgress({ step: "fetching-server", elapsedMs: 0 });
     const startedAt = performance.now();
     const quality = SCRCPY_QUALITY[qualityKey];
@@ -350,6 +354,15 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     void handleRef.current?.controller.rotateDevice().catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (!keyboardPassthrough || !isControl || status !== "running") return;
+    const controller = handleRef.current?.controller;
+    if (!controller) return;
+    return attachKeyboardPassthrough(controller, {
+      onEscape: () => setKeyboardPassthrough(false),
+    });
+  }, [keyboardPassthrough, isControl, status]);
+
   const toggleScreenPower = useCallback(() => {
     const controller = handleRef.current?.controller;
     if (!controller) return;
@@ -402,7 +415,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
-    if (!isControl) return;
+    if (!isControl || keyboardPassthrough) return;
     const handle = handleRef.current;
     if (!handle) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -527,6 +540,17 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
             >
               {screenOn ? m.screenOff : m.screenOn}
             </button>
+            {isControl && (
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => setKeyboardPassthrough((on) => !on)}
+                aria-pressed={keyboardPassthrough}
+                title={m.keyboardPassthroughHint}
+              >
+                {m.keyboardPassthrough}
+              </button>
+            )}
             {pip.supported && (
               <button
                 type="button"
