@@ -243,8 +243,8 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [sizeDialogOpen, setSizeDialogOpen] = useState(false);
   const [keyMapOn, setKeyMapOn] = useState(false);
   const [padMapOn, setPadMapOn] = useState(false);
-  const [mappingDialog, setMappingDialog] = useState<
-    "keymouse" | "gamepad" | null
+  const [panelSection, setPanelSection] = useState<
+    "display" | "sound" | "phone" | "gamepad" | "keymouse" | null
   >(null);
   const [showMarkers, setShowMarkers] = useState(false);
   const [mouseSensitivity, setMouseSensitivity] = useState(1.2);
@@ -255,10 +255,6 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     y: number;
   } | null>(null);
   const [ballPos, setBallPos] = useState({ x: 0.04, y: 0.62 });
-  const [ballOpen, setBallOpen] = useState(false);
-  const [ballSection, setBallSection] = useState<
-    null | "display" | "sound" | "phone" | "gamepad" | "keymouse"
-  >(null);
   const [keyMappings, setKeyMappings] = useState<KeyMapping[]>([]);
   const [keyMapCapturing, setKeyMapCapturing] = useState(false);
   const [comboCapture, setComboCapture] = useState(false);
@@ -429,8 +425,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       setGamepadOn(false);
       setPadMapOn(true);
     }
-    setBallOpen(false);
-    setMappingDialog(kind);
+    setPanelSection(kind);
   };
 
   const downloadBlob = (blob: Blob, filename: string) => {
@@ -1002,7 +997,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   // Live button readout while the gamepad panel is open (also catches
   // Bluetooth pads that only become visible after their first button press).
   useEffect(() => {
-    if (!isGame || mappingDialog !== "gamepad" || status !== "running") {
+    if (!isGame || panelSection !== "gamepad" || status !== "running") {
       setPadTest(null);
       return;
     }
@@ -1046,7 +1041,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [gamepadIndex, isGame, mappingDialog, status]);
+  }, [gamepadIndex, isGame, panelSection, status]);
 
   // Detect gamepads attached to the computer. Browsers only expose a pad
   // after its first button press, so poll while the tool is in use.
@@ -1137,13 +1132,11 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
 
   useEffect(() => {
     setMappingPanelPos(null);
-    setBallOpen(false);
-    setBallSection(null);
     setImportNotice("");
     // Never leave key capture armed after the dialog goes away: an armed
     // capture pauses both keyboard and gamepad mapping.
     setKeyMapCapturing(false);
-  }, [mappingDialog]);
+  }, [panelSection]);
 
   useEffect(() => {
     if (!keyMapCapturing) setCaptureMouseButton(null);
@@ -1711,10 +1704,10 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                     const next = !on;
                     if (next) {
                       setGamepadOn(false);
-                      setMappingDialog("gamepad");
+                      setPanelSection("gamepad");
                     } else {
                       setKeyMapCapturing(false);
-                      if (mappingDialog === "gamepad") setMappingDialog(null);
+                      if (panelSection === "gamepad") setPanelSection(null);
                     }
                     return next;
                   });
@@ -1729,7 +1722,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               <button
                 type="button"
                 className="tk-btn tk-btn-sm"
-                onClick={() => setMappingDialog("gamepad")}
+                onClick={() => setPanelSection("gamepad")}
                 title={m.gamepadMap}
               >
                 {m.keyMapSettings}
@@ -1743,7 +1736,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                   setGamepadOn((on) => {
                     const next = !on;
                     if (next) setPadMapOn(false);
-                    else if (mappingDialog === "gamepad") setMappingDialog(null);
+                    else if (panelSection === "gamepad") setPanelSection(null);
                     setKeyMapCapturing(false);
                     return next;
                   });
@@ -1789,7 +1782,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 setKeyboardPassthrough((on) => {
                   const next = !on;
                   if (next) setKeyMapOn(false);
-                  else if (mappingDialog === "keymouse") setMappingDialog(null);
+                  else if (panelSection === "keymouse") setPanelSection(null);
                   setKeyMapCapturing(false);
                   return next;
                 });
@@ -1808,10 +1801,10 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                     const next = !on;
                     if (next) {
                       setKeyboardPassthrough(false);
-                      setMappingDialog("keymouse");
+                      setPanelSection("keymouse");
                     } else {
                       setKeyMapCapturing(false);
-                      if (mappingDialog === "keymouse") setMappingDialog(null);
+                      if (panelSection === "keymouse") setPanelSection(null);
                     }
                     return next;
                   });
@@ -1826,7 +1819,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               <button
                 type="button"
                 className="tk-btn tk-btn-sm"
-                onClick={() => setMappingDialog("keymouse")}
+                onClick={() => setPanelSection("keymouse")}
                 title={m.keyMapSettings}
               >
                 {m.keyMapSettings}
@@ -2035,7 +2028,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
           </button>
         )}
 
-        {isGame && status === "running" && mappingDialog === null && (
+        {isGame && status === "running" && panelSection === null && (
           <>
             <button
               type="button"
@@ -2046,7 +2039,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               }}
               title={m.keyMapSettings}
               aria-label={m.keyMapSettings}
-              aria-expanded={ballOpen}
+              aria-expanded={panelSection !== null}
               onPointerDown={(e) => {
                 ballDragRef.current = { moved: false };
                 onBallPointerDown(e);
@@ -2057,116 +2050,37 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                   return;
                 }
                 ballDragRef.current = null;
-                setBallOpen((open) => {
-                  if (!open) setBallSection("display");
-                  return !open;
-                });
+                setPanelSection("display");
               }}
             >
               {m.mappingBallLabel}
             </button>
-            {ballOpen && (
-              <div
-                className="tk-mapping-ball-menu"
-                style={{
-                  left: `calc(${ballPos.x * 100}% + 32px)`,
-                  top: `${ballPos.y * 100}%`,
-                }}
-              >
-                <nav className="tk-ball-nav">
-                  {(
-                    [
-                      ["display", m.displaySettings],
-                      ["sound", m.soundSettings],
-                      ["phone", m.phoneControl],
-                      ["gamepad", m.gamepadMap],
-                      ["keymouse", m.keyMap],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      className={`tk-ball-nav-item${
-                        (ballSection ?? "display") === key ? " is-active" : ""
-                      }`}
-                      onClick={() => setBallSection(key)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                  <span className="tk-scrcpy-divider" aria-hidden="true" />
-                  <button
-                    type="button"
-                    className="tk-ball-nav-item tk-ball-stop"
-                    onClick={stop}
-                  >
-                    {m.stop}
-                  </button>
-                </nav>
-                <div className="tk-ball-pane">
-                  {(ballSection ?? "display") === "display" && displayControls}
-                  {(ballSection ?? "display") === "sound" && soundControls}
-                  {(ballSection ?? "display") === "phone" && phoneControls}
-                  {(ballSection ?? "display") === "gamepad" && (
-                    <>
-                      <label className="tk-mapping-row tk-ball-check">
-                        <input
-                          type="checkbox"
-                          checked={padMapOn}
-                          onChange={(e) => {
-                            const next = e.target.checked;
-                            setPadMapOn(next);
-                            if (next) setGamepadOn(false);
-                            else setKeyMapCapturing(false);
-                          }}
-                        />
-                        <span>{m.gamepadMap}</span>
-                      </label>
-                      {gamepadControls}
-                    </>
-                  )}
-                  {(ballSection ?? "display") === "keymouse" && (
-                    <>
-                      <label className="tk-mapping-row tk-ball-check">
-                        <input
-                          type="checkbox"
-                          checked={keyMapOn}
-                          onChange={(e) => {
-                            const next = e.target.checked;
-                            setKeyMapOn(next);
-                            if (next) {
-                              setKeyboardPassthrough(false);
-                            } else {
-                              setKeyMapCapturing(false);
-                              setMouseLookOn(false);
-                            }
-                          }}
-                        />
-                        <span>{m.keyMap}</span>
-                      </label>
-                      {keymouseControls}
-                    </>
-                  )}
-                  {errorControls}
-                </div>
-              </div>
-            )}
           </>
         )}
 
-      {mappingDialog !== null &&
+      {panelSection !== null &&
         isGame &&
         status === "running" &&
         contentRect &&
         (() => {
           const panelW = Math.min(
-            Math.max(300, contentRect.width * 0.86),
-            760,
+            Math.max(380, contentRect.width * 0.9),
+            880,
           );
           const panelH = Math.min(
-            Math.max(200, contentRect.height * 0.84),
-            470,
+            Math.max(240, contentRect.height * 0.86),
+            520,
           );
+          const sectionLabel =
+            panelSection === "display"
+              ? m.displaySettings
+              : panelSection === "sound"
+                ? m.soundSettings
+                : panelSection === "phone"
+                  ? m.phoneControl
+                  : panelSection === "gamepad"
+                    ? m.gamepadMap
+                    : m.keyMap;
           const px =
             mappingPanelPos?.x ??
             contentRect.left + Math.max(0, (contentRect.width - panelW) / 2);
@@ -2177,27 +2091,93 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         <div
           className="tk-mapping-panel"
           role="dialog"
-          aria-label={mappingDialog === "keymouse" ? m.keyMap : m.gamepadMap}
+          aria-label={sectionLabel}
           style={{ left: px, top: py, width: panelW, height: panelH }}
         >
             <div
               className="tk-mapping-panel-head"
               onPointerDown={onPanelDragStart}
             >
-              <strong>
-                {mappingDialog === "keymouse" ? m.keyMap : m.gamepadMap}
-              </strong>
+              <strong>{sectionLabel}</strong>
               <button
                 type="button"
                 className="tk-btn tk-btn-sm"
-                onClick={() => setMappingDialog(null)}
+                onClick={() => setPanelSection(null)}
                 aria-label={m.close}
               >
                 ✕
               </button>
             </div>
+            <div className="tk-panel-main">
+            <nav className="tk-ball-nav">
+              {(
+                [
+                  ["display", m.displaySettings],
+                  ["sound", m.soundSettings],
+                  ["phone", m.phoneControl],
+                  ["gamepad", m.gamepadMap],
+                  ["keymouse", m.keyMap],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`tk-ball-nav-item${
+                    panelSection === key ? " is-active" : ""
+                  }`}
+                  onClick={() => setPanelSection(key)}
+                >
+                  {label}
+                </button>
+              ))}
+              <span className="tk-scrcpy-divider" aria-hidden="true" />
+              <button
+                type="button"
+                className="tk-ball-nav-item tk-ball-stop"
+                onClick={stop}
+              >
+                {m.stop}
+              </button>
+            </nav>
             <div className="tk-mapping-panel-body">
-            {mappingDialog === "keymouse" ? (
+            {panelSection === "display" && <>{displayControls}</>}
+            {panelSection === "sound" && <>{soundControls}</>}
+            {panelSection === "phone" && <>{phoneControls}</>}
+            {panelSection === "gamepad" && (
+              <label className="tk-mapping-row tk-ball-check">
+                <input
+                  type="checkbox"
+                  checked={padMapOn}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setPadMapOn(next);
+                    if (next) setGamepadOn(false);
+                    else setKeyMapCapturing(false);
+                  }}
+                />
+                <span>{m.gamepadMap}</span>
+              </label>
+            )}
+            {panelSection === "keymouse" && (
+              <label className="tk-mapping-row tk-ball-check">
+                <input
+                  type="checkbox"
+                  checked={keyMapOn}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    setKeyMapOn(next);
+                    if (next) {
+                      setKeyboardPassthrough(false);
+                    } else {
+                      setKeyMapCapturing(false);
+                      setMouseLookOn(false);
+                    }
+                  }}
+                />
+                <span>{m.keyMap}</span>
+              </label>
+            )}
+            {panelSection === "keymouse" && (
               <>
                 <p className="tk-scrcpy-note">{m.keyMapDialogHint}</p>
                 <div className="tk-mapping-row">
@@ -2530,7 +2510,8 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                   </div>
                 </div>
               </>
-            ) : (
+            )}
+            {panelSection === "gamepad" && (
               <>
                 <p className="tk-scrcpy-note">{m.gamepadMapHint}</p>
                 <div className="tk-mapping-row tk-pad-test">
@@ -2645,11 +2626,12 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               )}
             </div>
             </div>
+            </div>
             <div className="tk-scrcpy-modal-foot">
               <button
                 type="button"
                 className="tk-btn tk-btn-primary tk-btn-sm"
-                onClick={() => setMappingDialog(null)}
+                onClick={() => setPanelSection(null)}
               >
                 {m.done}
               </button>
@@ -2676,7 +2658,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         )}
 
         {isGame &&
-          (mappingDialog !== null || showMarkers) &&
+          (panelSection !== null || showMarkers) &&
           status === "running" &&
           contentRect && (
           <div className="tk-keymap-layer">
