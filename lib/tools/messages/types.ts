@@ -1229,6 +1229,14 @@ export interface ScrcpyPanelMessages {
   computerScreen: string;
   done: string;
   close: string;
+  keyMap: string;
+  keyMapHint: string;
+  keyMapEdit: string;
+  keyMapEditHint: string;
+  keyMapAdd: string;
+  keyMapCapturing: string;
+  keyMapClear: string;
+  keyMapDelete: string;
   connected: string;
   notConnected: string;
   connectFailed: string;

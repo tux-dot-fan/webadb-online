@@ -3257,6 +3257,75 @@
   font-size: 12px;
 }
 
+.tk-keymap-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.tk-keymap-tools {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 20px);
+  padding: 6px 8px;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  background: rgba(20, 20, 24, 0.72);
+  pointer-events: auto;
+}
+
+.tk-keymap-marker {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  background: rgba(20, 120, 255, 0.55);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+}
+
+.tk-keymap-marker.is-selected {
+  border-color: #fff;
+  background: rgba(255, 140, 0, 0.7);
+  cursor: grabbing;
+}
+
+.tk-keymap-delete {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: #d33;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
 .tk-scrcpy-modal-backdrop {
   position: fixed;
   inset: 0;

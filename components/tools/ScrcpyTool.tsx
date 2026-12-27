@@ -42,6 +42,13 @@ import { useWakeLock } from "@/lib/use-wake-lock";
 import { useCanvasPip } from "@/lib/use-canvas-pip";
 import { attachKeyboardPassthrough } from "@/lib/scrcpy/keyboard-passthrough";
 import {
+  attachKeymapForwarding,
+  keyLabel,
+  loadKeyMappings,
+  saveKeyMappings,
+  type KeyMapping,
+} from "@/lib/scrcpy/keymap";
+import {
   attachGamepadForwarding,
   listGamepads,
   type ConnectedGamepad,
@@ -208,6 +215,20 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [deviceScreen, setDeviceScreen] = useState<WmSizePoint | null>(null);
   const [monitorSize, setMonitorSize] = useState<WmSizePoint | null>(null);
   const [sizeDialogOpen, setSizeDialogOpen] = useState(false);
+  const [keyMapOn, setKeyMapOn] = useState(false);
+  const [keyMapEdit, setKeyMapEdit] = useState(false);
+  const [keyMappings, setKeyMappings] = useState<KeyMapping[]>([]);
+  const [keyMapCapturing, setKeyMapCapturing] = useState(false);
+  const [selectedMappingId, setSelectedMappingId] = useState<string | null>(null);
+  const [contentRect, setContentRect] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const keyMappingsRef = useRef<KeyMapping[]>([]);
+  const keyMapPausedRef = useRef(true);
+  const dragRef = useRef<{ id: string; pointerId: number } | null>(null);
   const [storedOverride, setStoredOverride] = useState<StoredOverride | null>(
     null,
   );
@@ -684,6 +705,136 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     });
   }, [gamepadIndex, gamepadOn, isGame, status]);
 
+  // Key mapping: persisted list, live refs for the window listeners.
+  useEffect(() => {
+    setKeyMappings(loadKeyMappings());
+  }, []);
+
+  useEffect(() => {
+    keyMappingsRef.current = keyMappings;
+    saveKeyMappings(keyMappings);
+  }, [keyMappings]);
+
+  useEffect(() => {
+    keyMapPausedRef.current =
+      !keyMapOn || keyMapEdit || keyMapCapturing || status !== "running";
+  });
+
+  // Key capture: while "Add key" is waiting, the next key pressed becomes a
+  // new mapping in the middle of the screen (then the user drags it).
+  useEffect(() => {
+    if (!keyMapCapturing) return;
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      if (e.key === "Escape" || e.code === "Escape") {
+        setKeyMapCapturing(false);
+        return;
+      }
+      if (!e.code) return;
+      const id = `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      const mapping: KeyMapping = {
+        id,
+        code: e.code,
+        label: keyLabel(e.code),
+        x: 0.5,
+        y: 0.5,
+      };
+      setKeyMappings((list) => [
+        ...list.filter((item) => item.code !== mapping.code),
+        mapping,
+      ]);
+      setSelectedMappingId(id);
+      setKeyMapCapturing(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [keyMapCapturing]);
+
+  useEffect(() => {
+    if (!isGame || !keyMapOn || status !== "running") return;
+    const controller = handleRef.current?.controller;
+    if (!controller) return;
+    return attachKeymapForwarding(controller, {
+      getMappings: () => keyMappingsRef.current,
+      getSize: () => ({
+        width: handleRef.current?.width ?? 0,
+        height: handleRef.current?.height ?? 0,
+      }),
+      isPaused: () => keyMapPausedRef.current,
+    });
+  }, [isGame, keyMapOn, status]);
+
+  // Where the video picture actually is inside the stage (the canvas uses
+  // object-fit: contain, so the element box can be letterboxed). Markers are
+  // positioned against this rect so they sit on the game picture.
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap || !stageSize || !isGame) return;
+    const update = () => {
+      const r = wrap.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      const ar = stageSize.width / stageSize.height;
+      let w = r.width;
+      let h = w / ar;
+      if (h > r.height) {
+        h = r.height;
+        w = h * ar;
+      }
+      setContentRect({
+        left: (r.width - w) / 2,
+        top: (r.height - h) / 2,
+        width: w,
+        height: h,
+      });
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(wrap);
+    window.addEventListener("resize", update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, [isFill, isFull, isGame, stageSize, status]);
+
+  const onMarkerPointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    id: string,
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    dragRef.current = { id, pointerId: e.pointerId };
+    setSelectedMappingId(id);
+  };
+
+  const onMarkerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId || !contentRect) return;
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const r = wrap.getBoundingClientRect();
+    const x = (e.clientX - r.left - contentRect.left) / contentRect.width;
+    const y = (e.clientY - r.top - contentRect.top) / contentRect.height;
+    const nx = Math.min(1, Math.max(0, x));
+    const ny = Math.min(1, Math.max(0, y));
+    setKeyMappings((list) =>
+      list.map((item) =>
+        item.id === drag.id ? { ...item, x: nx, y: ny } : item,
+      ),
+    );
+  };
+
+  const onMarkerPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current?.pointerId === e.pointerId) dragRef.current = null;
+  };
+
   useEffect(() => {
     if (!isGame || !advancedMode || !session) return;
     let cancelled = false;
@@ -927,12 +1078,56 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
             <button
               type="button"
               className="tk-btn tk-btn-sm"
-              onClick={() => setKeyboardPassthrough((on) => !on)}
+              onClick={() => {
+                setKeyboardPassthrough((on) => !on);
+                setKeyMapOn(false);
+                setKeyMapEdit(false);
+                setKeyMapCapturing(false);
+              }}
               aria-pressed={keyboardPassthrough}
               title={m.keyboardPassthroughHint}
             >
               {m.keyboardPassthrough}
             </button>
+            {isGame && (
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => {
+                  setKeyMapOn((on) => {
+                    const next = !on;
+                    if (next) setKeyMapEdit(true);
+                    else {
+                      setKeyMapEdit(false);
+                      setKeyMapCapturing(false);
+                    }
+                    return next;
+                  });
+                  setKeyboardPassthrough(false);
+                }}
+                aria-pressed={keyMapOn}
+                title={m.keyMapHint}
+              >
+                {m.keyMap}
+              </button>
+            )}
+            {isGame && keyMapOn && (
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => {
+                  setKeyMapEdit((on) => {
+                    const next = !on;
+                    if (!next) setKeyMapCapturing(false);
+                    return next;
+                  });
+                }}
+                aria-pressed={keyMapEdit}
+                title={m.keyMapEditHint}
+              >
+                {m.keyMapEdit}
+              </button>
+            )}
             {isGame && (
               <button
                 type="button"
@@ -1108,6 +1303,68 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
           >
             {m.exitFill}
           </button>
+        )}
+
+        {isGame && keyMapOn && keyMapEdit && status === "running" && contentRect && (
+          <div className="tk-keymap-layer">
+            <div className="tk-keymap-tools">
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => setKeyMapCapturing(true)}
+                disabled={keyMapCapturing}
+              >
+                {keyMapCapturing ? m.keyMapCapturing : m.keyMapAdd}
+              </button>
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => {
+                  setKeyMappings([]);
+                  setSelectedMappingId(null);
+                }}
+              >
+                {m.keyMapClear}
+              </button>
+              <span className="tk-scrcpy-note">
+                {keyMapCapturing ? m.keyMapCapturing : m.keyMapHint}
+              </span>
+            </div>
+            {keyMappings.map((mapping) => (
+              <div
+                key={mapping.id}
+                className={`tk-keymap-marker${
+                  selectedMappingId === mapping.id ? " is-selected" : ""
+                }`}
+                style={{
+                  left: contentRect.left + mapping.x * contentRect.width,
+                  top: contentRect.top + mapping.y * contentRect.height,
+                }}
+                onPointerDown={(e) => onMarkerPointerDown(e, mapping.id)}
+                onPointerMove={onMarkerPointerMove}
+                onPointerUp={onMarkerPointerUp}
+                onPointerCancel={onMarkerPointerUp}
+              >
+                <span>{mapping.label}</span>
+                {selectedMappingId === mapping.id && (
+                  <button
+                    type="button"
+                    className="tk-keymap-delete"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => {
+                      setKeyMappings((list) =>
+                        list.filter((item) => item.id !== mapping.id),
+                      );
+                      setSelectedMappingId(null);
+                    }}
+                    aria-label={m.keyMapDelete}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
         )}
 
         {status === "starting" && progress && (
