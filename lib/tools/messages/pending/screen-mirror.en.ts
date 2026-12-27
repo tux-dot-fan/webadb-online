@@ -112,7 +112,7 @@ export const screenMirrorEn: MirrorMessages = {
       keyMap: "Key mapping",
       keyMapHint: "Turn keyboard keys into touch presses at points you choose. Enter fullscreen, enable this, then drag each key to where the game's button is.",
       keyMapEdit: "Edit keys",
-      keyMapEditHint: "Show the markers so you can add, drag or delete them. While editing, mapped keys are not sent to the phone.",
+      keyMapEditHint: "Show the markers so you can add, drag or delete them. Mapped keys still work while editing.",
       keyMapAdd: "Add key",
       keyMapCapturing: "Press a key, gamepad button or mouse button…",
       keyMapClear: "Clear",

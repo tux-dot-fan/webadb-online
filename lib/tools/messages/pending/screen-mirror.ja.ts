@@ -112,7 +112,7 @@ export const screenMirrorJa: MirrorMessages = {
       keyMap: "キー割り当て",
       keyMapHint: "キーボードのキーを画面のタッチ位置に対応付けます。先に全画面にし、これを有効にしてから、各キーをゲームのボタン位置へドラッグしてください。",
       keyMapEdit: "キーを編集",
-      keyMapEditHint: "マーカーを表示して追加・ドラッグ・削除を行います。編集中は割り当てたキーをスマートフォンへ送りません。",
+      keyMapEditHint: "マーカーを表示して追加・ドラッグ・削除を行います。編集中もキーは有効です。",
       keyMapAdd: "キーを追加",
       keyMapCapturing: "キー、ゲームパッド、マウスボタンを押してください…",
       keyMapClear: "クリア",

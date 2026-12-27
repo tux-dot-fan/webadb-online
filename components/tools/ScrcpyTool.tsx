@@ -762,9 +762,11 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     saveKeyMappings(keyMappings);
   }, [keyMappings]);
 
+  // Only pause while waiting for the key that will be bound (otherwise the
+  // press would also fire a touch) — editing markers must not stop play.
   useEffect(() => {
     keyMapPausedRef.current =
-      !keyMapOn || keyMapEdit || keyMapCapturing || status !== "running";
+      !keyMapOn || keyMapCapturing || status !== "running";
   });
 
   // Key capture: while "Add key" is waiting, the next keyboard key, gamepad
@@ -875,10 +877,10 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         width: handleRef.current?.width ?? 0,
         height: handleRef.current?.height ?? 0,
       }),
-      isPaused: () => keyMapOn && keyMapEdit,
+      isPaused: () => keyMapCapturing || status !== "running",
       onLockChange: setMouseLocked,
     });
-  }, [isGame, keyMapEdit, keyMapOn, mouseLookOn, status]);
+  }, [isGame, keyMapCapturing, mouseLookOn, status]);
 
   // Where the video picture actually is inside the stage (the canvas uses
   // object-fit: contain, so the element box can be letterboxed). Markers are

@@ -112,7 +112,7 @@ export const screenMirrorZh: MirrorMessages = {
       keyMap: "键位映射",
       keyMapHint: "把键盘按键映射成画面上的触控点。先全屏，再打开这个，然后把每个键拖到游戏按钮的位置。",
       keyMapEdit: "编辑键位",
-      keyMapEditHint: "显示标记以添加、拖动或删除。编辑时映射的按键不会发给手机。",
+      keyMapEditHint: "显示标记以添加、拖动或删除。编辑时按键照常生效。",
       keyMapAdd: "添加按键",
       keyMapCapturing: "请按键盘键、手柄键或鼠标键…",
       keyMapClear: "清空",
