@@ -1269,6 +1269,10 @@ export interface ScrcpyPanelMessages {
   keyMapImport: string;
   keyMapImportDone: string;
   keyMapImportError: string;
+  displaySettings: string;
+  soundSettings: string;
+  phoneControl: string;
+  menuBack: string;
   mappingMouseButtons: string;
   mappingKeys: string;
   mappingGamepad: string;

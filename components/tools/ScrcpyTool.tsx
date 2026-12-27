@@ -253,6 +253,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   } | null>(null);
   const [ballPos, setBallPos] = useState({ x: 0.04, y: 0.62 });
   const [ballOpen, setBallOpen] = useState(false);
+  const [ballSection, setBallSection] = useState<
+    null | "display" | "sound" | "phone" | "gamepad" | "keymouse"
+  >(null);
   const [keyMappings, setKeyMappings] = useState<KeyMapping[]>([]);
   const [keyMapCapturing, setKeyMapCapturing] = useState(false);
   const [comboCapture, setComboCapture] = useState(false);
@@ -1066,6 +1069,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   useEffect(() => {
     setMappingPanelPos(null);
     setBallOpen(false);
+    setBallSection(null);
     setImportNotice("");
   }, [mappingDialog]);
 
@@ -1494,7 +1498,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
 
   const progressOrder = progress ? STEP_ORDER.indexOf(progress.step) : -1;
 
-  const runningControls = status === "running" ? (
+  const soundControls = status === "running" ? (
     <>
             <button
               type="button"
@@ -1517,6 +1521,47 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 aria-label={m.volume}
               />
             </label>
+    </>
+  ) : null;
+
+  const displayControls = status === "running" ? (
+    <>
+            {pip.supported && (
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => void pip.toggle()}
+                aria-pressed={pip.active}
+                title={m.pip}
+              >
+                {pip.active ? m.exitPip : m.pip}
+              </button>
+            )}
+            <button
+              type="button"
+              className="tk-btn tk-btn-sm"
+              onClick={() => void toggleFill()}
+              aria-pressed={isFill}
+            >
+              {isFill ? m.exitFill : m.fillBrowser}
+            </button>
+            <button
+              type="button"
+              className="tk-btn tk-btn-sm"
+              onClick={() => void toggleFullscreen()}
+            >
+              {isFull ? m.exitFullscreen : m.fullscreen}
+            </button>
+            {stageSize && (
+              <span className="tk-scrcpy-note">
+                {stageSize.width}×{stageSize.height}
+              </span>
+            )}
+    </>
+  ) : null;
+
+  const phoneControls = status === "running" ? (
+    <>
             <button
               type="button"
               className="tk-btn tk-btn-sm"
@@ -1525,58 +1570,66 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
             >
               {screenOn ? m.screenOff : m.screenOn}
             </button>
-            <button
-              type="button"
-              className="tk-btn tk-btn-sm"
-              onClick={() => {
-                setKeyboardPassthrough((on) => !on);
-                setKeyMapOn(false);
-                setKeyMapCapturing(false);
-                if (mappingDialog === "keymouse") setMappingDialog(null);
-              }}
-              aria-pressed={keyboardPassthrough}
-              title={m.keyboardPassthroughHint}
-            >
-              {m.keyboardPassthrough}
-            </button>
-            {isGame && (
-              <button
-                type="button"
-                className="tk-btn tk-btn-sm"
-                onClick={() => {
-                  setKeyMapOn((on) => {
-                    const next = !on;
-                    if (next) {
-                      setKeyboardPassthrough(false);
-                      setMappingDialog("keymouse");
-                    } else {
-                      setKeyMapCapturing(false);
-                      if (mappingDialog === "keymouse") setMappingDialog(null);
-                    }
-                    return next;
-                  });
-                }}
-                aria-pressed={keyMapOn}
-                title={m.keyMapHint}
-              >
-                {m.keyMap}
-              </button>
+            {isControl && (
+              <>
+                <span className="tk-scrcpy-divider" aria-hidden="true" />
+                <button type="button" className="tk-btn tk-btn-sm" onClick={sendBack}>
+                  {m.back}
+                </button>
+                <button type="button" className="tk-btn tk-btn-sm" onClick={sendHome}>
+                  {m.home}
+                </button>
+                <button type="button" className="tk-btn tk-btn-sm" onClick={sendRecents}>
+                  {m.recents}
+                </button>
+                <button type="button" className="tk-btn tk-btn-sm" onClick={rotate}>
+                  {m.rotate}
+                </button>
+              </>
             )}
-            {isGame && keyMapOn && (
-              <button
-                type="button"
-                className="tk-btn tk-btn-sm"
-                onClick={() => setMappingDialog("keymouse")}
-                title={m.keyMapSettings}
-              >
-                {m.keyMapSettings}
-              </button>
+            {isGame && advancedMode && (
+              <label className="tk-scrcpy-game-app">
+                <span>{m.gameApp}</span>
+                <input
+                  list="tk-scrcpy-game-apps"
+                  value={gameApp}
+                  onChange={(e) => setGameApp(e.target.value)}
+                  placeholder={m.gameAppPlaceholder}
+                  title={m.gameAppHint}
+                  aria-label={m.gameApp}
+                  disabled={gameLaunching}
+                  spellCheck={false}
+                  autoComplete="off"
+                />
+                <datalist id="tk-scrcpy-game-apps">
+                  {gameApps.map((pkg) => (
+                    <option key={pkg} value={pkg} />
+                  ))}
+                </datalist>
+                <button
+                  type="button"
+                  className="tk-btn tk-btn-primary tk-btn-sm"
+                  onClick={() => void launchGame()}
+                  disabled={!gameApp.trim() || gameLaunching}
+                >
+                  {gameLaunching ? m.gameLaunching : m.gameLaunch}
+                </button>
+                {isGame && advancedMode && (
+                  <span className="tk-scrcpy-note">{m.gameVirtualDisplay}</span>
+                )}
+              </label>
             )}
-            {isGame && mouseLookOn && keyMapOn && status === "running" && (
-              <span className="tk-scrcpy-note">
-                {mouseLocked ? m.mouseLookLocked : m.mouseLookClick}
-              </span>
+            {isGame && advancedMode && gameAppsLoading && (
+              <span className="tk-scrcpy-note">{m.gameAppsLoading}</span>
             )}
+            {isGame && advancedMode && !gameAppsLoading && gameApps.length === 0 && (
+              <span className="tk-scrcpy-note">{m.gameAppsEmpty}</span>
+            )}
+    </>
+  ) : null;
+
+  const gamepadControls = status === "running" ? (
+    <>
             {isGame && (
               <button
                 type="button"
@@ -1649,87 +1702,68 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 {m.gamepadConnected}: {gamepads[0].id.slice(0, 24)}
               </span>
             )}
-            {pip.supported && (
+    </>
+  ) : null;
+
+  const keymouseControls = status === "running" ? (
+    <>
+            <button
+              type="button"
+              className="tk-btn tk-btn-sm"
+              onClick={() => {
+                setKeyboardPassthrough((on) => !on);
+                setKeyMapOn(false);
+                setKeyMapCapturing(false);
+                if (mappingDialog === "keymouse") setMappingDialog(null);
+              }}
+              aria-pressed={keyboardPassthrough}
+              title={m.keyboardPassthroughHint}
+            >
+              {m.keyboardPassthrough}
+            </button>
+            {isGame && (
               <button
                 type="button"
                 className="tk-btn tk-btn-sm"
-                onClick={() => void pip.toggle()}
-                aria-pressed={pip.active}
-                title={m.pip}
+                onClick={() => {
+                  setKeyMapOn((on) => {
+                    const next = !on;
+                    if (next) {
+                      setKeyboardPassthrough(false);
+                      setMappingDialog("keymouse");
+                    } else {
+                      setKeyMapCapturing(false);
+                      if (mappingDialog === "keymouse") setMappingDialog(null);
+                    }
+                    return next;
+                  });
+                }}
+                aria-pressed={keyMapOn}
+                title={m.keyMapHint}
               >
-                {pip.active ? m.exitPip : m.pip}
+                {m.keyMap}
               </button>
             )}
-            <button
-              type="button"
-              className="tk-btn tk-btn-sm"
-              onClick={() => void toggleFill()}
-              aria-pressed={isFill}
-            >
-              {isFill ? m.exitFill : m.fillBrowser}
-            </button>
-            <button
-              type="button"
-              className="tk-btn tk-btn-sm"
-              onClick={() => void toggleFullscreen()}
-            >
-              {isFull ? m.exitFullscreen : m.fullscreen}
-            </button>
-            {isControl && (
-              <>
-                <span className="tk-scrcpy-divider" aria-hidden="true" />
-                <button type="button" className="tk-btn tk-btn-sm" onClick={sendBack}>
-                  {m.back}
-                </button>
-                <button type="button" className="tk-btn tk-btn-sm" onClick={sendHome}>
-                  {m.home}
-                </button>
-                <button type="button" className="tk-btn tk-btn-sm" onClick={sendRecents}>
-                  {m.recents}
-                </button>
-                <button type="button" className="tk-btn tk-btn-sm" onClick={rotate}>
-                  {m.rotate}
-                </button>
-              </>
+            {isGame && keyMapOn && (
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => setMappingDialog("keymouse")}
+                title={m.keyMapSettings}
+              >
+                {m.keyMapSettings}
+              </button>
             )}
-            {isGame && advancedMode && (
-              <label className="tk-scrcpy-game-app">
-                <span>{m.gameApp}</span>
-                <input
-                  list="tk-scrcpy-game-apps"
-                  value={gameApp}
-                  onChange={(e) => setGameApp(e.target.value)}
-                  placeholder={m.gameAppPlaceholder}
-                  title={m.gameAppHint}
-                  aria-label={m.gameApp}
-                  disabled={gameLaunching}
-                  spellCheck={false}
-                  autoComplete="off"
-                />
-                <datalist id="tk-scrcpy-game-apps">
-                  {gameApps.map((pkg) => (
-                    <option key={pkg} value={pkg} />
-                  ))}
-                </datalist>
-                <button
-                  type="button"
-                  className="tk-btn tk-btn-primary tk-btn-sm"
-                  onClick={() => void launchGame()}
-                  disabled={!gameApp.trim() || gameLaunching}
-                >
-                  {gameLaunching ? m.gameLaunching : m.gameLaunch}
-                </button>
-                {isGame && advancedMode && (
-                  <span className="tk-scrcpy-note">{m.gameVirtualDisplay}</span>
-                )}
-              </label>
+            {isGame && mouseLookOn && keyMapOn && status === "running" && (
+              <span className="tk-scrcpy-note">
+                {mouseLocked ? m.mouseLookLocked : m.mouseLookClick}
+              </span>
             )}
-            {isGame && advancedMode && gameAppsLoading && (
-              <span className="tk-scrcpy-note">{m.gameAppsLoading}</span>
-            )}
-            {isGame && advancedMode && !gameAppsLoading && gameApps.length === 0 && (
-              <span className="tk-scrcpy-note">{m.gameAppsEmpty}</span>
-            )}
+    </>
+  ) : null;
+
+  const errorControls = status === "running" ? (
+    <>
             {gameError && (
               <span
                 className="tk-scrcpy-note tk-scrcpy-pip-error"
@@ -1743,11 +1777,17 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 {pip.error}
               </span>
             )}
-            {stageSize && (
-              <span className="tk-scrcpy-note">
-                {stageSize.width}×{stageSize.height}
-              </span>
-            )}
+    </>
+  ) : null;
+
+  const runningControls = status === "running" ? (
+    <>
+      {soundControls}
+      {phoneControls}
+      {keymouseControls}
+      {gamepadControls}
+      {displayControls}
+      {errorControls}
     </>
   ) : null;
 
@@ -1920,7 +1960,10 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                   return;
                 }
                 ballDragRef.current = null;
-                setBallOpen((open) => !open);
+                setBallOpen((open) => {
+                  if (open) setBallSection(null);
+                  return !open;
+                });
               }}
             >
               {m.mappingBallLabel}
@@ -1933,28 +1976,70 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                   top: `${ballPos.y * 100}%`,
                 }}
               >
-                <button
-                  type="button"
-                  className="tk-btn tk-btn-sm"
-                  aria-pressed={keyMapOn}
-                  onClick={() => openMappingPanel("keymouse")}
-                >
-                  {m.keyMap}
-                </button>
-                <button
-                  type="button"
-                  className="tk-btn tk-btn-sm"
-                  aria-pressed={padMapOn}
-                  onClick={() => openMappingPanel("gamepad")}
-                >
-                  {m.gamepadMap}
-                </button>
-                <span className="tk-scrcpy-divider" aria-hidden="true" />
-                {runningControls}
-                <span className="tk-scrcpy-divider" aria-hidden="true" />
-                <button type="button" className="tk-btn tk-btn-sm" onClick={stop}>
-                  {m.stop}
-                </button>
+                {ballSection === null ? (
+                  <>
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn-sm"
+                      onClick={() => setBallSection("display")}
+                    >
+                      {m.displaySettings}
+                    </button>
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn-sm"
+                      onClick={() => setBallSection("sound")}
+                    >
+                      {m.soundSettings}
+                    </button>
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn-sm"
+                      onClick={() => setBallSection("phone")}
+                    >
+                      {m.phoneControl}
+                    </button>
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn-sm"
+                      onClick={() => setBallSection("gamepad")}
+                    >
+                      {m.gamepadMap}
+                    </button>
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn-sm"
+                      onClick={() => setBallSection("keymouse")}
+                    >
+                      {m.keyMap}
+                    </button>
+                    <span className="tk-scrcpy-divider" aria-hidden="true" />
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn-sm"
+                      onClick={stop}
+                    >
+                      {m.stop}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn-sm tk-ball-back"
+                      onClick={() => setBallSection(null)}
+                    >
+                      ← {m.menuBack}
+                    </button>
+                    <span className="tk-scrcpy-divider" aria-hidden="true" />
+                    {ballSection === "display" && displayControls}
+                    {ballSection === "sound" && soundControls}
+                    {ballSection === "phone" && phoneControls}
+                    {ballSection === "gamepad" && gamepadControls}
+                    {ballSection === "keymouse" && keymouseControls}
+                    {errorControls}
+                  </>
+                )}
               </div>
             )}
           </>
