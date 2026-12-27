@@ -42,6 +42,7 @@ import { useWakeLock } from "@/lib/use-wake-lock";
 import { useCanvasPip } from "@/lib/use-canvas-pip";
 import { attachKeyboardPassthrough } from "@/lib/scrcpy/keyboard-passthrough";
 import {
+  STICK_CENTER_CODE,
   attachKeymapForwarding,
   gamepadButtonLabel,
   keyLabel,
@@ -381,8 +382,12 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const lookMapping = keyMappings.find((item) => item.code === MOUSE_LOOK_CODE);
   const keyboardMappings = keyMappings.filter(
     (item) =>
-      !isGamepadCode(item.code) && !item.code.startsWith("mouse:"),
+      !isGamepadCode(item.code) &&
+      !item.code.startsWith("mouse:") &&
+      item.code !== STICK_CENTER_CODE,
   );
+  const stickCenterMapping =
+    keyMappings.find((item) => item.code === STICK_CENTER_CODE) ?? null;
   const gamepadMappings = keyMappings.filter((item) =>
     isGamepadCode(item.code),
   );
@@ -390,6 +395,15 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const removeMapping = (id: string) => {
     setKeyMappings((list) => list.filter((item) => item.id !== id));
     if (selectedMappingId === id) setSelectedMappingId(null);
+  };
+
+  const addStickCenter = () => {
+    const id = `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    setKeyMappings((list) => [
+      ...list.filter((item) => item.code !== STICK_CENTER_CODE),
+      { id, code: STICK_CENTER_CODE, label: "◎", x: 0.15, y: 0.7 },
+    ]);
+    setSelectedMappingId(id);
   };
 
   const addLookMapping = () => {
@@ -2179,6 +2193,27 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                       aria-label={m.mouseSensitivityMax}
                     />
                   </label>
+                </div>
+                <div className="tk-mapping-row">
+                  <span>{m.joystickCenter}</span>
+                  {stickCenterMapping ? (
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn-sm"
+                      onClick={() => removeMapping(stickCenterMapping.id)}
+                    >
+                      ◎ ×
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn-sm"
+                      onClick={addStickCenter}
+                    >
+                      {m.keyMapAdd}
+                    </button>
+                  )}
+                  <span className="tk-scrcpy-note">{m.joystickCenterHint}</span>
                 </div>
                 <div className="tk-mapping-section">
                   <div className="tk-mapping-head">

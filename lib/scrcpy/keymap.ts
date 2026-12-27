@@ -35,6 +35,20 @@ export interface KeyMapping {
 
 const STORE_KEY = "webadb.online:keymap";
 
+/** Marker that turns WASD (and diagonals) into joystick drags from this point. */
+export const STICK_CENTER_CODE = "joystick:center";
+
+/** Movement mappings that drag from the stick center when one is placed. */
+export function isJoystickMovement(mapping: KeyMapping): boolean {
+  if (mapping.codes && mapping.codes.length > 1) {
+    const moveKeys = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
+    return mapping.codes.every((code) => moveKeys.has(code));
+  }
+  return ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(
+    mapping.code,
+  );
+}
+
 export function loadKeyMappings(): KeyMapping[] {
   try {
     const raw = localStorage.getItem(STORE_KEY);
@@ -320,12 +334,21 @@ export function attachKeymapForwarding(
       }
     }
 
+    const center = mappings.find((item) => item.code === STICK_CENTER_CODE) ?? null;
+
     for (const { mapping, index } of satisfied) {
       if (mapping.codes!.some((code) => !keysDown.has(code))) continue;
       if (activeCombos.has(mapping.id)) continue;
       const pointerId = pointerIdFor(mapping, index);
       activeCombos.set(mapping.id, pointerId);
-      touch(pointerId, AndroidMotionEventAction.Down, mapping);
+      if (center && isJoystickMovement(mapping)) {
+        // Joystick mode: finger goes down at the center, then drags to the
+        // direction point and stays there until release.
+        touch(pointerId, AndroidMotionEventAction.Down, center);
+        touch(pointerId, AndroidMotionEventAction.Move, mapping);
+      } else {
+        touch(pointerId, AndroidMotionEventAction.Down, mapping);
+      }
       options.onTouch?.(mapping.code, mapping, true);
       log(`keymap: ${mapping.label} down`);
     }
@@ -336,7 +359,12 @@ export function attachKeymapForwarding(
       if (index < 0) continue;
       const pointerId = pointerIdFor(mappings[index], index);
       activeSingles.set(code, pointerId);
-      touch(pointerId, AndroidMotionEventAction.Down, mappings[index]);
+      if (center && isJoystickMovement(mappings[index])) {
+        touch(pointerId, AndroidMotionEventAction.Down, center);
+        touch(pointerId, AndroidMotionEventAction.Move, mappings[index]);
+      } else {
+        touch(pointerId, AndroidMotionEventAction.Down, mappings[index]);
+      }
       options.onTouch?.(mappings[index].code, mappings[index], true);
       log(`keymap: ${mappings[index].label} down`);
     }
