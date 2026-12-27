@@ -44,9 +44,13 @@ import { attachKeyboardPassthrough } from "@/lib/scrcpy/keyboard-passthrough";
 import {
   attachKeymapForwarding,
   keyLabel,
+  loadKeymapKits,
   loadKeyMappings,
+  mappingsFromKit,
+  saveKeymapKits,
   saveKeyMappings,
   type KeyMapping,
+  type KeymapKit,
 } from "@/lib/scrcpy/keymap";
 import { KEYMAP_PRESETS, buildPresetMappings } from "@/lib/scrcpy/keymap-presets";
 import {
@@ -220,6 +224,10 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [keyMapEdit, setKeyMapEdit] = useState(false);
   const [keyMappings, setKeyMappings] = useState<KeyMapping[]>([]);
   const [keyMapCapturing, setKeyMapCapturing] = useState(false);
+  const [kitList, setKitList] = useState<KeymapKit[]>([]);
+  const [selectedKitId, setSelectedKitId] = useState("");
+  const [savingKit, setSavingKit] = useState(false);
+  const [kitName, setKitName] = useState("");
   const [selectedMappingId, setSelectedMappingId] = useState<string | null>(null);
   const [contentRect, setContentRect] = useState<{
     left: number;
@@ -379,6 +387,30 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     },
     [storedOverride],
   );
+
+  const saveCurrentAsKit = () => {
+    const name = kitName.trim();
+    if (!name) return;
+    const kit: KeymapKit = {
+      id: `kit${Date.now().toString(36)}`,
+      name,
+      mappings: keyMappings.map((item) => ({ ...item })),
+    };
+    const next = [...kitList, kit];
+    setKitList(next);
+    saveKeymapKits(next);
+    setSelectedKitId(kit.id);
+    setSavingKit(false);
+    setKitName("");
+  };
+
+  const deleteSelectedKit = () => {
+    if (!selectedKitId) return;
+    const next = kitList.filter((item) => item.id !== selectedKitId);
+    setKitList(next);
+    saveKeymapKits(next);
+    setSelectedKitId("");
+  };
 
   const stop = useCallback(() => {
     const handle = handleRef.current;
@@ -709,6 +741,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   // Key mapping: persisted list, live refs for the window listeners.
   useEffect(() => {
     setKeyMappings(loadKeyMappings());
+    setKitList(loadKeymapKits());
   }, []);
 
   useEffect(() => {
@@ -1326,6 +1359,86 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                   </option>
                 ))}
               </select>
+              {kitList.length > 0 && (
+                <select
+                  value={selectedKitId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setSelectedKitId(id);
+                    const kit = kitList.find((item) => item.id === id);
+                    if (kit) {
+                      setKeyMappings(mappingsFromKit(kit));
+                      setSelectedMappingId(null);
+                    }
+                  }}
+                  aria-label={m.keyMapKits}
+                  title={m.keyMapKits}
+                >
+                  <option value="">{m.keyMapKits}</option>
+                  {kitList.map((kit) => (
+                    <option key={kit.id} value={kit.id}>
+                      {kit.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {savingKit ? (
+                <>
+                  <input
+                    type="text"
+                    value={kitName}
+                    onChange={(e) => setKitName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") saveCurrentAsKit();
+                      if (e.key === "Escape") {
+                        e.stopPropagation();
+                        setSavingKit(false);
+                      }
+                    }}
+                    placeholder={m.keyMapKitName}
+                    aria-label={m.keyMapKitName}
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    className="tk-btn tk-btn-sm"
+                    onClick={saveCurrentAsKit}
+                    disabled={!kitName.trim()}
+                  >
+                    {m.keyMapSave}
+                  </button>
+                  <button
+                    type="button"
+                    className="tk-btn tk-btn-sm"
+                    onClick={() => {
+                      setSavingKit(false);
+                      setKitName("");
+                    }}
+                  >
+                    {m.keyMapCancel}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="tk-btn tk-btn-sm"
+                    onClick={() => setSavingKit(true)}
+                    disabled={keyMappings.length === 0}
+                  >
+                    {m.keyMapSaveKit}
+                  </button>
+                  {selectedKitId && (
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn-sm"
+                      onClick={deleteSelectedKit}
+                    >
+                      {m.keyMapKitDelete}
+                    </button>
+                  )}
+                </>
+              )}
               <button
                 type="button"
                 className="tk-btn tk-btn-sm"

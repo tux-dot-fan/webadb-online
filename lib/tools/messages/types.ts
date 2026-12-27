@@ -1242,6 +1242,16 @@ export interface ScrcpyPanelMessages {
   keyMapPresetMoba: string;
   keyMapPresetFps: string;
   keyMapPresetAction: string;
+  keyMapPresetFps3: string;
+  keyMapPresetFps4: string;
+  keyMapPresetTft: string;
+  keyMapPresetHonkai: string;
+  keyMapKits: string;
+  keyMapSaveKit: string;
+  keyMapKitName: string;
+  keyMapSave: string;
+  keyMapCancel: string;
+  keyMapKitDelete: string;
   connected: string;
   notConnected: string;
   connectFailed: string;

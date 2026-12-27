@@ -13,7 +13,14 @@ type PresetPoint = [code: string, x: number, y: number];
 export interface KeymapPreset {
   id: string;
   /** Message key for the human name. */
-  nameKey: "keyMapPresetMoba" | "keyMapPresetFps" | "keyMapPresetAction";
+  nameKey:
+    | "keyMapPresetMoba"
+    | "keyMapPresetFps"
+    | "keyMapPresetFps3"
+    | "keyMapPresetFps4"
+    | "keyMapPresetTft"
+    | "keyMapPresetAction"
+    | "keyMapPresetHonkai";
   points: PresetPoint[];
 }
 
@@ -62,6 +69,56 @@ export const KEYMAP_PRESETS: KeymapPreset[] = [
     ],
   },
   {
+    // Shooter, 3 fingers: left thumb moves, right thumb aims, left index
+    // fires from a button high on the left.
+    id: "fps3",
+    nameKey: "keyMapPresetFps3",
+    points: [
+      ...dpad(0.14, 0.74, 0.09),
+      ["KeyJ", 0.17, 0.2], // fire (left index)
+      ["KeyK", 0.91, 0.84], // crouch
+      ["KeyL", 0.8, 0.86], // prone
+      ["Space", 0.93, 0.46], // jump
+      ["KeyR", 0.84, 0.6], // reload
+      ["KeyF", 0.66, 0.52], // pick up
+      ["KeyB", 0.96, 0.28], // backpack
+    ],
+  },
+  {
+    // Shooter, 4 fingers: both indexes on fire/scope buttons high on the
+    // screen, both thumbs on movement and aim.
+    id: "fps4",
+    nameKey: "keyMapPresetFps4",
+    points: [
+      ...dpad(0.12, 0.78, 0.08),
+      ["KeyJ", 0.14, 0.18], // fire (left index)
+      ["KeyK", 0.86, 0.18], // scope (right index)
+      ["KeyL", 0.91, 0.86], // crouch
+      ["KeyU", 0.79, 0.86], // prone
+      ["Space", 0.93, 0.58], // jump
+      ["KeyR", 0.74, 0.62], // reload
+      ["KeyF", 0.6, 0.52], // pick up
+      ["KeyO", 0.95, 0.34], // backpack
+      ["ShiftLeft", 0.05, 0.52], // sprint
+    ],
+  },
+  {
+    // Auto-chess / TFT (金铲铲之战): the shop row is tapped constantly, so
+    // number keys buy the five slots and D refreshes.
+    id: "tft",
+    nameKey: "keyMapPresetTft",
+    points: [
+      ["Digit1", 0.3, 0.9], // shop slot 1
+      ["Digit2", 0.4, 0.9], // shop slot 2
+      ["Digit3", 0.5, 0.9], // shop slot 3
+      ["Digit4", 0.6, 0.9], // shop slot 4
+      ["Digit5", 0.7, 0.9], // shop slot 5
+      ["KeyD", 0.87, 0.9], // refresh
+      ["KeyF", 0.14, 0.88], // buy XP
+      ["Space", 0.5, 0.42], // centre board
+    ],
+  },
+  {
     // Action / open-world RPGs (Genshin-like): left stick, jump, attack,
     // skill and burst on the right, interact nearby.
     id: "action",
@@ -73,6 +130,21 @@ export const KEYMAP_PRESETS: KeymapPreset[] = [
       ["KeyK", 0.8, 0.66], // elemental skill
       ["KeyL", 0.79, 0.82], // burst
       ["KeyE", 0.66, 0.5], // interact
+    ],
+  },
+  {
+    // Action games with a dedicated dodge (Honkai Impact-like): jump,
+    // attack, skill, ultimate and dodge clustered on the right.
+    id: "honkai",
+    nameKey: "keyMapPresetHonkai",
+    points: [
+      ...dpad(0.14, 0.74, 0.09),
+      ["Space", 0.86, 0.78], // jump
+      ["KeyJ", 0.92, 0.66], // attack
+      ["KeyK", 0.82, 0.64], // skill
+      ["KeyL", 0.79, 0.82], // dodge
+      ["KeyU", 0.72, 0.74], // ultimate
+      ["KeyE", 0.64, 0.52], // interact
     ],
   },
 ];

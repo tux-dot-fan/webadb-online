@@ -3293,6 +3293,18 @@
   font-size: 12px;
 }
 
+.tk-keymap-tools input[type="text"] {
+  height: 32px;
+  width: 120px;
+  padding: 0 8px;
+  border: 1px solid var(--tk-border);
+  border-radius: 9px;
+  background: var(--tk-surface-solid);
+  color: var(--tk-text);
+  font: inherit;
+  font-size: 12px;
+}
+
 .tk-keymap-marker {
   position: absolute;
   display: inline-flex;

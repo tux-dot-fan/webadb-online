@@ -100,6 +100,49 @@ export function keyLabel(code: string): string {
   }
 }
 
+export interface KeymapKit {
+  id: string;
+  name: string;
+  mappings: KeyMapping[];
+}
+
+const KITS_KEY = "webadb.online:keymap-kits";
+
+/** User-saved kits ("my kits"), each a named copy of the key mapping. */
+export function loadKeymapKits(): KeymapKit[] {
+  try {
+    const raw = localStorage.getItem(KITS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is KeymapKit =>
+        item &&
+        typeof item.id === "string" &&
+        typeof item.name === "string" &&
+        Array.isArray(item.mappings),
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveKeymapKits(kits: KeymapKit[]): void {
+  try {
+    localStorage.setItem(KITS_KEY, JSON.stringify(kits));
+  } catch {
+    /* storage full / disabled */
+  }
+}
+
+/** Fresh copies of a kit's mappings with new ids. */
+export function mappingsFromKit(kit: KeymapKit): KeyMapping[] {
+  return kit.mappings.map((item, index) => ({
+    ...item,
+    id: `k${Date.now().toString(36)}${index.toString(36)}`,
+  }));
+}
+
 export interface KeymapForwardingOptions {
   /** Latest mappings (read on every key event). */
   getMappings: () => KeyMapping[];
