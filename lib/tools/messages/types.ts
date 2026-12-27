@@ -1274,6 +1274,9 @@ export interface ScrcpyPanelMessages {
   keyMapEmptyHint: string;
   keyMapSettings: string;
   mappingBallLabel: string;
+  keyMapAddCombo: string;
+  keyMapCapturingCombo: string;
+  keyMapComboHint: string;
   connected: string;
   notConnected: string;
   connectFailed: string;

@@ -26,6 +26,11 @@ export interface KeyMapping {
   /** Normalised position inside the video frame (0..1). */
   x: number;
   y: number;
+  /**
+   * Combo mapping: all of these KeyboardEvent.codes must be held together.
+   * `code` is then the same codes joined with "+" (used as the identity).
+   */
+  codes?: string[];
 }
 
 const STORE_KEY = "webadb.online:keymap";
@@ -185,6 +190,8 @@ export interface KeymapForwardingOptions {
   isPaused: () => boolean;
   /** Separate gate for gamepad mappings; defaults to isPaused(). */
   isPadPaused?: () => boolean;
+  /** Enter presses while mapping is enabled (toggles mouse look / normal mouse). */
+  onToggleLook?: () => void;
   /** Gamepad index to read for pad:/stick: mappings. */
   getPadIndex?: () => number | null;
   /** Called when a mapping's finger goes down / up (for on-screen feedback). */
@@ -249,35 +256,91 @@ export function attachKeymapForwarding(
     return { mapping: mappings[index], index };
   };
 
+  // Combo mappings: several keys held together trigger one touch.
+  const keysDown = new Set<string>();
+  const comboHeld = new Map<string, bigint>();
+
+  const comboMappings = (): { mapping: KeyMapping; index: number }[] => {
+    const mappings = options.getMappings();
+    const out: { mapping: KeyMapping; index: number }[] = [];
+    mappings.forEach((mapping, index) => {
+      if (mapping.codes && mapping.codes.length > 1) out.push({ mapping, index });
+    });
+    return out;
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
-    if (stopped || options.isPaused()) return;
-    if (e.key === "Escape" || e.code === "Escape") return;
-    const found = findMapping(e.code);
-    if (!found) return;
+    if (stopped) return;
+    if (isEditableTarget(e.target)) return;
+    if (e.code === "Enter" && options.onToggleLook) {
+      if (e.repeat) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      options.onToggleLook();
+      return;
+    }
+    if (options.isPaused()) return;
+    if (e.code === "Escape") return;
+    const single = findMapping(e.code);
+    const combos = comboMappings();
+    const isComboKey = combos.some((item) =>
+      item.mapping.codes?.includes(e.code),
+    );
+    if (!single && !isComboKey) return;
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
     if (e.repeat) return;
-    if (held.has(e.code)) return;
-    const pointerId = pointerIdFor(found.mapping, found.index);
-    held.set(e.code, pointerId);
-    touch(pointerId, AndroidMotionEventAction.Down, found.mapping);
-    options.onTouch?.(found.mapping.code, found.mapping, true);
-    log(`keymap: ${found.mapping.label} down`);
+    keysDown.add(e.code);
+    if (single) {
+      if (!held.has(e.code)) {
+        const pointerId = pointerIdFor(single.mapping, single.index);
+        held.set(e.code, pointerId);
+        touch(pointerId, AndroidMotionEventAction.Down, single.mapping);
+        options.onTouch?.(single.mapping.code, single.mapping, true);
+        log(`keymap: ${single.mapping.label} down`);
+      }
+    }
+    for (const { mapping, index } of combos) {
+      if (!mapping.codes?.includes(e.code)) continue;
+      if (comboHeld.has(mapping.id)) continue;
+      if (!mapping.codes.every((code) => keysDown.has(code))) continue;
+      const pointerId = pointerIdFor(mapping, index);
+      comboHeld.set(mapping.id, pointerId);
+      touch(pointerId, AndroidMotionEventAction.Down, mapping);
+      options.onTouch?.(mapping.code, mapping, true);
+      log(`keymap: ${mapping.label} down`);
+    }
   };
 
   const onKeyUp = (e: KeyboardEvent) => {
     if (stopped) return;
+    keysDown.delete(e.code);
+    let handled = false;
     const pointerId = held.get(e.code);
-    if (pointerId === undefined) return;
+    if (pointerId !== undefined) {
+      held.delete(e.code);
+      const found = findMapping(e.code);
+      if (found) {
+        touch(pointerId, AndroidMotionEventAction.Up, found.mapping);
+        options.onTouch?.(found.mapping.code, found.mapping, false);
+      }
+      handled = true;
+    }
+    for (const [id, pId] of comboHeld) {
+      const item = comboMappings().find((entry) => entry.mapping.id === id);
+      if (!item || !item.mapping.codes?.includes(e.code)) continue;
+      comboHeld.delete(id);
+      touch(pId, AndroidMotionEventAction.Up, item.mapping);
+      options.onTouch?.(item.mapping.code, item.mapping, false);
+      log(`keymap: ${item.mapping.label} up`);
+      handled = true;
+    }
+    if (!handled) return;
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
-    held.delete(e.code);
-    const found = findMapping(e.code);
-    if (!found) return;
-    touch(pointerId, AndroidMotionEventAction.Up, found.mapping);
-    options.onTouch?.(found.mapping.code, found.mapping, false);
   };
 
   const releaseAll = () => {
@@ -289,6 +352,15 @@ export function attachKeymapForwarding(
         options.onTouch?.(found.mapping.code, found.mapping, false);
       }
     }
+    for (const [id, pointerId] of comboHeld) {
+      const item = comboMappings().find((entry) => entry.mapping.id === id);
+      comboHeld.delete(id);
+      if (item) {
+        touch(pointerId, AndroidMotionEventAction.Up, item.mapping);
+        options.onTouch?.(item.mapping.code, item.mapping, false);
+      }
+    }
+    keysDown.clear();
   };
 
   // ── Gamepad buttons and left stick ───────────────────────────────────────

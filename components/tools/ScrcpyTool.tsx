@@ -243,6 +243,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [ballOpen, setBallOpen] = useState(false);
   const [keyMappings, setKeyMappings] = useState<KeyMapping[]>([]);
   const [keyMapCapturing, setKeyMapCapturing] = useState(false);
+  const [comboCapture, setComboCapture] = useState(false);
   const [mouseLookOn, setMouseLookOn] = useState(false);
   const [mouseLocked, setMouseLocked] = useState(false);
   const [activeRings, setActiveRings] = useState<
@@ -927,17 +928,26 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     let done = false;
     let frame = 0;
     let last = 0;
-    const add = (code: string, label: string) => {
+    const pendingKeys: string[] = [];
+    const add = (code: string, label: string, codes?: string[]) => {
       if (done) return;
       done = true;
       const id = `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-      const mapping: KeyMapping = { id, code, label, x: 0.5, y: 0.5 };
+      const mapping: KeyMapping = {
+        id,
+        code,
+        label,
+        x: 0.5,
+        y: 0.5,
+        ...(codes ? { codes } : {}),
+      };
       setKeyMappings((list) => [
         ...list.filter((item) => item.code !== mapping.code),
         mapping,
       ]);
       setSelectedMappingId(id);
       setKeyMapCapturing(false);
+      setComboCapture(false);
     };
 
     const onKey = (e: KeyboardEvent) => {
@@ -957,12 +967,37 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       e.stopImmediatePropagation();
       if (e.key === "Escape" || e.code === "Escape") {
         setKeyMapCapturing(false);
+        setComboCapture(false);
         return;
       }
       if (!e.code) return;
+      if (comboCapture) {
+        if (!e.repeat && !pendingKeys.includes(e.code)) {
+          pendingKeys.push(e.code);
+        }
+        return;
+      }
       add(e.code, keyLabel(e.code));
     };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (!comboCapture || done) return;
+      if (!pendingKeys.includes(e.code)) return;
+      if (pendingKeys.length >= 2) {
+        const codes = [...pendingKeys];
+        add(
+          codes.join("+"),
+          codes.map((code) => keyLabel(code)).join("+"),
+          codes,
+        );
+      } else {
+        add(e.code, keyLabel(e.code));
+      }
+    };
+    const onKeyUpPlain = (e: KeyboardEvent) => {
+      if (!comboCapture) onKeyUp(e);
+    };
     window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKeyUpPlain, true);
 
     const poll = (now: number) => {
       if (done) return;
@@ -1014,10 +1049,11 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
 
     return () => {
       window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onKeyUpPlain, true);
       window.removeEventListener("mousedown", onMouseDown, true);
       cancelAnimationFrame(frame);
     };
-  }, [gamepadIndex, keyMapCapturing]);
+  }, [comboCapture, gamepadIndex, keyMapCapturing]);
 
   // Visual feedback: a ring at the touch point while a mapped key, gamepad
   // button or mouse button is held.
@@ -1050,6 +1086,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         !padMapOn || keyMapCapturing || status !== "running",
       getPadIndex: () => gamepadIndex,
       onTouch: onKeyTouch,
+      onToggleLook: keyMapOn ? () => setMouseLookOn((on) => !on) : undefined,
     });
   }, [gamepadIndex, isGame, keyMapCapturing, keyMapOn, onKeyTouch, padMapOn, status]);
 
@@ -2107,10 +2144,29 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                     <button
                       type="button"
                       className="tk-btn tk-btn-sm"
-                      onClick={() => setKeyMapCapturing(true)}
+                      onClick={() => {
+                        setComboCapture(false);
+                        setKeyMapCapturing(true);
+                      }}
                       disabled={keyMapCapturing}
                     >
-                      {keyMapCapturing ? m.keyMapCapturing : m.keyMapAdd}
+                      {keyMapCapturing && !comboCapture
+                        ? m.keyMapCapturing
+                        : m.keyMapAdd}
+                    </button>
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn-sm"
+                      onClick={() => {
+                        setComboCapture(true);
+                        setKeyMapCapturing(true);
+                      }}
+                      disabled={keyMapCapturing}
+                      title={m.keyMapComboHint}
+                    >
+                      {keyMapCapturing && comboCapture
+                        ? m.keyMapCapturingCombo
+                        : m.keyMapAddCombo}
                     </button>
                   </div>
                   <div className="tk-mapping-chips">
