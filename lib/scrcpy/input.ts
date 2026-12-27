@@ -48,15 +48,18 @@ export class ScrcpyCanvasInput {
   readonly #canvas: HTMLCanvasElement;
   readonly #getSize: () => ScrcpySize;
   readonly #active = new Map<number, bigint>();
+  readonly #mouseAsTouch: boolean;
 
   constructor(
     controller: ScrcpyControlMessageWriter,
     canvas: HTMLCanvasElement,
     getSize: () => ScrcpySize,
+    options: { mouseAsTouch?: boolean } = {},
   ) {
     this.#controller = controller;
     this.#canvas = canvas;
     this.#getSize = getSize;
+    this.#mouseAsTouch = options.mouseAsTouch === true;
   }
 
   #size(): ScrcpySize | null {
@@ -89,7 +92,12 @@ export class ScrcpyCanvasInput {
   #pointerId(e: ScrcpyPointerLike): bigint {
     // scrcpy uses -1 for a mouse pointer and unique positive-ish ids for
     // fingers. Browser pointerId is already unique per active pointer.
-    return e.pointerType === "mouse" ? BigInt(-1) : BigInt(Math.trunc(e.pointerId));
+    if (e.pointerType === "mouse") {
+      // Game mode: a mouse click should land as a finger tap (many games
+      // ignore mouse pointer events), not as a mouse pointer.
+      return this.#mouseAsTouch ? BigInt(1) : BigInt(-1);
+    }
+    return BigInt(Math.trunc(e.pointerId));
   }
 
   #touch(
@@ -105,7 +113,7 @@ export class ScrcpyCanvasInput {
     // has no buttons; DOM PointerEvent.button uses 0/1/2 for primary/middle/
     // secondary, which is why middle has to be remapped to 4.
     const actionButton =
-      e.pointerType === "mouse"
+      e.pointerType === "mouse" && !this.#mouseAsTouch
         ? e.button === 0
           ? 1
           : e.button === 1
@@ -128,7 +136,9 @@ export class ScrcpyCanvasInput {
         videoHeight: pos.height,
         pressure,
         actionButton,
-        buttons: e.buttons & 0xffffffff,
+        buttons: this.#mouseAsTouch && e.pointerType === "mouse"
+          ? 0
+          : e.buttons & 0xffffffff,
       })
       .catch(() => {
         /* control stream closed during teardown */
@@ -153,7 +163,7 @@ export class ScrcpyCanvasInput {
   pointerMove(e: ScrcpyPointerLike): void {
     if (!this.#active.has(e.pointerId)) {
       // Mouse hover (and pen hover) still reports movement to Android.
-      if (e.pointerType === "mouse" && e.buttons === 0) {
+      if (e.pointerType === "mouse" && e.buttons === 0 && !this.#mouseAsTouch) {
         void this.#touch(AndroidMotionEventAction.HoverMove, e);
       }
       return;

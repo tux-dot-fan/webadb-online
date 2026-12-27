@@ -800,6 +800,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
           handle.controller,
           canvas,
           () => ({ width: handle.width, height: handle.height }),
+          { mouseAsTouch: isGame },
         );
       }
       setStatus("running");
