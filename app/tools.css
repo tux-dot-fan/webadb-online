@@ -3257,8 +3257,110 @@
   font-size: 12px;
 }
 
-.tk-mapping-dialog {
-  width: min(560px, 100%);
+.tk-mapping-panel {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  background: rgba(16, 18, 26, 0.86);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(18px) saturate(150%);
+  color: #fff;
+  overflow: hidden;
+}
+
+.tk-mapping-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  font-size: 13px;
+}
+
+.tk-mapping-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  padding: 10px 12px;
+  align-content: start;
+}
+
+.tk-mapping-panel-body > .tk-scrcpy-note,
+.tk-mapping-panel-body > .tk-mapping-row:first-of-type {
+  grid-column: 1 / -1;
+}
+
+.tk-mapping-panel .tk-scrcpy-modal-foot {
+  padding: 8px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.tk-mapping-panel .tk-mapping-section {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.tk-mapping-panel .tk-mapping-row {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.tk-mapping-panel .tk-mapping-head {
+  color: #fff;
+}
+
+.tk-mapping-ball {
+  position: absolute;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 30% 25%,
+    rgba(255, 255, 255, 0.38),
+    rgba(60, 130, 255, 0.72) 55%,
+    rgba(30, 70, 190, 0.85)
+  );
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.tk-mapping-ball[aria-expanded="true"] {
+  box-shadow: 0 0 0 3px rgba(0, 200, 255, 0.45), 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+.tk-mapping-ball-menu {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  background: rgba(16, 18, 26, 0.9);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
 }
 
 .tk-mapping-row {

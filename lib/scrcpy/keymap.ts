@@ -196,6 +196,17 @@ export interface KeymapForwardingOptions {
  * Attach window-level listeners that turn mapped keys into hold/release
  * touches. Returns a cleanup that lifts every finger still down.
  */
+
+// Typing into a text field (e.g. naming a key-mapping kit) must not be
+// swallowed by key injection or bound as a game key.
+function isEditableTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el || typeof el.tagName !== "string") return false;
+  if (el.isContentEditable) return true;
+  const tag = el.tagName.toLowerCase();
+  return tag === "input" || tag === "textarea" || tag === "select";
+}
+
 export function attachKeymapForwarding(
   controller: ScrcpyControlMessageWriter,
   options: KeymapForwardingOptions,

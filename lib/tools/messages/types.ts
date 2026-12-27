@@ -1273,6 +1273,7 @@ export interface ScrcpyPanelMessages {
   mouseButtonHint: string;
   keyMapEmptyHint: string;
   keyMapSettings: string;
+  mappingBallLabel: string;
   connected: string;
   notConnected: string;
   connectFailed: string;

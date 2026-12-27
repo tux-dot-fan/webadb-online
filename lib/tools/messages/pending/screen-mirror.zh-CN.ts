@@ -153,6 +153,7 @@ export const screenMirrorZh: MirrorMessages = {
       mouseButtonHint: "点「添加按键」后，用要绑定的鼠标键点一下画面。",
       keyMapEmptyHint: "还没有映射。",
       keyMapSettings: "设置",
+      mappingBallLabel: "映射",
     connected: "已连接",
     notConnected: "未连接手机",
     connectFailed: "连接失败",

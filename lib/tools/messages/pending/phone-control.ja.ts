@@ -153,6 +153,7 @@ export const phoneControlJa: ControlMessages = {
       mouseButtonHint: "「キーを追加」を押してから、割り当てたいマウスボタンで画面をクリックします。",
       keyMapEmptyHint: "まだ割り当てがありません。",
       keyMapSettings: "設定",
+      mappingBallLabel: "割り当て",
     connected: "接続済み",
     notConnected: "スマホが接続されていません",
     connectFailed: "接続に失敗しました",

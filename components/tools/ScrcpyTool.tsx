@@ -235,6 +235,12 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   >(null);
   const [showMarkers, setShowMarkers] = useState(false);
   const [mouseSensitivity, setMouseSensitivity] = useState(2.2);
+  const [mappingPanelPos, setMappingPanelPos] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
+  const [ballPos, setBallPos] = useState({ x: 0.04, y: 0.62 });
+  const [ballOpen, setBallOpen] = useState(false);
   const [keyMappings, setKeyMappings] = useState<KeyMapping[]>([]);
   const [keyMapCapturing, setKeyMapCapturing] = useState(false);
   const [mouseLookOn, setMouseLookOn] = useState(false);
@@ -372,6 +378,90 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       { id, code: MOUSE_LOOK_CODE, label: "Look", x: 0.62, y: 0.45 },
     ]);
     setSelectedMappingId(id);
+  };
+
+  const openMappingPanel = (kind: "keymouse" | "gamepad") => {
+    if (kind === "keymouse") {
+      setKeyboardPassthrough(false);
+      setKeyMapOn(true);
+    } else {
+      setGamepadOn(false);
+      setPadMapOn(true);
+    }
+    setBallOpen(false);
+    setMappingDialog(kind);
+  };
+
+  // Drag a floating overlay (ball or panel) while keeping it inside the video.
+  const dragWithinVideo = (
+    e: React.PointerEvent,
+    onMove: (px: number, py: number, dx: number, dy: number) => void,
+    allowFromButton = false,
+  ) => {
+    if (!contentRect) return;
+    const rect = wrapRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    // Controls inside a draggable surface shouldn't start a drag.
+    const target = e.target as HTMLElement;
+    if (
+      !allowFromButton &&
+      target.closest("button, input, select, textarea")
+    ) {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const move = (ev: PointerEvent) => {
+      onMove(ev.clientX - rect.left, ev.clientY - rect.top, ev.clientX - startX, ev.clientY - startY);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  const onPanelDragStart = (e: React.PointerEvent) => {
+    if (!contentRect) return;
+    const panel = e.currentTarget.parentElement;
+    const width = panel?.offsetWidth ?? 0;
+    const height = panel?.offsetHeight ?? 0;
+    const startLeft =
+      mappingPanelPos?.x ??
+      contentRect.left + Math.max(0, (contentRect.width - width) / 2);
+    const startTop =
+      mappingPanelPos?.y ??
+      contentRect.top + Math.max(0, (contentRect.height - height) / 2);
+    dragWithinVideo(e, (_px, _py, dx, dy) => {
+      const maxX = contentRect.left + Math.max(0, contentRect.width - width);
+      const maxY = contentRect.top + Math.max(0, contentRect.height - height);
+      setMappingPanelPos({
+        x: Math.min(maxX, Math.max(contentRect.left, startLeft + dx)),
+        y: Math.min(maxY, Math.max(contentRect.top, startTop + dy)),
+      });
+    });
+  };
+
+  const ballDragRef = useRef<{ moved: boolean } | null>(null);
+  const onBallPointerDown = (e: React.PointerEvent) => {
+    if (!contentRect) return;
+    const start = ballPos;
+    dragWithinVideo(
+      e,
+      (_px, _py, dx, dy) => {
+        if (Math.abs(dx) + Math.abs(dy) > 4) {
+          if (ballDragRef.current) ballDragRef.current.moved = true;
+        }
+        setBallPos({
+          x: Math.min(0.97, Math.max(0.03, start.x + dx / contentRect.width)),
+          y: Math.min(0.95, Math.max(0.05, start.y + dy / contentRect.height)),
+        });
+      },
+      true,
+    );
   };
 
   const restoreScreenSizeOverride = useCallback(() => {
@@ -813,6 +903,11 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   }, [mouseSensitivity]);
 
   useEffect(() => {
+    setMappingPanelPos(null);
+    setBallOpen(false);
+  }, [mappingDialog]);
+
+  useEffect(() => {
     keyMappingsRef.current = keyMappings;
     saveKeyMappings(keyMappings);
   }, [keyMappings]);
@@ -846,6 +941,17 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     };
 
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable ||
+          ["input", "textarea", "select"].includes(
+            target.tagName.toLowerCase(),
+          ))
+      ) {
+        if (e.key === "Escape") setKeyMapCapturing(false);
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
@@ -891,7 +997,15 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     // Mouse buttons in the picture area also create a mapping.
     const onMouseDown = (e: MouseEvent) => {
       const target = e.target as Element | null;
-      if (target && target.closest && target.closest(".tk-keymap-tools")) return;
+      if (
+        target &&
+        target.closest &&
+        (target.closest(".tk-keymap-tools") ||
+          target.closest(".tk-mapping-panel") ||
+          target.closest(".tk-mapping-ball"))
+      ) {
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       add(mouseButtonCode(e.button), mouseButtonLabel(e.button));
@@ -1551,6 +1665,62 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
           </button>
         )}
 
+        {isGame && status === "running" && contentRect && mappingDialog === null && (
+          <>
+            <button
+              type="button"
+              className="tk-mapping-ball"
+              style={{
+                left: contentRect.left + ballPos.x * contentRect.width,
+                top: contentRect.top + ballPos.y * contentRect.height,
+              }}
+              title={m.keyMapSettings}
+              aria-label={m.keyMapSettings}
+              aria-expanded={ballOpen}
+              onPointerDown={(e) => {
+                ballDragRef.current = { moved: false };
+                onBallPointerDown(e);
+              }}
+              onClick={() => {
+                if (ballDragRef.current?.moved) {
+                  ballDragRef.current = null;
+                  return;
+                }
+                ballDragRef.current = null;
+                setBallOpen((open) => !open);
+              }}
+            >
+              {m.mappingBallLabel}
+            </button>
+            {ballOpen && (
+              <div
+                className="tk-mapping-ball-menu"
+                style={{
+                  left: contentRect.left + ballPos.x * contentRect.width + 46,
+                  top: contentRect.top + ballPos.y * contentRect.height,
+                }}
+              >
+                <button
+                  type="button"
+                  className="tk-btn tk-btn-sm"
+                  aria-pressed={keyMapOn}
+                  onClick={() => openMappingPanel("keymouse")}
+                >
+                  {m.keyMap}
+                </button>
+                <button
+                  type="button"
+                  className="tk-btn tk-btn-sm"
+                  aria-pressed={padMapOn}
+                  onClick={() => openMappingPanel("gamepad")}
+                >
+                  {m.gamepadMap}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+
         {isGame && status === "running" && contentRect && activeRings.length > 0 && (
           <div className="tk-keymap-rings" aria-hidden="true">
             {activeRings.map((ring) => (
@@ -1816,19 +1986,36 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
           </div>
         </div>
       )}
-      {mappingDialog !== null && isGame && (
+      {mappingDialog !== null &&
+        isGame &&
+        status === "running" &&
+        contentRect &&
+        (() => {
+          const panelW = Math.min(
+            Math.max(300, contentRect.width * 0.86),
+            760,
+          );
+          const panelH = Math.min(
+            Math.max(200, contentRect.height * 0.84),
+            470,
+          );
+          const px =
+            mappingPanelPos?.x ??
+            contentRect.left + Math.max(0, (contentRect.width - panelW) / 2);
+          const py =
+            mappingPanelPos?.y ??
+            contentRect.top + Math.max(0, (contentRect.height - panelH) / 2);
+          return (
         <div
-          className="tk-scrcpy-modal-backdrop"
-          onClick={() => setMappingDialog(null)}
+          className="tk-mapping-panel"
+          role="dialog"
+          aria-label={mappingDialog === "keymouse" ? m.keyMap : m.gamepadMap}
+          style={{ left: px, top: py, width: panelW, height: panelH }}
         >
-          <div
-            className="tk-scrcpy-modal tk-mapping-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-label={mappingDialog === "keymouse" ? m.keyMap : m.gamepadMap}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="tk-scrcpy-modal-head">
+            <div
+              className="tk-mapping-panel-head"
+              onPointerDown={onPanelDragStart}
+            >
               <strong>
                 {mappingDialog === "keymouse" ? m.keyMap : m.gamepadMap}
               </strong>
@@ -1841,6 +2028,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 ✕
               </button>
             </div>
+            <div className="tk-mapping-panel-body">
             {mappingDialog === "keymouse" ? (
               <>
                 <p className="tk-scrcpy-note">{m.keyMapDialogHint}</p>
@@ -2094,6 +2282,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               />
               <span>{m.keyMapEdit}</span>
             </label>
+            </div>
             <div className="tk-scrcpy-modal-foot">
               <button
                 type="button"
@@ -2103,9 +2292,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 {m.done}
               </button>
             </div>
-          </div>
         </div>
-      )}
+          );
+        })()}
     </section>
   );
 }

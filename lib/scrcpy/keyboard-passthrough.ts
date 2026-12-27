@@ -87,6 +87,17 @@ export interface KeyboardPassthroughOptions {
  * Returns a cleanup function that detaches the listeners and releases any
  * keys still held down, so the phone does not get a stuck modifier.
  */
+
+// Typing into a text field (e.g. naming a kit or a dialog field) must stay
+// in the page instead of being forwarded to the phone.
+function isEditableTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el || typeof el.tagName !== "string") return false;
+  if (el.isContentEditable) return true;
+  const tag = el.tagName.toLowerCase();
+  return tag === "input" || tag === "textarea" || tag === "select";
+}
+
 export function attachKeyboardPassthrough(
   controller: ScrcpyControlMessageWriter,
   options: KeyboardPassthroughOptions = {},
@@ -112,6 +123,7 @@ export function attachKeyboardPassthrough(
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
+    if (isEditableTarget(e.target)) return;
     if (isEscape(e)) {
       options.onEscape?.();
       // Do not forward Escape to the phone or let the page key handler see
@@ -155,7 +167,7 @@ export function attachKeyboardPassthrough(
   };
 
   const onKeyUp = (e: KeyboardEvent) => {
-    if (isEscape(e)) return;
+    if (isEscape(e) || isEditableTarget(e.target)) return;
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();

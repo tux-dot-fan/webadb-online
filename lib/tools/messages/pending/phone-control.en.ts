@@ -153,6 +153,7 @@ export const phoneControlEn: ControlMessages = {
       mouseButtonHint: "Press Add key and click the picture with the mouse button you want to bind.",
       keyMapEmptyHint: "Nothing mapped yet.",
       keyMapSettings: "Settings",
+      mappingBallLabel: "Map",
     connected: "Connected",
     notConnected: "No phone connected",
     connectFailed: "The connection failed",
