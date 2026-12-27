@@ -165,25 +165,78 @@ export const DEFAULT_MOUSE_POINTS: PresetPoint[] = [
   ["mouse:1", 0.93, 0.88], // middle
 ];
 
-/** Add any missing default mouse-button markers to a mapping list. */
+/** Extra left-hand keys every preset/kit gets when not already present. */
+const DEFAULT_LEFT_HAND_POINTS: PresetPoint[] = [
+  ["KeyQ", 0.06, 0.34],
+  ["KeyE", 0.36, 0.34],
+  ["KeyR", 0.06, 0.2],
+  ["KeyF", 0.36, 0.2],
+  ["KeyZ", 0.06, 0.5],
+  ["KeyX", 0.36, 0.5],
+  ["ShiftLeft", 0.3, 0.6],
+  ["ControlLeft", 0.42, 0.6],
+  ["Space", 0.3, 0.47],
+  ["Digit1", 0.16, 0.07],
+  ["Digit2", 0.27, 0.07],
+  ["Digit3", 0.38, 0.07],
+  ["Digit4", 0.49, 0.07],
+];
+
+/** WASD diagonal combos: midpoint of the two single-key markers. */
+const DEFAULT_COMBOS: { keys: string[]; label: string }[] = [
+  { keys: ["KeyW", "KeyA"], label: "W+A" },
+  { keys: ["KeyW", "KeyD"], label: "W+D" },
+  { keys: ["KeyS", "KeyA"], label: "S+A" },
+  { keys: ["KeyS", "KeyD"], label: "S+D" },
+];
+
+/**
+ * Fill a mapping list with the defaults every preset/kit should carry:
+ * mouse buttons, WASD diagonals and common left-hand keys (only what is
+ * missing, so user positions are never overwritten).
+ */
 export function withDefaultMouseButtons(
   mappings: KeyMapping[],
   makeId: (index: number) => string,
 ): KeyMapping[] {
-  const missing = DEFAULT_MOUSE_POINTS.filter(
-    ([code]) => !mappings.some((item) => item.code === code),
-  );
-  if (missing.length === 0) return mappings;
-  return [
-    ...mappings,
-    ...missing.map(([code, x, y], index) => ({
-      id: makeId(mappings.length + index),
-      code,
-      label: presetLabel(code),
-      x,
-      y,
-    })),
-  ];
+  let next = mappings.map((item) => item);
+  let counter = next.length;
+  const add = (code: string, label: string, x: number, y: number, codes?: string[]) => {
+    if (next.some((item) => item.code === code)) return;
+    next = [
+      ...next,
+      {
+        id: makeId(counter++),
+        code,
+        label,
+        x,
+        y,
+        ...(codes ? { codes } : {}),
+      },
+    ];
+  };
+  for (const [code, x, y] of DEFAULT_MOUSE_POINTS) {
+    add(code, presetLabel(code), x, y);
+  }
+  for (const [code, x, y] of DEFAULT_LEFT_HAND_POINTS) {
+    if (code === "Space" && next.some((item) => item.code === "Space")) continue;
+    add(code, presetLabel(code), x, y);
+  }
+  for (const { keys, label } of DEFAULT_COMBOS) {
+    const points = keys.map((key) =>
+      next.find((item) => item.code === key && !item.codes),
+    );
+    if (points.some((point) => !point)) continue;
+    const [a, b] = points as KeyMapping[];
+    add(
+      keys.join("+"),
+      label,
+      Number(((a.x + b.x) / 2).toFixed(3)),
+      Number(((a.y + b.y) / 2).toFixed(3)),
+      keys,
+    );
+  }
+  return next;
 }
 
 /** Expand a preset into fresh mapping records (unique ids, no duplicates). */
