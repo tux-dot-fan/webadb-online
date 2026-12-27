@@ -256,17 +256,88 @@ export function attachKeymapForwarding(
     return { mapping: mappings[index], index };
   };
 
-  // Combo mappings: several keys held together trigger one touch.
+  // Keyboard + combo mappings. A combo (e.g. W+D) owns its keys: while the
+  // combo is satisfied, the single-key mapping for those keys is lifted and
+  // only the combo touch fires (never W + D + W+D together).
   const keysDown = new Set<string>();
-  const comboHeld = new Map<string, bigint>();
+  const activeSingles = new Map<string, bigint>();
+  const activeCombos = new Map<string, bigint>();
 
-  const comboMappings = (): { mapping: KeyMapping; index: number }[] => {
+  const isCombo = (mapping: KeyMapping): boolean =>
+    !!mapping.codes && mapping.codes.length > 1;
+
+  const findSingleIndex = (code: string): number =>
+    options
+      .getMappings()
+      .findIndex((item) => item.code === code && !isCombo(item));
+
+  const keyIsMapped = (code: string): boolean => {
     const mappings = options.getMappings();
-    const out: { mapping: KeyMapping; index: number }[] = [];
+    return mappings.some(
+      (item) =>
+        (!isCombo(item) && item.code === code) ||
+        (isCombo(item) && item.codes?.includes(code)),
+    );
+  };
+
+  const reconcile = () => {
+    const mappings = options.getMappings();
+    const combos: { mapping: KeyMapping; index: number }[] = [];
     mappings.forEach((mapping, index) => {
-      if (mapping.codes && mapping.codes.length > 1) out.push({ mapping, index });
+      if (isCombo(mapping)) combos.push({ mapping, index });
     });
-    return out;
+    // Prefer the longest satisfied combo when combos overlap.
+    const satisfied = combos
+      .filter(({ mapping }) =>
+        mapping.codes!.every((code) => keysDown.has(code)),
+      )
+      .sort((a, b) => b.mapping.codes!.length - a.mapping.codes!.length);
+    const claimed = new Set<string>();
+    satisfied.forEach(({ mapping }) =>
+      mapping.codes!.forEach((code) => claimed.add(code)),
+    );
+
+    for (const [id, pointerId] of [...activeCombos]) {
+      if (satisfied.some((entry) => entry.mapping.id === id)) continue;
+      const entry = combos.find((item) => item.mapping.id === id);
+      activeCombos.delete(id);
+      if (entry) {
+        touch(pointerId, AndroidMotionEventAction.Up, entry.mapping);
+        options.onTouch?.(entry.mapping.code, entry.mapping, false);
+        log(`keymap: ${entry.mapping.label} up`);
+      }
+    }
+
+    for (const [code, pointerId] of [...activeSingles]) {
+      if (keysDown.has(code) && !claimed.has(code)) continue;
+      const index = findSingleIndex(code);
+      activeSingles.delete(code);
+      if (index >= 0) {
+        touch(pointerId, AndroidMotionEventAction.Up, mappings[index]);
+        options.onTouch?.(mappings[index].code, mappings[index], false);
+      }
+    }
+
+    for (const { mapping, index } of satisfied) {
+      if (mapping.codes!.some((code) => !keysDown.has(code))) continue;
+      if (activeCombos.has(mapping.id)) continue;
+      const pointerId = pointerIdFor(mapping, index);
+      activeCombos.set(mapping.id, pointerId);
+      touch(pointerId, AndroidMotionEventAction.Down, mapping);
+      options.onTouch?.(mapping.code, mapping, true);
+      log(`keymap: ${mapping.label} down`);
+    }
+
+    for (const code of keysDown) {
+      if (claimed.has(code) || activeSingles.has(code)) continue;
+      const index = findSingleIndex(code);
+      if (index < 0) continue;
+      const pointerId = pointerIdFor(mappings[index], index);
+      activeSingles.set(code, pointerId);
+      touch(pointerId, AndroidMotionEventAction.Down, mappings[index]);
+      options.onTouch?.(mappings[index].code, mappings[index], true);
+      log(`keymap: ${mappings[index].label} down`);
+    }
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -282,82 +353,52 @@ export function attachKeymapForwarding(
     }
     if (options.isPaused()) return;
     if (e.code === "Escape") return;
-    const single = findMapping(e.code);
-    const combos = comboMappings();
-    const isComboKey = combos.some((item) =>
-      item.mapping.codes?.includes(e.code),
-    );
-    if (!single && !isComboKey) return;
+    if (!keyIsMapped(e.code)) return;
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
-    if (e.repeat) return;
+    if (e.repeat || keysDown.has(e.code)) return;
     keysDown.add(e.code);
-    if (single) {
-      if (!held.has(e.code)) {
-        const pointerId = pointerIdFor(single.mapping, single.index);
-        held.set(e.code, pointerId);
-        touch(pointerId, AndroidMotionEventAction.Down, single.mapping);
-        options.onTouch?.(single.mapping.code, single.mapping, true);
-        log(`keymap: ${single.mapping.label} down`);
-      }
-    }
-    for (const { mapping, index } of combos) {
-      if (!mapping.codes?.includes(e.code)) continue;
-      if (comboHeld.has(mapping.id)) continue;
-      if (!mapping.codes.every((code) => keysDown.has(code))) continue;
-      const pointerId = pointerIdFor(mapping, index);
-      comboHeld.set(mapping.id, pointerId);
-      touch(pointerId, AndroidMotionEventAction.Down, mapping);
-      options.onTouch?.(mapping.code, mapping, true);
-      log(`keymap: ${mapping.label} down`);
-    }
+    reconcile();
   };
 
   const onKeyUp = (e: KeyboardEvent) => {
     if (stopped) return;
+    if (!keysDown.has(e.code)) return;
     keysDown.delete(e.code);
-    let handled = false;
-    const pointerId = held.get(e.code);
-    if (pointerId !== undefined) {
-      held.delete(e.code);
-      const found = findMapping(e.code);
-      if (found) {
-        touch(pointerId, AndroidMotionEventAction.Up, found.mapping);
-        options.onTouch?.(found.mapping.code, found.mapping, false);
-      }
-      handled = true;
-    }
-    for (const [id, pId] of comboHeld) {
-      const item = comboMappings().find((entry) => entry.mapping.id === id);
-      if (!item || !item.mapping.codes?.includes(e.code)) continue;
-      comboHeld.delete(id);
-      touch(pId, AndroidMotionEventAction.Up, item.mapping);
-      options.onTouch?.(item.mapping.code, item.mapping, false);
-      log(`keymap: ${item.mapping.label} up`);
-      handled = true;
-    }
-    if (!handled) return;
+    const wasActive =
+      activeSingles.has(e.code) ||
+      [...activeCombos.keys()].some((id) =>
+        options
+          .getMappings()
+          .some(
+            (item) =>
+              item.id === id && item.codes?.includes(e.code),
+          ),
+      );
+    if (!wasActive && !keyIsMapped(e.code)) return;
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
+    reconcile();
   };
 
   const releaseAll = () => {
-    for (const [code, pointerId] of held) {
-      const found = findMapping(code);
-      held.delete(code);
-      if (found) {
-        touch(pointerId, AndroidMotionEventAction.Up, found.mapping);
-        options.onTouch?.(found.mapping.code, found.mapping, false);
+    const mappings = options.getMappings();
+    for (const [id, pointerId] of activeCombos) {
+      const mapping = mappings.find((item) => item.id === id);
+      activeCombos.delete(id);
+      if (mapping) {
+        touch(pointerId, AndroidMotionEventAction.Up, mapping);
+        options.onTouch?.(mapping.code, mapping, false);
       }
     }
-    for (const [id, pointerId] of comboHeld) {
-      const item = comboMappings().find((entry) => entry.mapping.id === id);
-      comboHeld.delete(id);
-      if (item) {
-        touch(pointerId, AndroidMotionEventAction.Up, item.mapping);
-        options.onTouch?.(item.mapping.code, item.mapping, false);
+    for (const [code, pointerId] of activeSingles) {
+      const index = findSingleIndex(code);
+      activeSingles.delete(code);
+      if (index >= 0) {
+        touch(pointerId, AndroidMotionEventAction.Up, mappings[index]);
+        options.onTouch?.(mappings[index].code, mappings[index], false);
       }
     }
     keysDown.clear();

@@ -3418,6 +3418,10 @@
   gap: 6px;
 }
 
+.tk-mapping-io {
+  grid-column: 1 / -1;
+}
+
 .tk-mapping-chips {
   display: flex;
   flex-wrap: wrap;

@@ -1265,6 +1265,10 @@ export interface ScrcpyPanelMessages {
   mouseSensitivity: string;
   mouseSensitivityMin: string;
   mouseSensitivityMax: string;
+  keyMapExport: string;
+  keyMapImport: string;
+  keyMapImportDone: string;
+  keyMapImportError: string;
   mappingMouseButtons: string;
   mappingKeys: string;
   mappingGamepad: string;

@@ -60,6 +60,11 @@ import {
   withDefaultMouseButtons,
 } from "@/lib/scrcpy/keymap-presets";
 import {
+  buildKeymapExport,
+  parseKeymapExport,
+} from "@/lib/scrcpy/keymap-export";
+import { interpolate } from "@/lib/tools/messages";
+import {
   MOUSE_LOOK_CODE,
   attachMouseButtons,
   attachMouseLook,
@@ -254,6 +259,8 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [captureMouseButton, setCaptureMouseButton] = useState<number | null>(
     null,
   );
+  const [importNotice, setImportNotice] = useState("");
+  const importInputRef = useRef<HTMLInputElement | null>(null);
   const [mouseLookOn, setMouseLookOn] = useState(false);
   const [mouseLocked, setMouseLocked] = useState(false);
   const [activeRings, setActiveRings] = useState<
@@ -401,6 +408,50 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     }
     setBallOpen(false);
     setMappingDialog(kind);
+  };
+
+  const exportKeymapConfig = () => {
+    const resolution = stageSize
+      ? `${stageSize.width}x${stageSize.height}`
+      : handleRef.current
+      ? `${handleRef.current.width}x${handleRef.current.height}`
+      : null;
+    const data = buildKeymapExport(keyMappings, {
+      resolution,
+      sensitivity: mouseSensitivity,
+    });
+    const blob = new Blob([JSON.stringify(data, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `game-mirror-keymap-${resolution ?? "config"}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importKeymapConfig = async (file: File) => {
+    try {
+      const parsed = parseKeymapExport(await file.text());
+      setKeyMappings(parsed.mappings);
+      setSelectedMappingId(null);
+      if (
+        parsed.mouseSensitivity !== null &&
+        parsed.mouseSensitivity > 0 &&
+        parsed.mouseSensitivity <= 20
+      ) {
+        setMouseSensitivity(parsed.mouseSensitivity);
+      }
+      setImportNotice(
+        interpolate(m.keyMapImportDone, {
+          n: parsed.mappings.length,
+          res: parsed.resolution ?? "-",
+        }),
+      );
+    } catch {
+      setImportNotice(m.keyMapImportError);
+    }
   };
 
   // Drag a floating overlay (ball or panel) while keeping it inside the video.
@@ -950,6 +1001,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   useEffect(() => {
     setMappingPanelPos(null);
     setBallOpen(false);
+    setImportNotice("");
   }, [mappingDialog]);
 
   useEffect(() => {
@@ -2224,6 +2276,39 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               />
               <span>{m.keyMapEdit}</span>
             </label>
+            <div className="tk-mapping-section tk-mapping-io">
+              <div className="tk-mapping-row">
+                <button
+                  type="button"
+                  className="tk-btn tk-btn-sm"
+                  onClick={exportKeymapConfig}
+                  disabled={keyMappings.length === 0}
+                >
+                  {m.keyMapExport}
+                </button>
+                <button
+                  type="button"
+                  className="tk-btn tk-btn-sm"
+                  onClick={() => importInputRef.current?.click()}
+                >
+                  {m.keyMapImport}
+                </button>
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void importKeymapConfig(file);
+                  }}
+                />
+              </div>
+              {importNotice && (
+                <span className="tk-scrcpy-note">{importNotice}</span>
+              )}
+            </div>
             </div>
             <div className="tk-scrcpy-modal-foot">
               <button
