@@ -116,6 +116,15 @@ function evenRound(value: number): number {
   return Math.max(2, Math.round(value / 2) * 2);
 }
 
+/** Nearest offered tier (short edge) for a display size. */
+function nearestTier(size: WmSizePoint | null, fallback: number): number {
+  if (!size) return fallback;
+  const short = Math.min(size.width, size.height);
+  return RES_TIERS.reduce((best, tier) =>
+    Math.abs(tier - short) < Math.abs(best - short) ? tier : best,
+  );
+}
+
 function clampResolution(value: number, min: number, max: number, fallback: number) {
   if (!Number.isFinite(value)) return fallback;
   return Math.min(max, Math.max(min, Math.round(value)));
@@ -197,6 +206,8 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [customHeight, setCustomHeight] = useState(GAME_DEFAULT_HEIGHT);
   const [gameDpi, setGameDpi] = useState(GAME_DEFAULT_DPI);
   const [deviceScreen, setDeviceScreen] = useState<WmSizePoint | null>(null);
+  const [monitorSize, setMonitorSize] = useState<WmSizePoint | null>(null);
+  const [sizeDialogOpen, setSizeDialogOpen] = useState(false);
   const [storedOverride, setStoredOverride] = useState<StoredOverride | null>(
     null,
   );
@@ -224,6 +235,36 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     return client.subscribe((next) => setConn(next));
   }, []);
 
+  // The computer display, for the "follow computer display" preset. The
+  // Screen API reports CSS pixels; devicePixelRatio turns them into the
+  // display's physical pixels (on scaled modes this is the display's backing
+  // resolution, which is what the browser renders the window at).
+  useEffect(() => {
+    const read = () => {
+      if (typeof window === "undefined" || !window.screen) return;
+      const dpr = window.devicePixelRatio || 1;
+      const width = Math.round(window.screen.width * dpr);
+      const height = Math.round(window.screen.height * dpr);
+      if (width > 0 && height > 0) setMonitorSize({ width, height });
+    };
+    read();
+    window.addEventListener("resize", read);
+    return () => window.removeEventListener("resize", read);
+  }, []);
+
+  // Close the size dialog with Escape.
+  useEffect(() => {
+    if (!sizeDialogOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setSizeDialogOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [sizeDialogOpen]);
+
   // The phone's own display, in landscape, used as the "native" ratio.
   const nativeLandscape = landscapeDims(deviceScreen);
   // Effective resolution for the stream. `null` means "leave the physical
@@ -241,6 +282,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     if (resRatio === "native") {
       ratioW = nativeLandscape?.width ?? 16;
       ratioH = nativeLandscape?.height ?? 9;
+    } else if (resRatio === "monitor") {
+      ratioW = monitorSize?.width ?? 16;
+      ratioH = monitorSize?.height ?? 9;
     } else {
       const option =
         RATIO_OPTIONS.find((item) => item.key === resRatio) ?? RATIO_OPTIONS[0];
@@ -804,124 +848,21 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
           </label>
         )}
         {session && status !== "running" && status !== "starting" && isGame && (
-          <label className="tk-scrcpy-quality" title={m.gameResolutionHint}>
-            <span>{m.gameResolution}</span>
-            <select
-              value={resRatio}
-              onChange={(e) => setResRatio(e.target.value)}
-              aria-label={m.gameAspectRatio}
-              title={m.gameAspectRatio}
+          <>
+            <button
+              type="button"
+              className="tk-btn tk-btn-sm"
+              onClick={() => setSizeDialogOpen(true)}
+              title={m.gameResolutionHint}
             >
-              {!advancedMode && (
-                <option value="original">{m.screenSizeOriginal}</option>
-              )}
-              <option value="native">
-                {m.ratioNative}
-                {nativeLandscape
-                  ? ` ${ratioLabel(nativeLandscape.width, nativeLandscape.height)}`
-                  : ""}
-              </option>
-              {RATIO_OPTIONS.map((option) => (
-                <option key={option.key} value={option.key}>
-                  {option.label}
-                </option>
-              ))}
-              <option value="custom">{m.screenSizeCustom}</option>
-            </select>
-            {resRatio !== "custom" && (
-              <select
-                value={resTier}
-                onChange={(e) => {
-                  setResTier(Number(e.target.value));
-                  // Picking a resolution implies resizing; leave "original".
-                  if (resRatio === "original") setResRatio("native");
-                }}
-                aria-label={m.gameResolutionTier}
-                title={m.gameResolutionTier}
-              >
-                {RES_TIERS.map((tier) => (
-                  <option key={tier} value={tier}>
-                    {tier}p
-                  </option>
-                ))}
-              </select>
-            )}
-            {resRatio === "custom" ? (
-              <>
-                <input
-                  type="number"
-                  min={320}
-                  max={3840}
-                  step={10}
-                  value={customWidth}
-                  onChange={(e) => setCustomWidth(Number(e.target.value))}
-                  aria-label={m.gameWidth}
-                />
-                <span aria-hidden="true">×</span>
-                <input
-                  type="number"
-                  min={240}
-                  max={2160}
-                  step={10}
-                  value={customHeight}
-                  onChange={(e) => setCustomHeight(Number(e.target.value))}
-                  aria-label={m.gameHeight}
-                />
-              </>
-            ) : (
-              resDims && (
-                <span className="tk-scrcpy-dims">
-                  {resDims.width}×{resDims.height}
-                </span>
-              )
-            )}
-            {advancedMode && (
-              <>
-                <span>{m.gameDpi}</span>
-                <input
-                  type="number"
-                  min={120}
-                  max={640}
-                  step={10}
-                  value={gameDpi}
-                  onChange={(e) => setGameDpi(Number(e.target.value))}
-                  aria-label={m.gameDpiLabel}
-                />
-              </>
-            )}
-            {nativeLandscape && (
-              <span className="tk-scrcpy-note">
-                {m.screenSizeCurrent}: {nativeLandscape.width}×
-                {nativeLandscape.height} ·{" "}
-                {ratioLabel(nativeLandscape.width, nativeLandscape.height)}
-              </span>
-            )}
-          </label>
+              {m.gameResolution}:{" "}
+              {resDims
+                ? `${resDims.width}×${resDims.height}`
+                : m.screenSizeOriginal}
+            </button>
+            <span className="tk-scrcpy-note">{m.gameRealtime}</span>
+          </>
         )}
-        {session &&
-          storedOverride &&
-          isGame &&
-          status !== "starting" &&
-          status !== "running" && (
-            <>
-              <button
-                type="button"
-                className="tk-btn tk-btn-sm"
-                onClick={() => restoreStoredSize("recorded")}
-                title={m.screenSizeRestoreHint}
-              >
-                {m.screenSizeRestore}
-              </button>
-              <button
-                type="button"
-                className="tk-btn tk-btn-sm"
-                onClick={() => restoreStoredSize("reset")}
-                title={m.screenSizeResetHint}
-              >
-                {m.screenSizeReset}
-              </button>
-            </>
-          )}
         {session && status !== "running" && status !== "starting" && isGame && (
           <button
             type="button"
@@ -1199,6 +1140,182 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
           </div>
         )}
       </div>
+      {sizeDialogOpen && isGame && (
+        <div
+          className="tk-scrcpy-modal-backdrop"
+          onClick={() => setSizeDialogOpen(false)}
+        >
+          <div
+            className="tk-scrcpy-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={m.gameResolution}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="tk-scrcpy-modal-head">
+              <strong>{m.gameResolution}</strong>
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => setSizeDialogOpen(false)}
+                aria-label={m.close}
+              >
+                ✕
+              </button>
+            </div>
+            <p className="tk-scrcpy-note">{m.gameResolutionHint}</p>
+            <div className="tk-scrcpy-ref">
+              {nativeLandscape && (
+                <span>
+                  {m.screenSizeCurrent}: {nativeLandscape.width}×
+                  {nativeLandscape.height} ·{" "}
+                  {ratioLabel(nativeLandscape.width, nativeLandscape.height)}
+                </span>
+              )}
+              {monitorSize && (
+                <span>
+                  {m.computerScreen}: {ratioLabel(monitorSize.width, monitorSize.height)}{" "}
+                  ({monitorSize.width}×{monitorSize.height})
+                </span>
+              )}
+            </div>
+            <div className="tk-scrcpy-modal-row">
+              <label className="tk-scrcpy-quality">
+                <span>{m.gameAspectRatio}</span>
+                <select
+                  value={resRatio}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setResRatio(value);
+                    if (value === "native") {
+                      setResTier(nearestTier(nativeLandscape, resTier));
+                    } else if (value === "monitor") {
+                      setResTier(nearestTier(monitorSize, resTier));
+                    }
+                  }}
+                  aria-label={m.gameAspectRatio}
+                >
+                  {!advancedMode && (
+                    <option value="original">{m.screenSizeOriginal}</option>
+                  )}
+                  <option value="native">
+                    {m.ratioNative}
+                    {nativeLandscape
+                      ? ` ${ratioLabel(nativeLandscape.width, nativeLandscape.height)}`
+                      : ""}
+                  </option>
+                  <option value="monitor">
+                    {m.ratioMonitor}
+                    {monitorSize
+                      ? ` ${ratioLabel(monitorSize.width, monitorSize.height)}`
+                      : ""}
+                  </option>
+                  {RATIO_OPTIONS.map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {option.label}
+                    </option>
+                  ))}
+                  <option value="custom">{m.screenSizeCustom}</option>
+                </select>
+              </label>
+              {resRatio !== "custom" && (
+                <label className="tk-scrcpy-quality">
+                  <span>{m.gameResolutionTier}</span>
+                  <select
+                    value={resTier}
+                    onChange={(e) => {
+                      setResTier(Number(e.target.value));
+                      if (resRatio === "original") setResRatio("native");
+                    }}
+                    aria-label={m.gameResolutionTier}
+                  >
+                    {RES_TIERS.map((tier) => (
+                      <option key={tier} value={tier}>
+                        {tier}p
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {advancedMode && (
+                <label className="tk-scrcpy-quality">
+                  <span>{m.gameDpiLabel}</span>
+                  <input
+                    type="number"
+                    min={120}
+                    max={640}
+                    step={10}
+                    value={gameDpi}
+                    onChange={(e) => setGameDpi(Number(e.target.value))}
+                    aria-label={m.gameDpiLabel}
+                  />
+                </label>
+              )}
+            </div>
+            {resRatio === "custom" ? (
+              <div className="tk-scrcpy-modal-row">
+                <label className="tk-scrcpy-quality">
+                  <span>{m.gameResolution}</span>
+                  <input
+                    type="number"
+                    min={320}
+                    max={3840}
+                    step={10}
+                    value={customWidth}
+                    onChange={(e) => setCustomWidth(Number(e.target.value))}
+                    aria-label={m.gameWidth}
+                  />
+                  <span aria-hidden="true">×</span>
+                  <input
+                    type="number"
+                    min={240}
+                    max={2160}
+                    step={10}
+                    value={customHeight}
+                    onChange={(e) => setCustomHeight(Number(e.target.value))}
+                    aria-label={m.gameHeight}
+                  />
+                </label>
+              </div>
+            ) : (
+              resDims && (
+                <div className="tk-scrcpy-modal-result">
+                  {resDims.width}×{resDims.height}
+                </div>
+              )
+            )}
+            {storedOverride && status !== "starting" && status !== "running" && (
+              <div className="tk-scrcpy-modal-row">
+                <button
+                  type="button"
+                  className="tk-btn tk-btn-sm"
+                  onClick={() => restoreStoredSize("recorded")}
+                  title={m.screenSizeRestoreHint}
+                >
+                  {m.screenSizeRestore}
+                </button>
+                <button
+                  type="button"
+                  className="tk-btn tk-btn-sm"
+                  onClick={() => restoreStoredSize("reset")}
+                  title={m.screenSizeResetHint}
+                >
+                  {m.screenSizeReset}
+                </button>
+              </div>
+            )}
+            <div className="tk-scrcpy-modal-foot">
+              <button
+                type="button"
+                className="tk-btn tk-btn-primary tk-btn-sm"
+                onClick={() => setSizeDialogOpen(false)}
+              >
+                {m.done}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

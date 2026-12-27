@@ -1225,6 +1225,10 @@ export interface ScrcpyPanelMessages {
   screenSizeRestoreHint: string;
   screenSizeReset: string;
   screenSizeResetHint: string;
+  ratioMonitor: string;
+  computerScreen: string;
+  done: string;
+  close: string;
   connected: string;
   notConnected: string;
   connectFailed: string;
