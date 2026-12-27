@@ -48,6 +48,7 @@ import {
   saveKeyMappings,
   type KeyMapping,
 } from "@/lib/scrcpy/keymap";
+import { KEYMAP_PRESETS, buildPresetMappings } from "@/lib/scrcpy/keymap-presets";
 import {
   attachGamepadForwarding,
   listGamepads,
@@ -1308,6 +1309,23 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         {isGame && keyMapOn && keyMapEdit && status === "running" && contentRect && (
           <div className="tk-keymap-layer">
             <div className="tk-keymap-tools">
+              <select
+                value=""
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  setKeyMappings(buildPresetMappings(e.target.value));
+                  setSelectedMappingId(null);
+                }}
+                aria-label={m.keyMapPreset}
+                title={m.keyMapPresetHint}
+              >
+                <option value="">{m.keyMapPreset}</option>
+                {KEYMAP_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {m[preset.nameKey]}
+                  </option>
+                ))}
+              </select>
               <button
                 type="button"
                 className="tk-btn tk-btn-sm"

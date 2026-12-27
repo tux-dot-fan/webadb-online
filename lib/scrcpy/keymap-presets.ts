@@ -1,0 +1,93 @@
+// ── Key mapping starter kits ────────────────────────────────────────────────
+//
+// Community-typical touch positions for popular landscape games, expressed in
+// normalised video coordinates (0..1, origin top-left of the game picture).
+// They are a starting point: once applied the user drags markers to match the
+// exact UI of their device and game version.
+
+import type { KeyMapping } from "./keymap";
+import { keyLabel } from "./keymap";
+
+type PresetPoint = [code: string, x: number, y: number];
+
+export interface KeymapPreset {
+  id: string;
+  /** Message key for the human name. */
+  nameKey: "keyMapPresetMoba" | "keyMapPresetFps" | "keyMapPresetAction";
+  points: PresetPoint[];
+}
+
+/** 4 separate touch points forming a D-pad around (cx, cy). */
+function dpad(cx: number, cy: number, r: number): PresetPoint[] {
+  return [
+    ["KeyW", cx, cy - r],
+    ["KeyS", cx, cy + r],
+    ["KeyA", cx - r * 0.9, cy],
+    ["KeyD", cx + r * 0.9, cy],
+  ];
+}
+
+export const KEYMAP_PRESETS: KeymapPreset[] = [
+  {
+    // Honor of Kings / 王者荣耀 and similar MOBA layouts: left stick,
+    // attack + three skills in the lower right, heal/recall above them.
+    id: "moba",
+    nameKey: "keyMapPresetMoba",
+    points: [
+      ...dpad(0.15, 0.68, 0.09),
+      ["KeyJ", 0.86, 0.78], // attack
+      ["KeyK", 0.93, 0.65], // skill 1
+      ["KeyL", 0.82, 0.65], // skill 2
+      ["KeyU", 0.73, 0.8], // skill 3
+      ["KeyI", 0.88, 0.34], // heal
+      ["KeyO", 0.94, 0.2], // recall
+      ["KeyB", 0.07, 0.16], // shop
+    ],
+  },
+  {
+    // PUBG Mobile / 和平精英 and similar shooters: left stick, fire and
+    // stance buttons on the right, reload/pickup/inventory around them.
+    id: "fps",
+    nameKey: "keyMapPresetFps",
+    points: [
+      ...dpad(0.14, 0.72, 0.09),
+      ["KeyJ", 0.86, 0.68], // fire
+      ["KeyK", 0.9, 0.84], // crouch
+      ["KeyL", 0.79, 0.86], // prone
+      ["Space", 0.92, 0.48], // jump
+      ["KeyR", 0.7, 0.6], // reload
+      ["KeyF", 0.62, 0.5], // pick up / interact
+      ["KeyB", 0.95, 0.3], // backpack
+      ["ShiftLeft", 0.06, 0.54], // sprint
+    ],
+  },
+  {
+    // Action / open-world RPGs (Genshin-like): left stick, jump, attack,
+    // skill and burst on the right, interact nearby.
+    id: "action",
+    nameKey: "keyMapPresetAction",
+    points: [
+      ...dpad(0.14, 0.72, 0.09),
+      ["Space", 0.87, 0.76], // jump
+      ["KeyJ", 0.91, 0.63], // attack
+      ["KeyK", 0.8, 0.66], // elemental skill
+      ["KeyL", 0.79, 0.82], // burst
+      ["KeyE", 0.66, 0.5], // interact
+    ],
+  },
+];
+
+let seq = 0;
+
+/** Expand a preset into fresh mapping records (unique ids, no duplicates). */
+export function buildPresetMappings(presetId: string): KeyMapping[] {
+  const preset = KEYMAP_PRESETS.find((item) => item.id === presetId);
+  if (!preset) return [];
+  return preset.points.map(([code, x, y]) => ({
+    id: `p${Date.now().toString(36)}${(seq++).toString(36)}`,
+    code,
+    label: keyLabel(code),
+    x,
+    y,
+  }));
+}

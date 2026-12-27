@@ -1237,6 +1237,11 @@ export interface ScrcpyPanelMessages {
   keyMapCapturing: string;
   keyMapClear: string;
   keyMapDelete: string;
+  keyMapPreset: string;
+  keyMapPresetHint: string;
+  keyMapPresetMoba: string;
+  keyMapPresetFps: string;
+  keyMapPresetAction: string;
   connected: string;
   notConnected: string;
   connectFailed: string;
