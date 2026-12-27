@@ -103,6 +103,8 @@ export const screenMirrorZh: MirrorMessages = {
       screenSizeCurrent: "当前屏幕",
       screenSizeRestore: "恢复原始分辨率",
       screenSizeRestoreHint: "撤销上次的屏幕尺寸修改，恢复手机原本的分辨率。",
+      screenSizeReset: "重置分辨率",
+      screenSizeResetHint: "彻底清除屏幕尺寸覆盖，直接执行系统重置，回到面板物理分辨率。",
     connected: "已连接",
     notConnected: "未连接手机",
     connectFailed: "连接失败",

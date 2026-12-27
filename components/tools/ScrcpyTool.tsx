@@ -51,6 +51,7 @@ import {
   clearStoredOverride,
   loadStoredOverride,
   readWmSize,
+  resetScreenSize,
   restoreScreenSize,
   saveStoredOverride,
   type StoredOverride,
@@ -263,7 +264,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     setStoredOverride(null);
     const s = getAdbClient().getSession();
     if (!s) return;
-    void restoreScreenSize(s, previous).catch(() => {
+    // `wm size reset` always returns the panel to its physical resolution,
+    // so it is the safest automatic restore.
+    void resetScreenSize(s).catch(() => {
       /* device gone; next session can reset wm size manually */
     });
   }, []);
@@ -292,17 +295,24 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     };
   }, [isGame, session, status]);
 
-  const restoreStoredSize = useCallback(() => {
-    const stored = storedOverride;
-    const s = getAdbClient().getSession();
-    if (!stored || !s) return;
-    setStoredOverride(null);
-    clearStoredOverride();
-    void restoreScreenSize(s, stored.prev).catch(() => {
-      setStoredOverride(stored);
-      saveStoredOverride(stored);
-    });
-  }, [storedOverride]);
+  const restoreStoredSize = useCallback(
+    (mode: "recorded" | "reset") => {
+      const stored = storedOverride;
+      const s = getAdbClient().getSession();
+      if (!stored || !s) return;
+      setStoredOverride(null);
+      clearStoredOverride();
+      const run =
+        mode === "reset"
+          ? resetScreenSize(s)
+          : restoreScreenSize(s, stored.prev);
+      void run.catch(() => {
+        setStoredOverride(stored);
+        saveStoredOverride(stored);
+      });
+    },
+    [storedOverride],
+  );
 
   const stop = useCallback(() => {
     const handle = handleRef.current;
@@ -796,21 +806,6 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         {session && status !== "running" && status !== "starting" && isGame && (
           <label className="tk-scrcpy-quality" title={m.gameResolutionHint}>
             <span>{m.gameResolution}</span>
-            {resRatio !== "custom" && (
-              <select
-                value={resTier}
-                disabled={resRatio === "original"}
-                onChange={(e) => setResTier(Number(e.target.value))}
-                aria-label={m.gameResolutionTier}
-                title={m.gameResolutionTier}
-              >
-                {RES_TIERS.map((tier) => (
-                  <option key={tier} value={tier}>
-                    {tier}p
-                  </option>
-                ))}
-              </select>
-            )}
             <select
               value={resRatio}
               onChange={(e) => setResRatio(e.target.value)}
@@ -833,6 +828,24 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               ))}
               <option value="custom">{m.screenSizeCustom}</option>
             </select>
+            {resRatio !== "custom" && (
+              <select
+                value={resTier}
+                onChange={(e) => {
+                  setResTier(Number(e.target.value));
+                  // Picking a resolution implies resizing; leave "original".
+                  if (resRatio === "original") setResRatio("native");
+                }}
+                aria-label={m.gameResolutionTier}
+                title={m.gameResolutionTier}
+              >
+                {RES_TIERS.map((tier) => (
+                  <option key={tier} value={tier}>
+                    {tier}p
+                  </option>
+                ))}
+              </select>
+            )}
             {resRatio === "custom" ? (
               <>
                 <input
@@ -890,14 +903,24 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
           isGame &&
           status !== "starting" &&
           status !== "running" && (
-            <button
-              type="button"
-              className="tk-btn tk-btn-sm"
-              onClick={restoreStoredSize}
-              title={m.screenSizeRestoreHint}
-            >
-              {m.screenSizeRestore}
-            </button>
+            <>
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => restoreStoredSize("recorded")}
+                title={m.screenSizeRestoreHint}
+              >
+                {m.screenSizeRestore}
+              </button>
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => restoreStoredSize("reset")}
+                title={m.screenSizeResetHint}
+              >
+                {m.screenSizeReset}
+              </button>
+            </>
           )}
         {session && status !== "running" && status !== "starting" && isGame && (
           <button

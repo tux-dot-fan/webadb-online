@@ -103,6 +103,8 @@ export const phoneControlEn: ControlMessages = {
       screenSizeCurrent: "Your screen",
       screenSizeRestore: "Restore resolution",
       screenSizeRestoreHint: "Undo the last display size change and go back to the phone's own resolution.",
+      screenSizeReset: "WM reset",
+      screenSizeResetHint: "Clear the display size override completely and return to the panel's physical resolution.",
     connected: "Connected",
     notConnected: "No phone connected",
     connectFailed: "The connection failed",

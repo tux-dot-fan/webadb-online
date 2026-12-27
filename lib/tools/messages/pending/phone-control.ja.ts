@@ -103,6 +103,8 @@ export const phoneControlJa: ControlMessages = {
       screenSizeCurrent: "現在の画面",
       screenSizeRestore: "解像度を元に戻す",
       screenSizeRestoreHint: "前回の画面サイズ変更を取り消し、スマートフォン本来の解像度に戻します。",
+      screenSizeReset: "解像度をリセット",
+      screenSizeResetHint: "画面サイズの上書きを完全にクリアし、パネル本来の解像度に戻します。",
     connected: "接続済み",
     notConnected: "スマホが接続されていません",
     connectFailed: "接続に失敗しました",

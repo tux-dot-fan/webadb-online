@@ -84,6 +84,11 @@ export async function applyScreenSize(
   return { previous, applied: { width: w, height: h } };
 }
 
+/** Clear any size override and go back to the panel's physical resolution. */
+export async function resetScreenSize(session: AdbSession): Promise<void> {
+  await runShell(session, ["wm", "size", "reset"]);
+}
+
 /** Undo a size override: restore the previous override, or reset entirely. */
 export async function restoreScreenSize(
   session: AdbSession,
