@@ -114,7 +114,7 @@ export const phoneControlJa: ControlMessages = {
       keyMapEdit: "キーを編集",
       keyMapEditHint: "マーカーを表示して追加・ドラッグ・削除を行います。編集中は割り当てたキーをスマートフォンへ送りません。",
       keyMapAdd: "キーを追加",
-      keyMapCapturing: "キーを押してください…",
+      keyMapCapturing: "キーまたはゲームパッドのボタンを押してください…",
       keyMapClear: "クリア",
       keyMapDelete: "キーを削除",
       keyMapPreset: "プリセット",

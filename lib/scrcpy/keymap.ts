@@ -15,7 +15,11 @@ import {
 
 export interface KeyMapping {
   id: string;
-  /** KeyboardEvent.code, e.g. "KeyW", "Space", "ArrowUp". */
+  /**
+   * KeyboardEvent.code ("KeyW", "Space", "ArrowUp") for keyboard keys;
+   * "pad:<buttonIndex>" for a gamepad button; "stick:up|down|left|right" for
+   * directions of the gamepad's left stick.
+   */
   code: string;
   /** Short label drawn on the marker. */
   label: string;
@@ -143,6 +147,35 @@ export function mappingsFromKit(kit: KeymapKit): KeyMapping[] {
   }));
 }
 
+const PAD_LABELS: Record<number, string> = {
+  0: "A",
+  1: "B",
+  2: "X",
+  3: "Y",
+  4: "LB",
+  5: "RB",
+  6: "LT",
+  7: "RT",
+  8: "Back",
+  9: "Start",
+  10: "L3",
+  11: "R3",
+  12: "↑",
+  13: "↓",
+  14: "←",
+  15: "→",
+  16: "Home",
+  17: "R3",
+};
+
+export function gamepadButtonLabel(index: number): string {
+  return PAD_LABELS[index] ?? `Btn${index}`;
+}
+
+export function isGamepadCode(code: string): boolean {
+  return code.startsWith("pad:") || code.startsWith("stick:");
+}
+
 export interface KeymapForwardingOptions {
   /** Latest mappings (read on every key event). */
   getMappings: () => KeyMapping[];
@@ -150,6 +183,8 @@ export interface KeymapForwardingOptions {
   getSize: () => { width: number; height: number };
   /** True while the user is placing/editing markers; keys are not injected. */
   isPaused: () => boolean;
+  /** Gamepad index to read for pad:/stick: mappings. */
+  getPadIndex?: () => number | null;
   onLog?: (line: string) => void;
 }
 
@@ -236,15 +271,106 @@ export function attachKeymapForwarding(
     }
   };
 
+  // ── Gamepad buttons and left stick ───────────────────────────────────────
+  const padHeld = new Map<string, bigint>();
+  const STICK_ON = 0.55;
+  const STICK_OFF = 0.35;
+  const stickState = { up: false, down: false, left: false, right: false };
+
+  const readPad = (): Gamepad | null => {
+    if (typeof navigator === "undefined" || !navigator.getGamepads) return null;
+    const pads = navigator.getGamepads();
+    const wanted = options.getPadIndex?.();
+    if (wanted != null && pads[wanted]) return pads[wanted];
+    for (const pad of pads) {
+      if (pad && pad.connected) return pad;
+    }
+    return null;
+  };
+
+  const setPadTouch = (
+    code: string,
+    down: boolean,
+    mapping: KeyMapping,
+    index: number,
+  ) => {
+    const pointerId = pointerIdFor(mapping, index);
+    if (down && !padHeld.has(code)) {
+      padHeld.set(code, pointerId);
+      touch(pointerId, AndroidMotionEventAction.Down, mapping);
+    } else if (!down && padHeld.has(code)) {
+      padHeld.delete(code);
+      touch(pointerId, AndroidMotionEventAction.Up, mapping);
+    }
+  };
+
+  let lastPadFrame = 0;
+  const pollPad = (now: number) => {
+    if (stopped) return;
+    if (now - lastPadFrame >= 16) {
+      lastPadFrame = now;
+      const mappings = options.getMappings();
+      const hasPad = mappings.some((item) => isGamepadCode(item.code));
+      if (hasPad) {
+        const paused = options.isPaused();
+        const pad = readPad();
+        mappings.forEach((mapping, index) => {
+          if (mapping.code.startsWith("pad:")) {
+            const buttonIndex = Number(mapping.code.slice(4));
+            const button = pad?.buttons[buttonIndex];
+            const down =
+              !paused &&
+              !!button &&
+              (button.pressed || button.value > 0.5);
+            setPadTouch(mapping.code, down, mapping, index);
+          } else if (mapping.code.startsWith("stick:")) {
+            const dir = mapping.code.slice(6);
+            const x = pad?.axes[0] ?? 0;
+            const y = pad?.axes[1] ?? 0;
+            const current = stickState[dir as keyof typeof stickState];
+            const threshold = current ? STICK_OFF : STICK_ON;
+            let down = false;
+            if (dir === "up") down = !!pad && y < -threshold;
+            else if (dir === "down") down = !!pad && y > threshold;
+            else if (dir === "left") down = !!pad && x < -threshold;
+            else if (dir === "right") down = !!pad && x > threshold;
+            if (paused) down = false;
+            if (dir in stickState) {
+              stickState[dir as keyof typeof stickState] = down;
+            }
+            setPadTouch(mapping.code, down, mapping, index);
+          }
+        });
+      }
+    }
+    requestAnimationFrame(pollPad);
+  };
+  const padFrame = requestAnimationFrame(pollPad);
+
+  const releasePadAll = () => {
+    const mappings = options.getMappings();
+    for (const [code, pointerId] of padHeld) {
+      const index = mappings.findIndex((item) => item.code === code);
+      const mapping = index >= 0 ? mappings[index] : null;
+      padHeld.delete(code);
+      if (mapping) touch(pointerId, AndroidMotionEventAction.Up, mapping);
+    }
+    stickState.up = stickState.down = stickState.left = stickState.right = false;
+  };
+
   window.addEventListener("keydown", onKeyDown, true);
   window.addEventListener("keyup", onKeyUp, true);
   window.addEventListener("blur", releaseAll);
+  window.addEventListener("blur", releasePadAll);
 
   return () => {
     stopped = true;
+    cancelAnimationFrame(padFrame);
     window.removeEventListener("keydown", onKeyDown, true);
     window.removeEventListener("keyup", onKeyUp, true);
     window.removeEventListener("blur", releaseAll);
+    window.removeEventListener("blur", releasePadAll);
     releaseAll();
+    releasePadAll();
   };
 }

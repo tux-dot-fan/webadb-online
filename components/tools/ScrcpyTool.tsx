@@ -43,6 +43,7 @@ import { useCanvasPip } from "@/lib/use-canvas-pip";
 import { attachKeyboardPassthrough } from "@/lib/scrcpy/keyboard-passthrough";
 import {
   attachKeymapForwarding,
+  gamepadButtonLabel,
   keyLabel,
   loadKeymapKits,
   loadKeyMappings,
@@ -735,6 +736,10 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     if (!controller) return;
     return attachGamepadForwarding(controller, {
       getIndex: () => gamepadIndex,
+      // Buttons / stick directions bound in the touch key map are injected
+      // by the keymap module instead of as key events.
+      isCodeConsumed: (code) =>
+        keyMappingsRef.current.some((item) => item.code === code),
     });
   }, [gamepadIndex, gamepadOn, isGame, status]);
 
@@ -754,10 +759,27 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       !keyMapOn || keyMapEdit || keyMapCapturing || status !== "running";
   });
 
-  // Key capture: while "Add key" is waiting, the next key pressed becomes a
-  // new mapping in the middle of the screen (then the user drags it).
+  // Key capture: while "Add key" is waiting, the next keyboard key, gamepad
+  // button or stick direction becomes a new mapping in the middle of the
+  // screen (then the user drags it).
   useEffect(() => {
     if (!keyMapCapturing) return;
+    let done = false;
+    let frame = 0;
+    let last = 0;
+    const add = (code: string, label: string) => {
+      if (done) return;
+      done = true;
+      const id = `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      const mapping: KeyMapping = { id, code, label, x: 0.5, y: 0.5 };
+      setKeyMappings((list) => [
+        ...list.filter((item) => item.code !== mapping.code),
+        mapping,
+      ]);
+      setSelectedMappingId(id);
+      setKeyMapCapturing(false);
+    };
+
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -767,24 +789,45 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         return;
       }
       if (!e.code) return;
-      const id = `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-      const mapping: KeyMapping = {
-        id,
-        code: e.code,
-        label: keyLabel(e.code),
-        x: 0.5,
-        y: 0.5,
-      };
-      setKeyMappings((list) => [
-        ...list.filter((item) => item.code !== mapping.code),
-        mapping,
-      ]);
-      setSelectedMappingId(id);
-      setKeyMapCapturing(false);
+      add(e.code, keyLabel(e.code));
     };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [keyMapCapturing]);
+
+    const poll = (now: number) => {
+      if (done) return;
+      if (now - last >= 16) {
+        last = now;
+        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+        const pad =
+          (gamepadIndex != null ? pads[gamepadIndex] : null) ??
+          Array.from(pads).find((item) => item && item.connected) ??
+          null;
+        if (pad) {
+          for (let i = 0; i < pad.buttons.length && i < 18; i++) {
+            const button = pad.buttons[i];
+            if (button && (button.pressed || button.value > 0.5)) {
+              add(`pad:${i}`, gamepadButtonLabel(i));
+              return;
+            }
+          }
+          const x = pad.axes[0] ?? 0;
+          const y = pad.axes[1] ?? 0;
+          if (y < -0.7) add("stick:up", "↑");
+          else if (y > 0.7) add("stick:down", "↓");
+          else if (x < -0.7) add("stick:left", "←");
+          else if (x > 0.7) add("stick:right", "→");
+          if (done) return;
+        }
+      }
+      frame = requestAnimationFrame(poll);
+    };
+    frame = requestAnimationFrame(poll);
+
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      cancelAnimationFrame(frame);
+    };
+  }, [gamepadIndex, keyMapCapturing]);
 
   useEffect(() => {
     if (!isGame || !keyMapOn || status !== "running") return;
@@ -797,8 +840,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         height: handleRef.current?.height ?? 0,
       }),
       isPaused: () => keyMapPausedRef.current,
+      getPadIndex: () => gamepadIndex,
     });
-  }, [isGame, keyMapOn, status]);
+  }, [gamepadIndex, isGame, keyMapOn, status]);
 
   // Where the video picture actually is inside the stage (the canvas uses
   // object-fit: contain, so the element box can be letterboxed). Markers are

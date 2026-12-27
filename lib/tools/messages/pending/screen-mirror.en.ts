@@ -114,7 +114,7 @@ export const screenMirrorEn: MirrorMessages = {
       keyMapEdit: "Edit keys",
       keyMapEditHint: "Show the markers so you can add, drag or delete them. While editing, mapped keys are not sent to the phone.",
       keyMapAdd: "Add key",
-      keyMapCapturing: "Press a key…",
+      keyMapCapturing: "Press a key or gamepad button…",
       keyMapClear: "Clear",
       keyMapDelete: "Delete key",
       keyMapPreset: "Starter kits",

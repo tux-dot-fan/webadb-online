@@ -91,6 +91,12 @@ export function listGamepads(): ConnectedGamepad[] {
 export interface GamepadForwardingOptions {
   /** Index of the pad to read; null/undefined falls back to the first connected pad. */
   getIndex?: () => number | null;
+  /**
+   * True when a gamepad button / stick direction is bound in the touch key
+   * map (codes "pad:0", "stick:up" …). Those are handled as touches there,
+   * so they must not also be sent as key events.
+   */
+  isCodeConsumed?: (code: string) => boolean;
   onLog?: (line: string) => void;
 }
 
@@ -164,32 +170,45 @@ export function attachGamepadForwarding(
           const keyCode = BUTTON_MAP[i];
           const button = pad.buttons[i];
           if (!keyCode || !button) continue;
+          if (options.isCodeConsumed?.(`pad:${i}`)) continue;
           const down = button.pressed || button.value > 0.5;
           setHeld(keyCode, down);
         }
         // Left stick → D-pad with hysteresis.
         const x = pad.axes[0] ?? 0;
         const y = pad.axes[1] ?? 0;
+        const leftMapped = options.isCodeConsumed?.("stick:left") === true;
+        const rightMapped = options.isCodeConsumed?.("stick:right") === true;
+        const upMapped = options.isCodeConsumed?.("stick:up") === true;
+        const downMapped = options.isCodeConsumed?.("stick:down") === true;
         const leftDown = held.has(KEYS.DpadLeft as AndroidKeyCode);
         const rightDown = held.has(KEYS.DpadRight as AndroidKeyCode);
-        setHeld(
-          KEYS.DpadLeft as AndroidKeyCode,
-          x < -(leftDown ? STICK_RELEASE : STICK_PRESS),
-        );
-        setHeld(
-          KEYS.DpadRight as AndroidKeyCode,
-          x > (rightDown ? STICK_RELEASE : STICK_PRESS),
-        );
+        if (!leftMapped) {
+          setHeld(
+            KEYS.DpadLeft as AndroidKeyCode,
+            x < -(leftDown ? STICK_RELEASE : STICK_PRESS),
+          );
+        }
+        if (!rightMapped) {
+          setHeld(
+            KEYS.DpadRight as AndroidKeyCode,
+            x > (rightDown ? STICK_RELEASE : STICK_PRESS),
+          );
+        }
         const upDown = held.has(KEYS.DpadUp as AndroidKeyCode);
         const downDown = held.has(KEYS.DpadDown as AndroidKeyCode);
-        setHeld(
-          KEYS.DpadUp as AndroidKeyCode,
-          y < -(upDown ? STICK_RELEASE : STICK_PRESS),
-        );
-        setHeld(
-          KEYS.DpadDown as AndroidKeyCode,
-          y > (downDown ? STICK_RELEASE : STICK_PRESS),
-        );
+        if (!upMapped) {
+          setHeld(
+            KEYS.DpadUp as AndroidKeyCode,
+            y < -(upDown ? STICK_RELEASE : STICK_PRESS),
+          );
+        }
+        if (!downMapped) {
+          setHeld(
+            KEYS.DpadDown as AndroidKeyCode,
+            y > (downDown ? STICK_RELEASE : STICK_PRESS),
+          );
+        }
       }
     }
     requestAnimationFrame(poll);
