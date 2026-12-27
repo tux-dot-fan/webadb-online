@@ -143,6 +143,8 @@ export const screenMirrorZh: MirrorMessages = {
       gamepadAddHint: "点「添加按键」后按手柄键或推左摇杆。",
       keyMapDialogHint: "把键盘按键、鼠标按键和鼠标视角映射成画面上的触控点。打开工具栏的「键鼠映射」才会生效；透传和映射互斥。",
       mouseSensitivity: "鼠标灵敏度",
+      mouseSensitivityMin: "最小值",
+      mouseSensitivityMax: "最大值",
       mappingMouseButtons: "鼠标按键",
       mappingKeys: "键盘按键",
       mappingGamepad: "手柄按键与摇杆",

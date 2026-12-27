@@ -143,6 +143,8 @@ export const screenMirrorJa: MirrorMessages = {
       gamepadAddHint: "「キーを追加」を押してから、ゲームパッドのボタンを押すか左スティックを倒してください。",
       keyMapDialogHint: "キーボードのキー、マウスボタン、マウス視点を画面上のタッチ位置に割り当てます。ツールバーの「キー・マウス割り当て」を有効にすると反映されます。転送と割り当ては排他です。",
       mouseSensitivity: "マウス感度",
+      mouseSensitivityMin: "最小",
+      mouseSensitivityMax: "最大",
       mappingMouseButtons: "マウスボタン",
       mappingKeys: "キーボードのキー",
       mappingGamepad: "ゲームパッドのボタンとスティック",

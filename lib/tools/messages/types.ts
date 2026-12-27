@@ -1263,6 +1263,8 @@ export interface ScrcpyPanelMessages {
   gamepadAddHint: string;
   keyMapDialogHint: string;
   mouseSensitivity: string;
+  mouseSensitivityMin: string;
+  mouseSensitivityMax: string;
   mappingMouseButtons: string;
   mappingKeys: string;
   mappingGamepad: string;

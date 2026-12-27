@@ -3396,6 +3396,28 @@
   color: var(--tk-text);
 }
 
+.tk-mapping-number {
+  width: 78px;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--tk-border);
+  border-radius: 8px;
+  background: var(--tk-surface-solid);
+  color: var(--tk-text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.tk-mapping-range {
+  gap: 14px;
+}
+
+.tk-mapping-range label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .tk-mapping-chips {
   display: flex;
   flex-wrap: wrap;

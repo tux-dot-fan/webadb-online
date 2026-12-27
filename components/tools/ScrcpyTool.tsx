@@ -239,7 +239,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     "keymouse" | "gamepad" | null
   >(null);
   const [showMarkers, setShowMarkers] = useState(false);
-  const [mouseSensitivity, setMouseSensitivity] = useState(2.2);
+  const [mouseSensitivity, setMouseSensitivity] = useState(1.2);
+  const [sensitivityMin, setSensitivityMin] = useState(0.1);
+  const [sensitivityMax, setSensitivityMax] = useState(3);
   const [mappingPanelPos, setMappingPanelPos] = useState<{
     x: number;
     y: number;
@@ -902,8 +904,24 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     setKitList(loadKeymapKits());
     try {
       const saved = Number(localStorage.getItem("webadb.online:mouse-sensitivity"));
-      if (Number.isFinite(saved) && saved >= 0.2 && saved <= 8) {
-        setMouseSensitivity(saved);
+      const savedMin = Number(
+        localStorage.getItem("webadb.online:mouse-sensitivity-min"),
+      );
+      const savedMax = Number(
+        localStorage.getItem("webadb.online:mouse-sensitivity-max"),
+      );
+      const min =
+        Number.isFinite(savedMin) && savedMin > 0 && savedMin < 20
+          ? savedMin
+          : 0.1;
+      const max =
+        Number.isFinite(savedMax) && savedMax > min && savedMax <= 20
+          ? savedMax
+          : 3;
+      setSensitivityMin(min);
+      setSensitivityMax(max);
+      if (Number.isFinite(saved) && saved > 0 && saved <= 20) {
+        setMouseSensitivity(Math.min(max, Math.max(min, saved)));
       }
     } catch {
       /* ignore */
@@ -916,10 +934,18 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         "webadb.online:mouse-sensitivity",
         String(mouseSensitivity),
       );
+      localStorage.setItem(
+        "webadb.online:mouse-sensitivity-min",
+        String(sensitivityMin),
+      );
+      localStorage.setItem(
+        "webadb.online:mouse-sensitivity-max",
+        String(sensitivityMax),
+      );
     } catch {
       /* ignore */
     }
-  }, [mouseSensitivity]);
+  }, [mouseSensitivity, sensitivityMin, sensitivityMax]);
 
   useEffect(() => {
     setMappingPanelPos(null);
@@ -1121,7 +1147,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         height: handleRef.current?.height ?? 0,
       }),
       isPaused: () => keyMapCapturing || status !== "running",
-      sensitivity: mouseSensitivity,
+      // Internal travel per pixel is scaled down; the slider value is the
+      // user-facing scale (range defaults to 0.1-3.0).
+      sensitivity: mouseSensitivity * 0.5,
       onLockChange: setMouseLocked,
       onTouch: onKeyTouch,
     });
@@ -1860,19 +1888,80 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                   <span>{m.mouseSensitivity}</span>
                   <input
                     type="range"
-                    min={0.5}
-                    max={6}
-                    step={0.1}
+                    min={sensitivityMin}
+                    max={sensitivityMax}
+                    step={0.05}
                     value={mouseSensitivity}
                     onChange={(e) =>
                       setMouseSensitivity(Number(e.target.value))
                     }
                     aria-label={m.mouseSensitivity}
                   />
-                  <span className="tk-scrcpy-dims">
-                    {mouseSensitivity.toFixed(1)}
-                  </span>
+                  <input
+                    type="number"
+                    className="tk-mapping-number"
+                    min={sensitivityMin}
+                    max={sensitivityMax}
+                    step={0.05}
+                    value={mouseSensitivity}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      if (!Number.isFinite(v)) return;
+                      setMouseSensitivity(
+                        Math.min(sensitivityMax, Math.max(sensitivityMin, v)),
+                      );
+                    }}
+                    aria-label={m.mouseSensitivity}
+                  />
                 </label>
+                <div className="tk-mapping-row tk-mapping-range">
+                  <label>
+                    <span>{m.mouseSensitivityMin}</span>
+                    <input
+                      type="number"
+                      className="tk-mapping-number"
+                      min={0.01}
+                      max={19}
+                      step={0.05}
+                      value={sensitivityMin}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        if (!Number.isFinite(v) || v <= 0) return;
+                        const next = Math.min(19, Math.max(0.01, v));
+                        setSensitivityMin(next);
+                        if (sensitivityMax <= next) {
+                          setSensitivityMax(Number((next + 0.1).toFixed(2)));
+                        }
+                        setMouseSensitivity((cur) =>
+                          Math.min(
+                            Math.max(cur, next),
+                            Math.max(next, sensitivityMax),
+                          ),
+                        );
+                      }}
+                      aria-label={m.mouseSensitivityMin}
+                    />
+                  </label>
+                  <label>
+                    <span>{m.mouseSensitivityMax}</span>
+                    <input
+                      type="number"
+                      className="tk-mapping-number"
+                      min={0.02}
+                      max={20}
+                      step={0.05}
+                      value={sensitivityMax}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        if (!Number.isFinite(v) || v <= sensitivityMin) return;
+                        const next = Math.min(20, v);
+                        setSensitivityMax(next);
+                        setMouseSensitivity((cur) => Math.min(cur, next));
+                      }}
+                      aria-label={m.mouseSensitivityMax}
+                    />
+                  </label>
+                </div>
                 <div className="tk-mapping-section">
                   <div className="tk-mapping-head">
                     <strong>{m.mappingMouseButtons}</strong>

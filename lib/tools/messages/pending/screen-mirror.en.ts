@@ -143,6 +143,8 @@ export const screenMirrorEn: MirrorMessages = {
       gamepadAddHint: "Press Add key, then press a gamepad button or push the left stick.",
       keyMapDialogHint: "Map keyboard keys, mouse buttons and look to touch points. Turn K&M mapping on in the toolbar to inject them; passthrough and mapping are mutually exclusive.",
       mouseSensitivity: "Mouse sensitivity",
+      mouseSensitivityMin: "Min",
+      mouseSensitivityMax: "Max",
       mappingMouseButtons: "Mouse buttons",
       mappingKeys: "Keyboard keys",
       mappingGamepad: "Gamepad buttons & stick",
