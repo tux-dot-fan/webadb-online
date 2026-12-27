@@ -3372,6 +3372,19 @@
   justify-content: flex-start;
 }
 
+.tk-mapping-ball-menu .tk-ball-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 2px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tk-mapping-ball-menu .tk-ball-check input {
+  accent-color: #2f9bff;
+}
+
 .tk-mapping-ball-menu .tk-scrcpy-note {
   color: rgba(255, 255, 255, 0.78);
 }

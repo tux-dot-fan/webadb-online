@@ -1087,6 +1087,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     setBallOpen(false);
     setBallSection(null);
     setImportNotice("");
+    // Never leave key capture armed after the dialog goes away: an armed
+    // capture pauses both keyboard and gamepad mapping.
+    setKeyMapCapturing(false);
   }, [mappingDialog]);
 
   useEffect(() => {
@@ -1684,10 +1687,13 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 type="button"
                 className="tk-btn tk-btn-sm"
                 onClick={() => {
-                  setGamepadOn((on) => !on);
-                  setPadMapOn(false);
-                  if (mappingDialog === "gamepad") setMappingDialog(null);
-                  setKeyMapCapturing(false);
+                  setGamepadOn((on) => {
+                    const next = !on;
+                    if (next) setPadMapOn(false);
+                    else if (mappingDialog === "gamepad") setMappingDialog(null);
+                    setKeyMapCapturing(false);
+                    return next;
+                  });
                 }}
                 aria-pressed={gamepadOn}
                 title={m.gamepadHint}
@@ -1727,10 +1733,13 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               type="button"
               className="tk-btn tk-btn-sm"
               onClick={() => {
-                setKeyboardPassthrough((on) => !on);
-                setKeyMapOn(false);
-                setKeyMapCapturing(false);
-                if (mappingDialog === "keymouse") setMappingDialog(null);
+                setKeyboardPassthrough((on) => {
+                  const next = !on;
+                  if (next) setKeyMapOn(false);
+                  else if (mappingDialog === "keymouse") setMappingDialog(null);
+                  setKeyMapCapturing(false);
+                  return next;
+                });
               }}
               aria-pressed={keyboardPassthrough}
               title={m.keyboardPassthroughHint}
@@ -2013,6 +2022,40 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               >
                 {ballSection === null ? (
                   <>
+                    <label className="tk-mapping-row tk-ball-check">
+                      <input
+                        type="checkbox"
+                        checked={keyMapOn}
+                        onChange={(e) => {
+                          const next = e.target.checked;
+                          setKeyMapOn(next);
+                          if (next) {
+                            setKeyboardPassthrough(false);
+                          } else {
+                            setKeyMapCapturing(false);
+                            setMouseLookOn(false);
+                          }
+                        }}
+                      />
+                      <span>{m.keyMap}</span>
+                    </label>
+                    <label className="tk-mapping-row tk-ball-check">
+                      <input
+                        type="checkbox"
+                        checked={padMapOn}
+                        onChange={(e) => {
+                          const next = e.target.checked;
+                          setPadMapOn(next);
+                          if (next) {
+                            setGamepadOn(false);
+                          } else {
+                            setKeyMapCapturing(false);
+                          }
+                        }}
+                      />
+                      <span>{m.gamepadMap}</span>
+                    </label>
+                    <span className="tk-scrcpy-divider" aria-hidden="true" />
                     <button
                       type="button"
                       className="tk-btn tk-btn-sm"
