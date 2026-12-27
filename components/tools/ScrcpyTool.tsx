@@ -2058,7 +2058,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 }
                 ballDragRef.current = null;
                 setBallOpen((open) => {
-                  if (open) setBallSection(null);
+                  if (!open) setBallSection("display");
                   return !open;
                 });
               }}
@@ -2073,104 +2073,82 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                   top: `${ballPos.y * 100}%`,
                 }}
               >
-                {ballSection === null ? (
-                  <>
-                    <label className="tk-mapping-row tk-ball-check">
-                      <input
-                        type="checkbox"
-                        checked={keyMapOn}
-                        onChange={(e) => {
-                          const next = e.target.checked;
-                          setKeyMapOn(next);
-                          if (next) {
-                            setKeyboardPassthrough(false);
-                          } else {
-                            setKeyMapCapturing(false);
-                            setMouseLookOn(false);
-                          }
-                        }}
-                      />
-                      <span>{m.keyMap}</span>
-                    </label>
-                    <label className="tk-mapping-row tk-ball-check">
-                      <input
-                        type="checkbox"
-                        checked={padMapOn}
-                        onChange={(e) => {
-                          const next = e.target.checked;
-                          setPadMapOn(next);
-                          if (next) {
-                            setGamepadOn(false);
-                          } else {
-                            setKeyMapCapturing(false);
-                          }
-                        }}
-                      />
-                      <span>{m.gamepadMap}</span>
-                    </label>
-                    <span className="tk-scrcpy-divider" aria-hidden="true" />
+                <nav className="tk-ball-nav">
+                  {(
+                    [
+                      ["display", m.displaySettings],
+                      ["sound", m.soundSettings],
+                      ["phone", m.phoneControl],
+                      ["gamepad", m.gamepadMap],
+                      ["keymouse", m.keyMap],
+                    ] as const
+                  ).map(([key, label]) => (
                     <button
+                      key={key}
                       type="button"
-                      className="tk-btn tk-btn-sm"
-                      onClick={() => setBallSection("display")}
+                      className={`tk-ball-nav-item${
+                        (ballSection ?? "display") === key ? " is-active" : ""
+                      }`}
+                      onClick={() => setBallSection(key)}
                     >
-                      {m.displaySettings}
+                      {label}
                     </button>
-                    <button
-                      type="button"
-                      className="tk-btn tk-btn-sm"
-                      onClick={() => setBallSection("sound")}
-                    >
-                      {m.soundSettings}
-                    </button>
-                    <button
-                      type="button"
-                      className="tk-btn tk-btn-sm"
-                      onClick={() => setBallSection("phone")}
-                    >
-                      {m.phoneControl}
-                    </button>
-                    <button
-                      type="button"
-                      className="tk-btn tk-btn-sm"
-                      onClick={() => setBallSection("gamepad")}
-                    >
-                      {m.gamepadMap}
-                    </button>
-                    <button
-                      type="button"
-                      className="tk-btn tk-btn-sm"
-                      onClick={() => setBallSection("keymouse")}
-                    >
-                      {m.keyMap}
-                    </button>
-                    <span className="tk-scrcpy-divider" aria-hidden="true" />
-                    <button
-                      type="button"
-                      className="tk-btn tk-btn-sm"
-                      onClick={stop}
-                    >
-                      {m.stop}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="tk-btn tk-btn-sm tk-ball-back"
-                      onClick={() => setBallSection(null)}
-                    >
-                      ← {m.menuBack}
-                    </button>
-                    <span className="tk-scrcpy-divider" aria-hidden="true" />
-                    {ballSection === "display" && displayControls}
-                    {ballSection === "sound" && soundControls}
-                    {ballSection === "phone" && phoneControls}
-                    {ballSection === "gamepad" && gamepadControls}
-                    {ballSection === "keymouse" && keymouseControls}
-                    {errorControls}
-                  </>
-                )}
+                  ))}
+                  <span className="tk-scrcpy-divider" aria-hidden="true" />
+                  <button
+                    type="button"
+                    className="tk-ball-nav-item tk-ball-stop"
+                    onClick={stop}
+                  >
+                    {m.stop}
+                  </button>
+                </nav>
+                <div className="tk-ball-pane">
+                  {(ballSection ?? "display") === "display" && displayControls}
+                  {(ballSection ?? "display") === "sound" && soundControls}
+                  {(ballSection ?? "display") === "phone" && phoneControls}
+                  {(ballSection ?? "display") === "gamepad" && (
+                    <>
+                      <label className="tk-mapping-row tk-ball-check">
+                        <input
+                          type="checkbox"
+                          checked={padMapOn}
+                          onChange={(e) => {
+                            const next = e.target.checked;
+                            setPadMapOn(next);
+                            if (next) setGamepadOn(false);
+                            else setKeyMapCapturing(false);
+                          }}
+                        />
+                        <span>{m.gamepadMap}</span>
+                      </label>
+                      {gamepadControls}
+                    </>
+                  )}
+                  {(ballSection ?? "display") === "keymouse" && (
+                    <>
+                      <label className="tk-mapping-row tk-ball-check">
+                        <input
+                          type="checkbox"
+                          checked={keyMapOn}
+                          onChange={(e) => {
+                            const next = e.target.checked;
+                            setKeyMapOn(next);
+                            if (next) {
+                              setKeyboardPassthrough(false);
+                            } else {
+                              setKeyMapCapturing(false);
+                              setMouseLookOn(false);
+                            }
+                          }}
+                        />
+                        <span>{m.keyMap}</span>
+                      </label>
+                      {keymouseControls}
+                    </>
+                  )}
+                  {errorControls}
+                </div>
               </div>
             )}
           </>
