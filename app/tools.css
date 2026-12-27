@@ -3251,6 +3251,12 @@
   outline-offset: 2px;
 }
 
+.tk-scrcpy-dims {
+  font-variant-numeric: tabular-nums;
+  color: var(--tk-text);
+  font-size: 12px;
+}
+
 .tk-scrcpy-gamepad-select {
   height: 32px;
   padding: 0 8px;

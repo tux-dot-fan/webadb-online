@@ -82,3 +82,44 @@ export async function restoreScreenSize(
     await runShell(session, ["wm", "size", "reset"]);
   }
 }
+
+// ── Crash recovery ──────────────────────────────────────────────────────────
+//
+// The override survives a page reload (or a crashed tab) because it lives on
+// the device, not in the browser. Remember the previous state in localStorage
+// so a later visit can offer a one-click restore.
+
+const STORE_KEY = "webadb.online:wm-size-restore";
+
+export interface StoredOverride {
+  prev: WmSizeState;
+  applied: WmSizePoint;
+}
+
+export function loadStoredOverride(): StoredOverride | null {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredOverride;
+    if (!parsed?.prev) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveStoredOverride(value: StoredOverride): void {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(value));
+  } catch {
+    /* storage full / disabled */
+  }
+}
+
+export function clearStoredOverride(): void {
+  try {
+    localStorage.removeItem(STORE_KEY);
+  } catch {
+    /* ignore */
+  }
+}

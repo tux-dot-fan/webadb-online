@@ -48,7 +48,13 @@ import {
 } from "@/lib/scrcpy/gamepad";
 import {
   applyScreenSize,
+  clearStoredOverride,
+  loadStoredOverride,
+  readWmSize,
   restoreScreenSize,
+  saveStoredOverride,
+  type StoredOverride,
+  type WmSizePoint,
   type WmSizeState,
 } from "@/lib/scrcpy/display-size";
 import { listInstalledPackages } from "@/lib/screencast/apps";
@@ -69,20 +75,45 @@ const GAME_DEFAULT_DPI = 240;
 const GAME_MAX_FPS = 60;
 const GAME_VIDEO_BITRATE = 8_000_000;
 
-/** Common aspect ratios offered for the mirrored picture, landscape pixels. */
-const SCREEN_PRESETS: { key: string; ratio: string; width: number; height: number }[] = [
-  { key: "16:9", ratio: "16:9", width: 1280, height: 720 },
-  { key: "16:9fhd", ratio: "16:9", width: 1920, height: 1080 },
-  { key: "18:9", ratio: "18:9", width: 2160, height: 1080 },
-  { key: "19.5:9", ratio: "19.5:9", width: 2340, height: 1080 },
-  { key: "20:9", ratio: "20:9", width: 2400, height: 1080 },
-  { key: "21:9", ratio: "21:9", width: 2560, height: 1080 },
-  { key: "21:9qhd", ratio: "21:9", width: 3440, height: 1440 },
-  { key: "32:9", ratio: "32:9", width: 3840, height: 1080 },
-  { key: "16:10", ratio: "16:10", width: 1920, height: 1200 },
-  { key: "3:2", ratio: "3:2", width: 2160, height: 1440 },
-  { key: "4:3", ratio: "4:3", width: 1440, height: 1080 },
+/**
+ * Resolution tiers are the short edge in pixels (the "720p / 1080p" people
+ * know); the aspect ratio picks the long edge. Landscape orientation.
+ */
+const RES_TIERS = [540, 720, 900, 1080, 1200, 1440, 2160] as const;
+
+const RATIO_OPTIONS: { key: string; label: string; w: number; h: number }[] = [
+  { key: "16:9", label: "16:9", w: 16, h: 9 },
+  { key: "16:10", label: "16:10", w: 16, h: 10 },
+  { key: "3:2", label: "3:2", w: 3, h: 2 },
+  { key: "4:3", label: "4:3", w: 4, h: 3 },
+  { key: "18:9", label: "18:9", w: 18, h: 9 },
+  { key: "19.5:9", label: "19.5:9", w: 39, h: 18 },
+  { key: "20:9", label: "20:9", w: 20, h: 9 },
+  { key: "21:9", label: "21:9", w: 21, h: 9 },
+  { key: "32:9", label: "32:9", w: 32, h: 9 },
 ];
+
+/** Landscape dimensions for the phone's own display (portrait → landscape). */
+function landscapeDims(size: WmSizePoint | null): WmSizePoint | null {
+  if (!size) return null;
+  return size.width >= size.height
+    ? { width: size.width, height: size.height }
+    : { width: size.height, height: size.width };
+}
+
+function gcd(a: number, b: number): number {
+  return b === 0 ? a : gcd(b, a % b);
+}
+
+/** "20:9" style label for a display's landscape dimensions. */
+function ratioLabel(width: number, height: number): string {
+  const g = gcd(width, height) || 1;
+  return `${Math.round(width / g)}:${Math.round(height / g)}`;
+}
+
+function evenRound(value: number): number {
+  return Math.max(2, Math.round(value / 2) * 2);
+}
 
 function clampResolution(value: number, min: number, max: number, fallback: number) {
   if (!Number.isFinite(value)) return fallback;
@@ -159,10 +190,15 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [gameAppsLoading, setGameAppsLoading] = useState(false);
   const [gameLaunching, setGameLaunching] = useState(false);
   const [gameError, setGameError] = useState("");
-  const [gameWidth, setGameWidth] = useState(GAME_DEFAULT_WIDTH);
-  const [gameHeight, setGameHeight] = useState(GAME_DEFAULT_HEIGHT);
+  const [resTier, setResTier] = useState<number>(720);
+  const [resRatio, setResRatio] = useState("original");
+  const [customWidth, setCustomWidth] = useState(GAME_DEFAULT_WIDTH);
+  const [customHeight, setCustomHeight] = useState(GAME_DEFAULT_HEIGHT);
   const [gameDpi, setGameDpi] = useState(GAME_DEFAULT_DPI);
-  const [sizePreset, setSizePreset] = useState("original");
+  const [deviceScreen, setDeviceScreen] = useState<WmSizePoint | null>(null);
+  const [storedOverride, setStoredOverride] = useState<StoredOverride | null>(
+    null,
+  );
   const [gamepadOn, setGamepadOn] = useState(false);
   const [gamepads, setGamepads] = useState<ConnectedGamepad[]>([]);
   const [gamepadIndex, setGamepadIndex] = useState<number | null>(null);
@@ -187,16 +223,86 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     return client.subscribe((next) => setConn(next));
   }, []);
 
+  // The phone's own display, in landscape, used as the "native" ratio.
+  const nativeLandscape = landscapeDims(deviceScreen);
+  // Effective resolution for the stream. `null` means "leave the physical
+  // display alone" (only offered when not using a virtual display).
+  const resDims: WmSizePoint | null = (() => {
+    if (resRatio === "original" && !advancedMode) return null;
+    if (resRatio === "custom") {
+      return {
+        width: clampResolution(customWidth, 320, 3840, GAME_DEFAULT_WIDTH),
+        height: clampResolution(customHeight, 240, 2160, GAME_DEFAULT_HEIGHT),
+      };
+    }
+    let ratioW = 16;
+    let ratioH = 9;
+    if (resRatio === "native") {
+      ratioW = nativeLandscape?.width ?? 16;
+      ratioH = nativeLandscape?.height ?? 9;
+    } else {
+      const option =
+        RATIO_OPTIONS.find((item) => item.key === resRatio) ?? RATIO_OPTIONS[0];
+      ratioW = option.w;
+      ratioH = option.h;
+    }
+    const width = evenRound((resTier * ratioW) / ratioH);
+    return {
+      width: clampResolution(width, 320, 3840, GAME_DEFAULT_WIDTH),
+      height: clampResolution(resTier, 240, 2160, GAME_DEFAULT_HEIGHT),
+    };
+  })();
+  const resWidth = resDims?.width ?? GAME_DEFAULT_WIDTH;
+  const resHeight = resDims?.height ?? GAME_DEFAULT_HEIGHT;
+
   const restoreScreenSizeOverride = useCallback(() => {
     const previous = screenSizePrevRef.current;
     if (!previous) return;
     screenSizePrevRef.current = null;
+    clearStoredOverride();
+    setStoredOverride(null);
     const s = getAdbClient().getSession();
     if (!s) return;
     void restoreScreenSize(s, previous).catch(() => {
       /* device gone; next session can reset wm size manually */
     });
   }, []);
+
+  // Offer restore when an earlier visit changed the size and did not get to
+  // undo it (tab crash, closed browser, disconnection).
+  useEffect(() => {
+    setStoredOverride(loadStoredOverride());
+  }, []);
+
+  // Read the phone's own resolution for the ratio picker and the "current
+  // display" reference line.
+  useEffect(() => {
+    if (!session || !isGame) return;
+    let cancelled = false;
+    void readWmSize(session)
+      .then((state) => {
+        if (cancelled) return;
+        setDeviceScreen(state.physical);
+      })
+      .catch(() => {
+        /* very old Android or no shell */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isGame, session, status]);
+
+  const restoreStoredSize = useCallback(() => {
+    const stored = storedOverride;
+    const s = getAdbClient().getSession();
+    if (!stored || !s) return;
+    setStoredOverride(null);
+    clearStoredOverride();
+    void restoreScreenSize(s, stored.prev).catch(() => {
+      setStoredOverride(stored);
+      saveStoredOverride(stored);
+    });
+  }, [storedOverride]);
 
   const stop = useCallback(() => {
     const handle = handleRef.current;
@@ -298,8 +404,6 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     setProgress({ step: "fetching-server", elapsedMs: 0 });
     const startedAt = performance.now();
     const quality = SCRCPY_QUALITY[qualityKey];
-    const resWidth = clampResolution(gameWidth, 320, 3840, GAME_DEFAULT_WIDTH);
-    const resHeight = clampResolution(gameHeight, 240, 2160, GAME_DEFAULT_HEIGHT);
     const resDpi = clampResolution(gameDpi, 120, 640, GAME_DEFAULT_DPI);
     let failed = false;
 
@@ -307,12 +411,19 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       // Physical screen at a custom aspect ratio: wm size changes the logical
       // display resolution (and thus the aspect ratio scrcpy captures). The
       // override is persistent, so stop() restores the previous state.
-      if (isGame && !advancedMode && sizePreset !== "original") {
-        screenSizePrevRef.current = await applyScreenSize(
+      if (isGame && !advancedMode && resDims) {
+        const previous = await applyScreenSize(
           sessionNow,
           resWidth,
           resHeight,
         );
+        screenSizePrevRef.current = previous;
+        const record: StoredOverride = {
+          prev: previous,
+          applied: { width: resWidth, height: resHeight },
+        };
+        saveStoredOverride(record);
+        setStoredOverride(record);
         // Give the display a moment to relayout before capture starts.
         await new Promise((resolve) => setTimeout(resolve, 350));
       }
@@ -324,7 +435,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         // high bitrate so motion stays smooth, and switch on the realtime
         // profile (1 s keyframes, hardware decode, 20 ms audio lead).
         maxSize: isGame
-          ? advancedMode || sizePreset !== "original"
+          ? advancedMode || resDims
             ? Math.max(resWidth, resHeight)
             : 0
           : quality.maxSize,
@@ -386,16 +497,18 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     }
   }, [
     advancedMode,
+    customHeight,
+    customWidth,
     gameDpi,
-    gameHeight,
-    gameWidth,
     isControl,
     isGame,
     muted,
     volume,
     qualityKey,
     restoreScreenSizeOverride,
-    sizePreset,
+    resDims,
+    resHeight,
+    resWidth,
   ]);
 
   const toggleMute = useCallback(() => {
@@ -478,10 +591,10 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   // A virtual display starts from the 16:9 default; "original" only makes
   // sense for the phone's own screen (leave it alone).
   useEffect(() => {
-    if (isGame && advancedMode && sizePreset === "original") {
-      setSizePreset("16:9");
+    if (isGame && advancedMode && resRatio === "original") {
+      setResRatio("16:9");
     }
-  }, [advancedMode, isGame, sizePreset]);
+  }, [advancedMode, isGame, resRatio]);
 
   // Detect gamepads attached to the computer. Browsers only expose a pad
   // after its first button press, so poll while the tool is in use.
@@ -683,56 +796,72 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         {session && status !== "running" && status !== "starting" && isGame && (
           <label className="tk-scrcpy-quality" title={m.gameResolutionHint}>
             <span>{m.gameResolution}</span>
+            {resRatio !== "custom" && (
+              <select
+                value={resTier}
+                disabled={resRatio === "original"}
+                onChange={(e) => setResTier(Number(e.target.value))}
+                aria-label={m.gameResolutionTier}
+                title={m.gameResolutionTier}
+              >
+                {RES_TIERS.map((tier) => (
+                  <option key={tier} value={tier}>
+                    {tier}p
+                  </option>
+                ))}
+              </select>
+            )}
             <select
-              value={sizePreset}
-              onChange={(e) => {
-                const key = e.target.value;
-                setSizePreset(key);
-                const preset = SCREEN_PRESETS.find((item) => item.key === key);
-                if (preset) {
-                  setGameWidth(preset.width);
-                  setGameHeight(preset.height);
-                }
-              }}
-              aria-label={m.gameResolution}
+              value={resRatio}
+              onChange={(e) => setResRatio(e.target.value)}
+              aria-label={m.gameAspectRatio}
+              title={m.gameAspectRatio}
             >
               {!advancedMode && (
                 <option value="original">{m.screenSizeOriginal}</option>
               )}
-              {SCREEN_PRESETS.map((preset) => (
-                <option key={preset.key} value={preset.key}>
-                  {preset.ratio} · {preset.width}×{preset.height}
+              <option value="native">
+                {m.ratioNative}
+                {nativeLandscape
+                  ? ` ${ratioLabel(nativeLandscape.width, nativeLandscape.height)}`
+                  : ""}
+              </option>
+              {RATIO_OPTIONS.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.label}
                 </option>
               ))}
               <option value="custom">{m.screenSizeCustom}</option>
             </select>
-            <input
-              type="number"
-              min={320}
-              max={3840}
-              step={10}
-              value={gameWidth}
-              disabled={!advancedMode && sizePreset === "original"}
-              onChange={(e) => {
-                setGameWidth(Number(e.target.value));
-                setSizePreset("custom");
-              }}
-              aria-label={m.gameWidth}
-            />
-            <span aria-hidden="true">×</span>
-            <input
-              type="number"
-              min={240}
-              max={2160}
-              step={10}
-              value={gameHeight}
-              disabled={!advancedMode && sizePreset === "original"}
-              onChange={(e) => {
-                setGameHeight(Number(e.target.value));
-                setSizePreset("custom");
-              }}
-              aria-label={m.gameHeight}
-            />
+            {resRatio === "custom" ? (
+              <>
+                <input
+                  type="number"
+                  min={320}
+                  max={3840}
+                  step={10}
+                  value={customWidth}
+                  onChange={(e) => setCustomWidth(Number(e.target.value))}
+                  aria-label={m.gameWidth}
+                />
+                <span aria-hidden="true">×</span>
+                <input
+                  type="number"
+                  min={240}
+                  max={2160}
+                  step={10}
+                  value={customHeight}
+                  onChange={(e) => setCustomHeight(Number(e.target.value))}
+                  aria-label={m.gameHeight}
+                />
+              </>
+            ) : (
+              resDims && (
+                <span className="tk-scrcpy-dims">
+                  {resDims.width}×{resDims.height}
+                </span>
+              )
+            )}
             {advancedMode && (
               <>
                 <span>{m.gameDpi}</span>
@@ -747,9 +876,29 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 />
               </>
             )}
-            <span className="tk-scrcpy-note">{m.gameRealtime}</span>
+            {nativeLandscape && (
+              <span className="tk-scrcpy-note">
+                {m.screenSizeCurrent}: {nativeLandscape.width}×
+                {nativeLandscape.height} ·{" "}
+                {ratioLabel(nativeLandscape.width, nativeLandscape.height)}
+              </span>
+            )}
           </label>
         )}
+        {session &&
+          storedOverride &&
+          isGame &&
+          status !== "starting" &&
+          status !== "running" && (
+            <button
+              type="button"
+              className="tk-btn tk-btn-sm"
+              onClick={restoreStoredSize}
+              title={m.screenSizeRestoreHint}
+            >
+              {m.screenSizeRestore}
+            </button>
+          )}
         {session && status !== "running" && status !== "starting" && isGame && (
           <button
             type="button"
