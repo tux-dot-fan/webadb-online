@@ -154,6 +154,7 @@ export const phoneControlEn: ControlMessages = {
       phoneControl: "Phone control",
       menuBack: "Back",
       joystickCenter: "Joystick center",
+      gamepadPreset: "Controller preset",
       joystickCenterHint: "Place this point on the virtual stick; W/A/S/D and the four diagonals then drag from the center instead of tapping.",
       mappingMouseButtons: "Mouse buttons",
       mappingKeys: "Keyboard keys",

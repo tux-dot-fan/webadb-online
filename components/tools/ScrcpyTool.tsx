@@ -56,7 +56,9 @@ import {
   type KeymapKit,
 } from "@/lib/scrcpy/keymap";
 import {
+  GAMEPAD_PRESETS,
   KEYMAP_PRESETS,
+  buildGamepadPresetMappings,
   buildPresetMappings,
   withDefaultMouseButtons,
 } from "@/lib/scrcpy/keymap-presets";
@@ -2457,6 +2459,34 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
             ) : (
               <>
                 <p className="tk-scrcpy-note">{m.gamepadMapHint}</p>
+                <div className="tk-mapping-row">
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const preset = GAMEPAD_PRESETS.find(
+                        (item) => item.id === e.target.value,
+                      );
+                      if (!preset) return;
+                      setKeyMappings((list) => [
+                        ...list.filter((item) => !isGamepadCode(item.code)),
+                        ...buildGamepadPresetMappings(
+                          preset,
+                          (index) =>
+                            `k${Date.now().toString(36)}${index.toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+                        ),
+                      ]);
+                      setSelectedMappingId(null);
+                    }}
+                    aria-label={m.gamepadPreset}
+                  >
+                    <option value="">{m.gamepadPreset}</option>
+                    {GAMEPAD_PRESETS.map((preset) => (
+                      <option key={preset.id} value={preset.id}>
+                        {preset.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div className="tk-mapping-section">
                   <div className="tk-mapping-head">
                     <strong>{m.mappingGamepad}</strong>

@@ -6,7 +6,7 @@
 // exact UI of their device and game version.
 
 import type { KeyMapping } from "./keymap";
-import { keyLabel } from "./keymap";
+import { gamepadButtonLabel, keyLabel } from "./keymap";
 
 type PresetPoint = [code: string, x: number, y: number];
 
@@ -279,4 +279,123 @@ export function buildPresetMappings(presetId: string): KeyMapping[] {
     y,
   }));
   return withDefaultMouseButtons(base, () => makeId());
+}
+
+// ── Gamepad presets ─────────────────────────────────────────────────────────
+// Common controllers: every button (plus left-stick directions) is preset at
+// a typical landscape position; only the labels differ per controller family.
+
+export interface GamepadPreset {
+  id: string;
+  name: string;
+  /** Per-button labels (pad index → label); falls back to standard labels. */
+  labels?: Record<number, string>;
+}
+
+/** Same ergonomics for every controller: triggers top corners, face buttons
+ *  lower right, D-pad and left stick lower left. */
+const PAD_POINTS: Array<[number, number, number]> = [
+  // triggers / shoulders
+  [6, 0.12, 0.1],
+  [4, 0.22, 0.14],
+  [5, 0.78, 0.14],
+  [7, 0.88, 0.1],
+  // system buttons
+  [8, 0.42, 0.4],
+  [16, 0.5, 0.26],
+  [9, 0.58, 0.4],
+  // left stick
+  [10, 0.3, 0.88],
+  // right stick
+  [11, 0.7, 0.88],
+  // D-pad
+  [12, 0.14, 0.4],
+  [13, 0.14, 0.56],
+  [14, 0.08, 0.48],
+  [15, 0.2, 0.48],
+  // face buttons: 0 bottom, 1 right, 2 left, 3 top
+  [0, 0.86, 0.78],
+  [1, 0.93, 0.7],
+  [2, 0.79, 0.7],
+  [3, 0.86, 0.62],
+];
+
+const PAD_STICK_POINTS: Array<[string, number, number]> = [
+  ["stick:up", 0.34, 0.62],
+  ["stick:down", 0.34, 0.8],
+  ["stick:left", 0.28, 0.71],
+  ["stick:right", 0.4, 0.71],
+];
+
+export const GAMEPAD_PRESETS: GamepadPreset[] = [
+  { id: "xbox", name: "Xbox" },
+  {
+    id: "playstation",
+    name: "PlayStation",
+    labels: {
+      0: "×",
+      1: "○",
+      2: "□",
+      3: "△",
+      4: "L1",
+      5: "R1",
+      6: "L2",
+      7: "R2",
+      8: "Share",
+      9: "Options",
+      16: "PS",
+    },
+  },
+  {
+    id: "switch",
+    name: "Switch Pro",
+    labels: {
+      0: "B",
+      1: "A",
+      2: "Y",
+      3: "X",
+      4: "L",
+      5: "R",
+      6: "ZL",
+      7: "ZR",
+      8: "-",
+      9: "+",
+      16: "Home",
+    },
+  },
+];
+
+export function buildGamepadPresetMappings(
+  preset: GamepadPreset,
+  idFor: (index: number) => string,
+): KeyMapping[] {
+  const labelFor = (index: number) =>
+    preset.labels?.[index] ?? gamepadButtonLabel(index);
+  const out: KeyMapping[] = [];
+  let n = 0;
+  for (const [index, x, y] of PAD_POINTS) {
+    out.push({
+      id: idFor(n++),
+      code: `pad:${index}`,
+      label: labelFor(index),
+      x,
+      y,
+    });
+  }
+  const stickLabels: Record<string, string> = {
+    "stick:up": "L↑",
+    "stick:down": "L↓",
+    "stick:left": "L←",
+    "stick:right": "L→",
+  };
+  for (const [code, x, y] of PAD_STICK_POINTS) {
+    out.push({
+      id: idFor(n++),
+      code,
+      label: stickLabels[code] ?? keyLabel(code),
+      x,
+      y,
+    });
+  }
+  return out;
 }

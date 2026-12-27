@@ -154,6 +154,7 @@ export const screenMirrorZh: MirrorMessages = {
       phoneControl: "手机控制",
       menuBack: "返回",
       joystickCenter: "摇杆中心",
+      gamepadPreset: "手柄方案",
       joystickCenterHint: "把这个点放到虚拟摇杆中心后，W/A/S/D 和四个斜向组合键会从中心点拖拽到各自位置，而不是直接按压。",
       mappingMouseButtons: "鼠标按键",
       mappingKeys: "键盘按键",

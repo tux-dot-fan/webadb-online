@@ -154,6 +154,7 @@ export const screenMirrorJa: MirrorMessages = {
       phoneControl: "スマホ操作",
       menuBack: "戻る",
       joystickCenter: "スティック中心",
+      gamepadPreset: "コントローラー構成",
       joystickCenterHint: "仮想スティックの中心に置くと、W/A/S/D と4つの斜めキーは直接押すのではなく中心からドラッグする動作になります。",
       mappingMouseButtons: "マウスボタン",
       mappingKeys: "キーボードのキー",

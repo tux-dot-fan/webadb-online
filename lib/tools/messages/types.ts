@@ -1273,6 +1273,7 @@ export interface ScrcpyPanelMessages {
   soundSettings: string;
   phoneControl: string;
   menuBack: string;
+  gamepadPreset: string;
   joystickCenter: string;
   joystickCenterHint: string;
   mappingMouseButtons: string;

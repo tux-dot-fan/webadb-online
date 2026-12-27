@@ -80,8 +80,19 @@ export class ScrcpyCanvasInput {
     if (!size) return null;
     const rect = this.#canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
-    const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+    // The canvas uses object-fit: contain, so in fullscreen / fill modes the
+    // picture may be letterboxed inside the element box. Map pointer
+    // coordinates against the picture rect, not the element box.
+    const scale = Math.min(
+      rect.width / size.width,
+      rect.height / size.height,
+    );
+    const drawWidth = size.width * scale;
+    const drawHeight = size.height * scale;
+    const left = rect.left + (rect.width - drawWidth) / 2;
+    const top = rect.top + (rect.height - drawHeight) / 2;
+    const nx = clamp((e.clientX - left) / drawWidth, 0, 1);
+    const ny = clamp((e.clientY - top) / drawHeight, 0, 1);
     return {
       x: Math.round(nx * size.width),
       y: Math.round(ny * size.height),

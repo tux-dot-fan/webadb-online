@@ -283,6 +283,9 @@ export function attachMouseButtons(
   // Keep the canvas from also injecting its own touch for the same click.
   const onPointerDown = (e: PointerEvent) => {
     if (stopped || options.isPaused()) return;
+    // Only in look mode does the mapped mouse button own the click. Outside
+    // look mode the click must reach the canvas and become a normal touch.
+    if (document.pointerLockElement !== options.element) return;
     if (e.target !== options.element) return;
     if (!find(e.button)) return;
     e.stopPropagation();
