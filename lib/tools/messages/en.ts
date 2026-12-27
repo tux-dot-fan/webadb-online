@@ -2498,20 +2498,52 @@ export const en: ToolsMessages = {
       lead: "What people ask before mirroring a phone to a computer.",
       items: [
         {
-          q: "How do I play an Android game on my computer without installing an app?",
-          a: "Connect the phone by USB, open this page in Chrome, Edge or Opera, allow USB debugging, and press Start game mirroring. Turn on Advanced mode to create a virtual display and launch the game there; the browser sends a temporary server over ADB, so no app is installed on the phone.",
+          q: "How do I connect the phone for the first time?",
+          a: "Use a USB data cable (not a charge-only one). On the phone enable Developer options and USB debugging, then plug it in. The phone shows an \"Allow USB debugging?\" dialog with an RSA fingerprint — tap Allow, ideally with \"Always allow from this computer\". Nothing is installed on the phone: the browser pushes a temporary server over ADB. If no dialog appears, unlock the phone, try another cable/port, or revoke USB debugging authorisations in Developer options and reconnect.",
         },
         {
           q: "What does Advanced mode do?",
-          a: "It creates a virtual display on the phone and lets you launch an installed game there, so the game does not take over the phone's own screen. It needs Android 13 or newer.",
+          a: "It creates a virtual display on the phone and lets you launch an installed game there, so the game does not take over the phone's own screen. It needs Android 13 or newer. After Start, use the app launcher in the Phone control section of the control panel to start a game on that virtual display.",
         },
         {
-          q: "Can I use my keyboard in the game?",
-          a: "Yes. Turn on Keyboard passthrough and every key except Esc goes straight to the phone, without the browser handling shortcuts. Esc leaves passthrough. A few browser-reserved shortcuts such as Ctrl+W cannot be intercepted by a web page.",
+          q: "Where are all the buttons after I press Start?",
+          a: "Everything that only makes sense while running is in the control panel: tap the floating Map ball on the picture. It opens a draggable dialog with a category rail on the left — Display, Sound, Phone control, Gamepad, Keyboard & mouse — and the matching controls on the right. Stop mirroring is at the bottom of the rail. Fill-browser and fullscreen stay on the toolbar as well.",
         },
         {
-          q: "Why is the mirrored screen black?",
-          a: "Some apps block screen capture for privacy or DRM. Leave the protected app, or mirror the home screen, and the picture returns.",
+          q: "How do I set up keyboard mapping?",
+          a: "Open the panel and choose Keyboard & mouse, tick the mapping checkbox, then pick a preset (MOBA, FPS, TFT and others) or one of your saved kits. Every marker on the picture can be dragged. Use Add key to bind a new key: press the key (or two keys together for a combo such as W+D) and drag the new marker into place. Each preset already includes the left-hand block: 1-6, QWERTY, ASDFGH, ZXCVB, Tab, Caps, Ctrl, Shift, Alt, Space and the arrow keys, plus the four WASD diagonals (W+A, W+D, S+A, S+D).",
+        },
+        {
+          q: "What is Keyboard passthrough for?",
+          a: "Turning on Keyboard passthrough sends every key except Esc straight to the phone as key events, without browser shortcuts — useful for text entry or games that prefer raw keys. Esc leaves passthrough. Keyboard passthrough and keyboard mapping exclude each other; a few browser-reserved shortcuts such as Ctrl+W cannot be intercepted by a web page.",
+        },
+        {
+          q: "How does mouse look work, and what does Enter do?",
+          a: "Turn on Mouse look and click the picture once to lock the pointer. Mouse movement then turns the camera, and the LMB/RMB/MMB markers become mouse buttons (left, right, middle) while the pointer is locked. Press Enter (with keyboard/mouse mapping on) to flip between look mode and normal mouse mode: in normal mode the cursor is visible and a left click is a tap at that spot on the picture — it does not trigger the mapped LMB marker. Sensitivity has a slider plus min/max fields so you can widen the range.",
+        },
+        {
+          q: "How does the joystick center work?",
+          a: "In Keyboard & mouse add a Joystick center marker (◎) and drag it onto the virtual stick in the game. From then on W, A, S, D, the arrow keys and the four diagonals go down at the center and drag to the direction point instead of tapping their own position — a real joystick drag, so you can hold a direction. Remove the center marker to go back to plain presses.",
+        },
+        {
+          q: "Clicks are offset in fullscreen or there are black bars.",
+          a: "The picture is scaled with aspect-fit, so letterbox bars can appear. Touch coordinates are mapped against the actual picture area, not the browser window, so taps and drags land correctly in fullscreen and fill-browser modes. Use Fill browser to crop the bars, or pick resolution and aspect ratio in the resolution dialog before starting; the portrait/landscape native size and the monitor ratio are shown there.",
+        },
+        {
+          q: "Can I use a gamepad, USB or Bluetooth?",
+          a: "Yes. Gamepad mapping binds controller buttons, the D-pad and the left-stick directions to markers on the picture; Gamepad passthrough sends the controller to Android as key events. Presets exist for Xbox-, PlayStation- and Switch-style layouts. The panel shows a live pressed-button readout and highlights the matching marker. Browsers hide Bluetooth pads until a button is pressed, so press any button first if it is not detected; mapping and passthrough for the same controller exclude each other.",
+        },
+        {
+          q: "Can keyboard and gamepad mapping be on at the same time?",
+          a: "Yes. Keyboard & mouse mapping and Gamepad mapping have separate checkboxes and work independently — both on, only one, or neither. If a mapped key or button does nothing, check that its checkbox is ticked, that a marker capture is not still waiting for a key (closing the panel cancels it), and that the game has focus. A ring appears at the marker whenever a mapped key, gamepad button or mouse button fires.",
+        },
+        {
+          q: "How do I share a mapping with someone else?",
+          a: "Use Export in the Keyboard & mouse section: it downloads a JSON config (mappings, combos, mouse and gamepad bindings, sensitivity, resolution) and a PNG screenshot of the current picture with every marker drawn at its position. Import reads the JSON back. The filename includes the resolution, so check the aspect ratio before applying someone else's layout.",
+        },
+        {
+          q: "Audio, screen off and picture-in-picture",
+          a: "Device audio starts at Android 11; Sound has mute and a volume slider. Screen off turns the phone display off while mirroring continues. Picture-in-picture pops the picture into a small always-on-top window that you can resize and move anywhere on the desktop, outside the browser window. Some apps block screen capture and show black — leave that app and the picture returns.",
         },
       ],
     },
