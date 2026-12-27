@@ -1908,6 +1908,25 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               {m.stop}
             </button>
           )}
+        {isGame && status === "running" && (
+          <>
+            <button
+              type="button"
+              className="tk-btn tk-btn-sm"
+              onClick={() => void toggleFill()}
+              aria-pressed={isFill}
+            >
+              {isFill ? m.exitFill : m.fillBrowser}
+            </button>
+            <button
+              type="button"
+              className="tk-btn tk-btn-sm"
+              onClick={() => void toggleFullscreen()}
+            >
+              {isFull ? m.exitFullscreen : m.fullscreen}
+            </button>
+          </>
+        )}
         {status === "starting" && <span className="tk-scrcpy-note">{m.starting}</span>}
         {!isGame && runningControls}
       </div>
