@@ -165,21 +165,48 @@ export const DEFAULT_MOUSE_POINTS: PresetPoint[] = [
   ["mouse:1", 0.93, 0.88], // middle
 ];
 
-/** Extra left-hand keys every preset/kit gets when not already present. */
+/** Left-hand keys every preset/kit gets when not already present. */
 const DEFAULT_LEFT_HAND_POINTS: PresetPoint[] = [
-  ["KeyQ", 0.06, 0.34],
-  ["KeyE", 0.36, 0.34],
-  ["KeyR", 0.06, 0.2],
-  ["KeyF", 0.36, 0.2],
-  ["KeyZ", 0.06, 0.5],
-  ["KeyX", 0.36, 0.5],
-  ["ShiftLeft", 0.3, 0.6],
-  ["ControlLeft", 0.42, 0.6],
-  ["Space", 0.3, 0.47],
-  ["Digit1", 0.16, 0.07],
-  ["Digit2", 0.27, 0.07],
-  ["Digit3", 0.38, 0.07],
-  ["Digit4", 0.49, 0.07],
+  // number row
+  ["Digit1", 0.04, 0.06],
+  ["Digit2", 0.1, 0.06],
+  ["Digit3", 0.16, 0.06],
+  ["Digit4", 0.22, 0.06],
+  ["Digit5", 0.28, 0.06],
+  ["Digit6", 0.34, 0.06],
+  // QWERTY
+  ["KeyQ", 0.04, 0.14],
+  ["KeyW", 0.105, 0.14],
+  ["KeyE", 0.17, 0.14],
+  ["KeyR", 0.235, 0.14],
+  ["KeyT", 0.3, 0.14],
+  ["KeyY", 0.365, 0.14],
+  // ASDFGH
+  ["KeyA", 0.05, 0.22],
+  ["KeyS", 0.115, 0.22],
+  ["KeyD", 0.18, 0.22],
+  ["KeyF", 0.245, 0.22],
+  ["KeyG", 0.31, 0.22],
+  ["KeyH", 0.375, 0.22],
+  // ZXCVB
+  ["KeyZ", 0.05, 0.3],
+  ["KeyX", 0.115, 0.3],
+  ["KeyC", 0.18, 0.3],
+  ["KeyV", 0.245, 0.3],
+  ["KeyB", 0.31, 0.3],
+  // modifiers
+  ["Tab", 0.04, 0.38],
+  ["CapsLock", 0.11, 0.38],
+  ["ShiftLeft", 0.19, 0.38],
+  ["ControlLeft", 0.27, 0.38],
+  ["AltLeft", 0.35, 0.38],
+  // space
+  ["Space", 0.19, 0.46],
+  // arrow keys
+  ["ArrowUp", 0.36, 0.56],
+  ["ArrowLeft", 0.3, 0.64],
+  ["ArrowDown", 0.36, 0.72],
+  ["ArrowRight", 0.42, 0.64],
 ];
 
 /** WASD diagonal combos: midpoint of the two single-key markers. */

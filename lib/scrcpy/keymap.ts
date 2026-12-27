@@ -102,6 +102,8 @@ export function keyLabel(code: string): string {
       return "Enter";
     case "Tab":
       return "Tab";
+    case "CapsLock":
+      return "Caps";
     case "Backspace":
       return "Bksp";
     default:
