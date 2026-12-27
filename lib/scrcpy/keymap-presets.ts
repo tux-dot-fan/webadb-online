@@ -151,15 +151,52 @@ export const KEYMAP_PRESETS: KeymapPreset[] = [
 
 let seq = 0;
 
+function presetLabel(code: string): string {
+  if (code === "mouse:0") return "LMB";
+  if (code === "mouse:1") return "MMB";
+  if (code === "mouse:2") return "RMB";
+  return keyLabel(code);
+}
+
+/** Default mouse-button markers every preset/kit starts with (draggable). */
+export const DEFAULT_MOUSE_POINTS: PresetPoint[] = [
+  ["mouse:0", 0.86, 0.74], // left: fire / attack
+  ["mouse:2", 0.77, 0.56], // right: aim
+  ["mouse:1", 0.93, 0.88], // middle
+];
+
+/** Add any missing default mouse-button markers to a mapping list. */
+export function withDefaultMouseButtons(
+  mappings: KeyMapping[],
+  makeId: (index: number) => string,
+): KeyMapping[] {
+  const missing = DEFAULT_MOUSE_POINTS.filter(
+    ([code]) => !mappings.some((item) => item.code === code),
+  );
+  if (missing.length === 0) return mappings;
+  return [
+    ...mappings,
+    ...missing.map(([code, x, y], index) => ({
+      id: makeId(mappings.length + index),
+      code,
+      label: presetLabel(code),
+      x,
+      y,
+    })),
+  ];
+}
+
 /** Expand a preset into fresh mapping records (unique ids, no duplicates). */
 export function buildPresetMappings(presetId: string): KeyMapping[] {
   const preset = KEYMAP_PRESETS.find((item) => item.id === presetId);
   if (!preset) return [];
-  return preset.points.map(([code, x, y]) => ({
-    id: `p${Date.now().toString(36)}${(seq++).toString(36)}`,
+  const makeId = () => `p${Date.now().toString(36)}${(seq++).toString(36)}`;
+  const base = preset.points.map(([code, x, y]) => ({
+    id: makeId(),
     code,
-    label: keyLabel(code),
+    label: presetLabel(code),
     x,
     y,
   }));
+  return withDefaultMouseButtons(base, () => makeId());
 }
