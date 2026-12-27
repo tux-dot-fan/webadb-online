@@ -1178,7 +1178,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       isPaused: () => keyMapCapturing || status !== "running",
       onTouch: onKeyTouch,
     });
-  }, [isGame, keyMapCapturing, keyMapOn, onKeyTouch, status]);
+  }, [isGame, keyMapCapturing, keyMapOn, mouseLookOn, onKeyTouch, status]);
 
   // Where the video picture actually is inside the stage (the canvas uses
   // object-fit: contain, so the element box can be letterboxed). Markers are

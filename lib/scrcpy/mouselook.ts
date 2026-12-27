@@ -242,6 +242,8 @@ export function attachMouseButtons(
 
   const onDown = (e: MouseEvent) => {
     if (stopped || options.isPaused()) return;
+    // Only while the pointer is locked (look mode active).
+    if (document.pointerLockElement !== options.element) return;
     if (e.target !== options.element) return;
     const only = options.onlyButton?.() ?? null;
     if (only !== null && e.button !== only) return;
