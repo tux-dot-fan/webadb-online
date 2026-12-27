@@ -292,6 +292,10 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [gamepadOn, setGamepadOn] = useState(false);
   const [gamepads, setGamepads] = useState<ConnectedGamepad[]>([]);
   const [gamepadIndex, setGamepadIndex] = useState<number | null>(null);
+  const [padTest, setPadTest] = useState<{
+    code: string;
+    label: string;
+  } | null>(null);
   const screenSizePrevRef = useRef<WmSizeState | null>(null);
 
   // Keep the local display awake for the whole mirror session, including
@@ -994,6 +998,55 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       setResRatio("16:9");
     }
   }, [advancedMode, isGame, resRatio]);
+
+  // Live button readout while the gamepad panel is open (also catches
+  // Bluetooth pads that only become visible after their first button press).
+  useEffect(() => {
+    if (!isGame || mappingDialog !== "gamepad" || status !== "running") {
+      setPadTest(null);
+      return;
+    }
+    let raf = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      if (now - last >= 50) {
+        last = now;
+        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+        const pad =
+          (gamepadIndex != null && pads[gamepadIndex]?.connected
+            ? pads[gamepadIndex]
+            : null) ??
+          Array.from(pads).find((item) => item && item.connected) ??
+          null;
+        let found: { code: string; label: string } | null = null;
+        if (pad) {
+          for (let i = 0; i < pad.buttons.length && i < 18; i++) {
+            const button = pad.buttons[i];
+            if (button && (button.pressed || button.value > 0.5)) {
+              found = { code: `pad:${i}`, label: gamepadButtonLabel(i) };
+              break;
+            }
+          }
+          if (!found) {
+            const x = pad.axes[0] ?? 0;
+            const y = pad.axes[1] ?? 0;
+            if (y < -0.7) found = { code: "stick:up", label: "L↑" };
+            else if (y > 0.7) found = { code: "stick:down", label: "L↓" };
+            else if (x < -0.7) found = { code: "stick:left", label: "L←" };
+            else if (x > 0.7) found = { code: "stick:right", label: "L→" };
+          }
+        }
+        setPadTest((prev) =>
+          prev?.code === found?.code && prev?.label === found?.label
+            ? prev
+            : found,
+        );
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [gamepadIndex, isGame, mappingDialog, status]);
 
   // Detect gamepads attached to the computer. Browsers only expose a pad
   // after its first button press, so poll while the tool is in use.
@@ -2502,6 +2555,15 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
             ) : (
               <>
                 <p className="tk-scrcpy-note">{m.gamepadMapHint}</p>
+                <div className="tk-mapping-row tk-pad-test">
+                  <span>
+                    {padTest
+                      ? `${m.gamepadNowPressed}: ${padTest.label} (${padTest.code})`
+                      : gamepads.length === 0
+                        ? m.gamepadPressToWake
+                        : `${m.gamepadReady}: ${gamepads[0]?.id.slice(0, 28) ?? ""}`}
+                  </span>
+                </div>
                 <div className="tk-mapping-row">
                   <select
                     value=""
@@ -2551,7 +2613,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                       <button
                         key={mapping.id}
                         type="button"
-                        className="tk-btn tk-btn-sm"
+                        className={`tk-btn tk-btn-sm${
+                          padTest?.code === mapping.code ? " is-active" : ""
+                        }`}
                         onClick={() => removeMapping(mapping.id)}
                       >
                         {mapping.label} ×

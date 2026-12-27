@@ -139,7 +139,7 @@ export function attachGamepadForwarding(
     if (typeof navigator === "undefined" || !navigator.getGamepads) return null;
     const pads = navigator.getGamepads();
     const wanted = options.getIndex?.();
-    if (wanted != null && pads[wanted]) return pads[wanted];
+    if (wanted != null && pads[wanted]?.connected) return pads[wanted];
     for (const pad of pads) {
       if (pad && pad.connected) return pad;
     }

@@ -1274,6 +1274,9 @@ export interface ScrcpyPanelMessages {
   phoneControl: string;
   menuBack: string;
   gamepadPreset: string;
+  gamepadReady: string;
+  gamepadPressToWake: string;
+  gamepadNowPressed: string;
   joystickCenter: string;
   joystickCenterHint: string;
   mappingMouseButtons: string;

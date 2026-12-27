@@ -4031,3 +4031,14 @@
     grid-template-columns: 1fr;
   }
 }
+
+.tk-pad-test span {
+  font-weight: 600;
+  color: #9fd2ff;
+}
+
+.tk-mapping-chips .is-active {
+  background: #2f9bff;
+  border-color: #9fd2ff;
+  color: #fff;
+}
