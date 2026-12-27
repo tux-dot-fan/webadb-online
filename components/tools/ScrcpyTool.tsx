@@ -57,6 +57,7 @@ import {
 import { KEYMAP_PRESETS, buildPresetMappings } from "@/lib/scrcpy/keymap-presets";
 import {
   MOUSE_LOOK_CODE,
+  attachMouseButtons,
   attachMouseLook,
   mouseButtonCode,
   mouseButtonLabel,
@@ -244,6 +245,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [keyMappings, setKeyMappings] = useState<KeyMapping[]>([]);
   const [keyMapCapturing, setKeyMapCapturing] = useState(false);
   const [comboCapture, setComboCapture] = useState(false);
+  const [captureMouseButton, setCaptureMouseButton] = useState<number | null>(
+    null,
+  );
   const [mouseLookOn, setMouseLookOn] = useState(false);
   const [mouseLocked, setMouseLocked] = useState(false);
   const [activeRings, setActiveRings] = useState<
@@ -919,6 +923,10 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   }, [mappingDialog]);
 
   useEffect(() => {
+    if (!keyMapCapturing) setCaptureMouseButton(null);
+  }, [keyMapCapturing]);
+
+  useEffect(() => {
     keyMappingsRef.current = keyMappings;
     saveKeyMappings(keyMappings);
   }, [keyMappings]);
@@ -1042,13 +1050,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     // Mouse buttons in the picture area also create a mapping.
     const onMouseDown = (e: MouseEvent) => {
       const target = e.target as Element | null;
-      if (
-        target &&
-        target.closest &&
-        (target.closest(".tk-keymap-tools") ||
-          target.closest(".tk-mapping-panel") ||
-          target.closest(".tk-mapping-ball"))
-      ) {
+      const canvas = canvasRef.current;
+      if (!target || !canvas || target !== canvas) return;
+      if (captureMouseButton !== null && e.button !== captureMouseButton) {
         return;
       }
       e.preventDefault();
@@ -1063,7 +1067,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       window.removeEventListener("mousedown", onMouseDown, true);
       cancelAnimationFrame(frame);
     };
-  }, [comboCapture, gamepadIndex, keyMapCapturing]);
+  }, [captureMouseButton, comboCapture, gamepadIndex, keyMapCapturing]);
 
   // Visual feedback: a ring at the touch point while a mapped key, gamepad
   // button or mouse button is held.
@@ -1126,6 +1130,23 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     onKeyTouch,
     status,
   ]);
+
+  useEffect(() => {
+    if (!isGame || !keyMapOn || status !== "running") return;
+    const canvas = canvasRef.current;
+    const controller = handleRef.current?.controller;
+    if (!canvas || !controller) return;
+    return attachMouseButtons(controller, {
+      element: canvas,
+      getMappings: () => keyMappingsRef.current,
+      getSize: () => ({
+        width: handleRef.current?.width ?? 0,
+        height: handleRef.current?.height ?? 0,
+      }),
+      isPaused: () => keyMapCapturing || status !== "running",
+      onTouch: onKeyTouch,
+    });
+  }, [isGame, keyMapCapturing, keyMapOn, onKeyTouch, status]);
 
   // Where the video picture actually is inside the stage (the canvas uses
   // object-fit: contain, so the element box can be letterboxed). Markers are
@@ -2147,7 +2168,20 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                             {mapping.label} ×
                           </button>
                         ) : (
-                          <span className="tk-scrcpy-note">—</span>
+                          <button
+                            type="button"
+                            className="tk-btn tk-btn-sm"
+                            onClick={() => {
+                              setComboCapture(false);
+                              setCaptureMouseButton(button);
+                              setKeyMapCapturing(true);
+                            }}
+                            disabled={keyMapCapturing}
+                          >
+                            {keyMapCapturing && captureMouseButton === button
+                              ? m.keyMapCapturing
+                              : m.keyMapAdd}
+                          </button>
                         )}
                       </div>
                     );
@@ -2161,6 +2195,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                       type="button"
                       className="tk-btn tk-btn-sm"
                       onClick={() => {
+                        setCaptureMouseButton(null);
                         setComboCapture(false);
                         setKeyMapCapturing(true);
                       }}
@@ -2174,6 +2209,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                       type="button"
                       className="tk-btn tk-btn-sm"
                       onClick={() => {
+                        setCaptureMouseButton(null);
                         setComboCapture(true);
                         setKeyMapCapturing(true);
                       }}

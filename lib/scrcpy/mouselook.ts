@@ -7,8 +7,8 @@
 // finger lifts and restarts at the anchor — a "swipe, re-center" cycle that
 // keeps the camera turning indefinitely.
 //
-// Left / right mouse buttons are first-class mappings ("mouse:0", "mouse:2"):
-// while the button is held, a finger stays down at that mapping's marker.
+// Mouse buttons are handled separately by attachMouseButtons so they work
+// with or without pointer lock.
 
 import { AndroidMotionEventAction, type ScrcpyControlMessageWriter } from "@yume-chan/scrcpy";
 import type { KeyMapping } from "./keymap";
@@ -55,8 +55,6 @@ export function attachMouseLook(
   let lookDown = false;
   let lookX = 0;
   let lookY = 0;
-  const buttonHeld = new Map<number, bigint>();
-
   const touch = (
     pointerId: bigint,
     action: AndroidMotionEventAction,
@@ -147,54 +145,9 @@ export function attachMouseLook(
     touch(BigInt(90), AndroidMotionEventAction.Move, lookX, lookY);
   };
 
-  const onMouseDown = (e: MouseEvent) => {
-    if (stopped || options.isPaused()) return;
-    if (document.pointerLockElement !== element) return;
-    e.preventDefault();
-    const mapping = options
-      .getMappings()
-      .find((item) => item.code === mouseButtonCode(e.button));
-    if (!mapping) return;
-    const pointerId = BigInt(91 + e.button);
-    if (buttonHeld.has(e.button)) return;
-    buttonHeld.set(e.button, pointerId);
-    touch(pointerId, AndroidMotionEventAction.Down, mapping.x, mapping.y);
-    options.onTouch?.(mapping.code, mapping, true);
-    log(`mouselook: button ${e.button} down`);
-  };
-
-  const onMouseUp = (e: MouseEvent) => {
-    if (stopped) return;
-    const pointerId = buttonHeld.get(e.button);
-    if (pointerId === undefined) return;
-    const mapping = options
-      .getMappings()
-      .find((item) => item.code === mouseButtonCode(e.button));
-    buttonHeld.delete(e.button);
-    if (!mapping) return;
-    touch(pointerId, AndroidMotionEventAction.Up, mapping.x, mapping.y);
-    options.onTouch?.(mapping.code, mapping, false);
-  };
-
-  const releaseButtons = () => {
-    for (const [button, pointerId] of buttonHeld) {
-      const mapping = options
-        .getMappings()
-        .find((item) => item.code === mouseButtonCode(button));
-      buttonHeld.delete(button);
-      if (mapping) {
-        touch(pointerId, AndroidMotionEventAction.Up, mapping.x, mapping.y);
-        options.onTouch?.(mapping.code, mapping, false);
-      }
-    }
-  };
-
   const onLockChange = () => {
     const locked = document.pointerLockElement === element;
-    if (!locked) {
-      liftLook();
-      releaseButtons();
-    }
+    if (!locked) liftLook();
     options.onLockChange?.(locked);
   };
 
@@ -216,19 +169,14 @@ export function attachMouseLook(
   element.addEventListener("contextmenu", onContextMenu);
   document.addEventListener("pointerlockchange", onLockChange);
   document.addEventListener("mousemove", onMouseMove);
-  document.addEventListener("mousedown", onMouseDown);
-  document.addEventListener("mouseup", onMouseUp);
 
   return () => {
     stopped = true;
     liftLook();
-    releaseButtons();
     element.removeEventListener("click", onClick);
     element.removeEventListener("contextmenu", onContextMenu);
     document.removeEventListener("pointerlockchange", onLockChange);
     document.removeEventListener("mousemove", onMouseMove);
-    document.removeEventListener("mousedown", onMouseDown);
-    document.removeEventListener("mouseup", onMouseUp);
     if (document.pointerLockElement === element) {
       try {
         document.exitPointerLock();
@@ -237,5 +185,118 @@ export function attachMouseLook(
       }
     }
     options.onLockChange?.(false);
+  };
+}
+
+
+// ── Mouse buttons as first-class touch mappings ──────────────────────────────
+// Left / right / middle buttons ("mouse:0", "mouse:2", "mouse:1") behave like
+// keyboard keys: holding the button keeps a finger down at the marker, whether
+// or not mouse-look (pointer lock) is enabled. Only clicks on the picture
+// itself count so UI (dialogs, floating ball) stays clickable.
+export interface MouseButtonsOptions {
+  element: HTMLCanvasElement;
+  getMappings: () => KeyMapping[];
+  getSize: () => { width: number; height: number };
+  isPaused: () => boolean;
+  /** Only accept this button (used while binding a specific button). */
+  onlyButton?: () => number | null;
+  onTouch?: (code: string, mapping: KeyMapping, down: boolean) => void;
+}
+
+export function attachMouseButtons(
+  controller: ScrcpyControlMessageWriter,
+  options: MouseButtonsOptions,
+): () => void {
+  const held = new Map<number, bigint>();
+  let stopped = false;
+
+  const send = (
+    pointerId: bigint,
+    action: AndroidMotionEventAction,
+    mapping: KeyMapping,
+  ) => {
+    const size = options.getSize();
+    if (!size.width || !size.height) return;
+    void controller
+      .injectTouch({
+        action,
+        pointerId,
+        pointerX: Math.max(0, Math.round(mapping.x * size.width)),
+        pointerY: Math.max(0, Math.round(mapping.y * size.height)),
+        videoWidth: size.width,
+        videoHeight: size.height,
+        pressure: 1,
+        actionButton: 0,
+        buttons: 0,
+      })
+      .catch(() => {
+        /* control stream closed */
+      });
+  };
+
+  const find = (button: number): KeyMapping | null =>
+    options
+      .getMappings()
+      .find((item) => item.code === mouseButtonCode(button)) ?? null;
+
+  const onDown = (e: MouseEvent) => {
+    if (stopped || options.isPaused()) return;
+    if (e.target !== options.element) return;
+    const only = options.onlyButton?.() ?? null;
+    if (only !== null && e.button !== only) return;
+    const mapping = find(e.button);
+    if (!mapping) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (held.has(e.button)) return;
+    const pointerId = BigInt(200 + e.button);
+    held.set(e.button, pointerId);
+    send(pointerId, AndroidMotionEventAction.Down, mapping);
+    options.onTouch?.(mapping.code, mapping, true);
+  };
+
+  const onUp = (e: MouseEvent) => {
+    if (stopped) return;
+    const pointerId = held.get(e.button);
+    if (pointerId === undefined) return;
+    held.delete(e.button);
+    const mapping = find(e.button);
+    if (!mapping) return;
+    send(pointerId, AndroidMotionEventAction.Up, mapping);
+    options.onTouch?.(mapping.code, mapping, false);
+  };
+
+  const releaseAll = () => {
+    for (const [button, pointerId] of held) {
+      const mapping = find(button);
+      held.delete(button);
+      if (mapping) {
+        send(pointerId, AndroidMotionEventAction.Up, mapping);
+        options.onTouch?.(mapping.code, mapping, false);
+      }
+    }
+  };
+
+  // Keep the canvas from also injecting its own touch for the same click.
+  const onPointerDown = (e: PointerEvent) => {
+    if (stopped || options.isPaused()) return;
+    if (e.target !== options.element) return;
+    if (!find(e.button)) return;
+    e.stopPropagation();
+  };
+
+  options.element.addEventListener("pointerdown", onPointerDown, true);
+  options.element.addEventListener("mousedown", onDown);
+  window.addEventListener("mouseup", onUp);
+  window.addEventListener("blur", releaseAll);
+
+  return () => {
+    stopped = true;
+    releaseAll();
+    options.element.removeEventListener("pointerdown", onPointerDown, true);
+    options.element.removeEventListener("mousedown", onDown);
+    window.removeEventListener("mouseup", onUp);
+    window.removeEventListener("blur", releaseAll);
   };
 }
