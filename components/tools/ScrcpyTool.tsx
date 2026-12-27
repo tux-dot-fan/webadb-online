@@ -412,7 +412,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       // display resolution (and thus the aspect ratio scrcpy captures). The
       // override is persistent, so stop() restores the previous state.
       if (isGame && !advancedMode && resDims) {
-        const previous = await applyScreenSize(
+        const { previous, applied } = await applyScreenSize(
           sessionNow,
           resWidth,
           resHeight,
@@ -420,7 +420,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         screenSizePrevRef.current = previous;
         const record: StoredOverride = {
           prev: previous,
-          applied: { width: resWidth, height: resHeight },
+          applied,
         };
         saveStoredOverride(record);
         setStoredOverride(record);

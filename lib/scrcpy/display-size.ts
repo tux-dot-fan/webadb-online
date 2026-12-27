@@ -54,17 +54,34 @@ export async function readWmSize(session: AdbSession): Promise<WmSizeState> {
 }
 
 /**
- * Set a logical display size override. Returns the state before the change so
- * the caller can restore it (`wm size reset` when there was no override).
+ * Set a logical display size override.
+ *
+ * `wm size` takes dimensions in the panel's NATURAL orientation, not the
+ * user's chosen landscape frame. Applying a landscape-shaped size (e.g.
+ * 2520x1080) to a natural-portrait phone flips the display's natural
+ * orientation, which makes the phone render a landscape UI when held upright
+ * and a portrait UI when held sideways. So swap the pair when the panel is
+ * naturally portrait, keeping the override portrait-shaped and letting
+ * rotation produce the landscape frame.
+ *
+ * Returns the state before the change (for restore) and the size that was
+ * actually written.
  */
 export async function applyScreenSize(
   session: AdbSession,
   width: number,
   height: number,
-): Promise<WmSizeState> {
+): Promise<{ previous: WmSizeState; applied: WmSizePoint }> {
   const previous = await readWmSize(session);
-  await runShell(session, ["wm", "size", `${width}x${height}`]);
-  return previous;
+  const physical = previous.physical;
+  const naturalPortrait = !!physical && physical.height > physical.width;
+  let w = width;
+  let h = height;
+  if (naturalPortrait && w > h) {
+    [w, h] = [h, w];
+  }
+  await runShell(session, ["wm", "size", `${w}x${h}`]);
+  return { previous, applied: { width: w, height: h } };
 }
 
 /** Undo a size override: restore the previous override, or reset entirely. */
