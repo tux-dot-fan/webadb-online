@@ -3354,13 +3354,40 @@
   z-index: 8;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 6px;
-  padding: 8px;
+  width: min(300px, 46%);
+  max-height: min(72vh, 440px);
+  overflow: auto;
+  padding: 10px;
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 12px;
-  background: rgba(16, 18, 26, 0.9);
+  border-radius: 14px;
+  background: rgba(16, 18, 26, 0.92);
   backdrop-filter: blur(16px);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  color: #fff;
+}
+
+.tk-mapping-ball-menu .tk-btn {
+  justify-content: flex-start;
+}
+
+.tk-mapping-ball-menu .tk-scrcpy-note {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.tk-mapping-ball-menu .tk-scrcpy-volume,
+.tk-mapping-ball-menu .tk-scrcpy-game-app {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.tk-mapping-ball-menu .tk-scrcpy-game-app input,
+.tk-mapping-ball-menu select {
+  flex: 1;
+  min-width: 0;
 }
 
 .tk-mapping-row {

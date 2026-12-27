@@ -48,6 +48,7 @@ export class ScrcpyCanvasInput {
   readonly #canvas: HTMLCanvasElement;
   readonly #getSize: () => ScrcpySize;
   readonly #active = new Map<number, bigint>();
+  readonly #last = new Map<number, { x: number; y: number; width: number; height: number }>();
   readonly #mouseAsTouch: boolean;
 
   constructor(
@@ -106,6 +107,7 @@ export class ScrcpyCanvasInput {
   ): Promise<void> | null {
     const pos = this.#position(e);
     if (!pos) return null;
+    if (action !== AndroidMotionEventAction.HoverMove) this.#last.set(e.pointerId, pos);
     const pressure =
       e.pressure > 0 ? clamp(e.pressure, 0, 1) : e.buttons ? 1 : 0;
     // actionButton is the mouse button that caused this event (Android
@@ -145,8 +147,57 @@ export class ScrcpyCanvasInput {
       });
   }
 
+  /** Lift every pointer still down (e.g. after pointer lock swallowed a
+   * pointerup) so later clicks are not ignored as duplicates. */
+  reset(): void {
+    for (const [browserId, pointerId] of this.#active) {
+      const pos = this.#last.get(browserId);
+      this.#active.delete(browserId);
+      if (!pos) continue;
+      void this.#controller
+        .injectTouch({
+          action: AndroidMotionEventAction.Up,
+          pointerId,
+          pointerX: pos.x,
+          pointerY: pos.y,
+          videoWidth: pos.width,
+          videoHeight: pos.height,
+          pressure: 0,
+          actionButton: 0,
+          buttons: 0,
+        })
+        .catch(() => {
+          /* control stream closed */
+        });
+    }
+    this.#last.clear();
+  }
+
   pointerDown(e: ScrcpyPointerLike): void {
-    if (this.#active.has(e.pointerId)) return;
+    if (this.#active.has(e.pointerId)) {
+      // Stale entry (pointerup was lost, e.g. while pointer lock engaged):
+      // lift it and start a fresh pointer instead of ignoring the click.
+      const stale = this.#active.get(e.pointerId);
+      this.#active.delete(e.pointerId);
+      const pos = this.#last.get(e.pointerId);
+      if (stale !== undefined && pos) {
+        void this.#controller
+          .injectTouch({
+            action: AndroidMotionEventAction.Up,
+            pointerId: stale,
+            pointerX: pos.x,
+            pointerY: pos.y,
+            videoWidth: pos.width,
+            videoHeight: pos.height,
+            pressure: 0,
+            actionButton: 0,
+            buttons: 0,
+          })
+          .catch(() => {
+            /* control stream closed */
+          });
+      }
+    }
     this.#active.set(e.pointerId, this.#pointerId(e));
     try {
       this.#canvas.setPointerCapture(e.pointerId);
@@ -212,9 +263,6 @@ export class ScrcpyCanvasInput {
       });
   }
 
-  reset(): void {
-    this.#active.clear();
-  }
 }
 
 /** Press+release a single Android key code. */

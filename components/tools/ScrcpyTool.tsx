@@ -1418,6 +1418,13 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     });
   }, [screenOn]);
 
+  // Pointer lock can swallow a pointerup; lift any pointer the canvas input
+  // still thinks is down so the next normal click is never ignored.
+  useEffect(() => {
+    if (!isGame) return;
+    inputRef.current?.reset();
+  }, [isGame, mouseLocked, mouseLookOn]);
+
   // ── input handlers (control mode only) ─────────────────────────────────
   const pointerLike = (e: React.PointerEvent) => ({
     pointerId: e.pointerId,
@@ -1487,111 +1494,8 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
 
   const progressOrder = progress ? STEP_ORDER.indexOf(progress.step) : -1;
 
-  return (
-    <section className={`tk-panel tk-scrcpy tk-scrcpy-${mode}`} lang={locale}>
-      <div className="tk-scrcpy-head">
-        <div className="tk-scrcpy-copy">
-          <h2 className="tk-panel-title">{messages.title}</h2>
-          <p className="tk-panel-lead">{m.hint}</p>
-        </div>
-        <div className="tk-scrcpy-connection">
-          {session ? (
-            <>
-              <span className="tk-scrcpy-status is-on">
-                <span className="tk-scrcpy-dot" aria-hidden="true" />
-                {m.connected}
-              </span>
-              <button
-                type="button"
-                className="tk-btn tk-btn-sm"
-                onClick={() => void disconnect()}
-              >
-                {m.disconnect}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="tk-btn tk-btn-primary tk-btn-sm"
-              onClick={() => void connect()}
-              disabled={conn.kind === "requesting" || conn.kind === "connecting"}
-            >
-              {conn.kind === "requesting" || conn.kind === "connecting"
-                ? m.connecting
-                : m.connect}
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="tk-scrcpy-bar">
-        {session && status !== "running" && status !== "starting" && !isGame && (
-          <label className="tk-scrcpy-quality">
-            <span>{m.quality}</span>
-            <select
-              value={qualityKey}
-              onChange={(e) =>
-                setQualityKey(e.target.value as ScrcpyQualityKey)
-              }
-              title={m.qualityHint}
-              aria-label={m.quality}
-            >
-              {SCRCPY_QUALITY_KEYS.map((key) => (
-                <option key={key} value={key}>
-                  {qualityOptionLabel(key, m.qualityNative)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {session && status !== "running" && status !== "starting" && isGame && (
-          <>
-            <button
-              type="button"
-              className="tk-btn tk-btn-sm"
-              onClick={() => setSizeDialogOpen(true)}
-              title={m.gameResolutionHint}
-            >
-              {m.gameResolution}:{" "}
-              {resDims
-                ? `${resDims.width}×${resDims.height}`
-                : m.screenSizeOriginal}
-            </button>
-            <span className="tk-scrcpy-note">{m.gameRealtime}</span>
-          </>
-        )}
-        {session && status !== "running" && status !== "starting" && isGame && (
-          <button
-            type="button"
-            className="tk-btn tk-btn-sm"
-            onClick={() => setAdvancedMode((on) => !on)}
-            aria-pressed={advancedMode}
-            title={m.gameAdvancedHint}
-          >
-            {m.gameAdvanced}
-          </button>
-        )}
-        {session && status !== "running" && status !== "starting" && (
-          <button
-            type="button"
-            className="tk-btn tk-btn-primary tk-btn-sm"
-            onClick={() => void start()}
-          >
-            {m.start}
-          </button>
-        )}
-        {session && (status === "starting" || status === "running") && (
-          <button
-            type="button"
-            className="tk-btn tk-btn-sm"
-            onClick={stop}
-          >
-            {m.stop}
-          </button>
-        )}
-        {status === "starting" && <span className="tk-scrcpy-note">{m.starting}</span>}
-        {status === "running" && (
-          <>
+  const runningControls = status === "running" ? (
+    <>
             <button
               type="button"
               className="tk-btn tk-btn-sm"
@@ -1844,8 +1748,114 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 {stageSize.width}×{stageSize.height}
               </span>
             )}
+    </>
+  ) : null;
+
+  return (
+    <section className={`tk-panel tk-scrcpy tk-scrcpy-${mode}`} lang={locale}>
+      <div className="tk-scrcpy-head">
+        <div className="tk-scrcpy-copy">
+          <h2 className="tk-panel-title">{messages.title}</h2>
+          <p className="tk-panel-lead">{m.hint}</p>
+        </div>
+        <div className="tk-scrcpy-connection">
+          {session ? (
+            <>
+              <span className="tk-scrcpy-status is-on">
+                <span className="tk-scrcpy-dot" aria-hidden="true" />
+                {m.connected}
+              </span>
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => void disconnect()}
+              >
+                {m.disconnect}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="tk-btn tk-btn-primary tk-btn-sm"
+              onClick={() => void connect()}
+              disabled={conn.kind === "requesting" || conn.kind === "connecting"}
+            >
+              {conn.kind === "requesting" || conn.kind === "connecting"
+                ? m.connecting
+                : m.connect}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="tk-scrcpy-bar">
+        {session && status !== "running" && status !== "starting" && !isGame && (
+          <label className="tk-scrcpy-quality">
+            <span>{m.quality}</span>
+            <select
+              value={qualityKey}
+              onChange={(e) =>
+                setQualityKey(e.target.value as ScrcpyQualityKey)
+              }
+              title={m.qualityHint}
+              aria-label={m.quality}
+            >
+              {SCRCPY_QUALITY_KEYS.map((key) => (
+                <option key={key} value={key}>
+                  {qualityOptionLabel(key, m.qualityNative)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {session && status !== "running" && status !== "starting" && isGame && (
+          <>
+            <button
+              type="button"
+              className="tk-btn tk-btn-sm"
+              onClick={() => setSizeDialogOpen(true)}
+              title={m.gameResolutionHint}
+            >
+              {m.gameResolution}:{" "}
+              {resDims
+                ? `${resDims.width}×${resDims.height}`
+                : m.screenSizeOriginal}
+            </button>
+            <span className="tk-scrcpy-note">{m.gameRealtime}</span>
           </>
         )}
+        {session && status !== "running" && status !== "starting" && isGame && (
+          <button
+            type="button"
+            className="tk-btn tk-btn-sm"
+            onClick={() => setAdvancedMode((on) => !on)}
+            aria-pressed={advancedMode}
+            title={m.gameAdvancedHint}
+          >
+            {m.gameAdvanced}
+          </button>
+        )}
+        {session && status !== "running" && status !== "starting" && (
+          <button
+            type="button"
+            className="tk-btn tk-btn-primary tk-btn-sm"
+            onClick={() => void start()}
+          >
+            {m.start}
+          </button>
+        )}
+        {session &&
+          (status === "starting" || (status === "running" && !isGame)) && (
+            <button
+              type="button"
+              className="tk-btn tk-btn-sm"
+              onClick={stop}
+            >
+              {m.stop}
+            </button>
+          )}
+        {status === "starting" && <span className="tk-scrcpy-note">{m.starting}</span>}
+        {!isGame && runningControls}
       </div>
 
       {error && (
@@ -1938,6 +1948,12 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                   onClick={() => openMappingPanel("gamepad")}
                 >
                   {m.gamepadMap}
+                </button>
+                <span className="tk-scrcpy-divider" aria-hidden="true" />
+                {runningControls}
+                <span className="tk-scrcpy-divider" aria-hidden="true" />
+                <button type="button" className="tk-btn tk-btn-sm" onClick={stop}>
+                  {m.stop}
                 </button>
               </div>
             )}
