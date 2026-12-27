@@ -185,6 +185,8 @@ export interface KeymapForwardingOptions {
   isPaused: () => boolean;
   /** Gamepad index to read for pad:/stick: mappings. */
   getPadIndex?: () => number | null;
+  /** Called when a mapping's finger goes down / up (for on-screen feedback). */
+  onTouch?: (code: string, mapping: KeyMapping, down: boolean) => void;
   onLog?: (line: string) => void;
 }
 
@@ -247,6 +249,7 @@ export function attachKeymapForwarding(
     const pointerId = pointerIdFor(found.mapping, found.index);
     held.set(e.code, pointerId);
     touch(pointerId, AndroidMotionEventAction.Down, found.mapping);
+    options.onTouch?.(found.mapping.code, found.mapping, true);
     log(`keymap: ${found.mapping.label} down`);
   };
 
@@ -261,13 +264,17 @@ export function attachKeymapForwarding(
     const found = findMapping(e.code);
     if (!found) return;
     touch(pointerId, AndroidMotionEventAction.Up, found.mapping);
+    options.onTouch?.(found.mapping.code, found.mapping, false);
   };
 
   const releaseAll = () => {
     for (const [code, pointerId] of held) {
       const found = findMapping(code);
       held.delete(code);
-      if (found) touch(pointerId, AndroidMotionEventAction.Up, found.mapping);
+      if (found) {
+        touch(pointerId, AndroidMotionEventAction.Up, found.mapping);
+        options.onTouch?.(found.mapping.code, found.mapping, false);
+      }
     }
   };
 
@@ -298,9 +305,11 @@ export function attachKeymapForwarding(
     if (down && !padHeld.has(code)) {
       padHeld.set(code, pointerId);
       touch(pointerId, AndroidMotionEventAction.Down, mapping);
+      options.onTouch?.(mapping.code, mapping, true);
     } else if (!down && padHeld.has(code)) {
       padHeld.delete(code);
       touch(pointerId, AndroidMotionEventAction.Up, mapping);
+      options.onTouch?.(mapping.code, mapping, false);
     }
   };
 
@@ -353,7 +362,10 @@ export function attachKeymapForwarding(
       const index = mappings.findIndex((item) => item.code === code);
       const mapping = index >= 0 ? mappings[index] : null;
       padHeld.delete(code);
-      if (mapping) touch(pointerId, AndroidMotionEventAction.Up, mapping);
+      if (mapping) {
+        touch(pointerId, AndroidMotionEventAction.Up, mapping);
+        options.onTouch?.(mapping.code, mapping, false);
+      }
     }
     stickState.up = stickState.down = stickState.left = stickState.right = false;
   };

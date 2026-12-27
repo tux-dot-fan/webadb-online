@@ -33,6 +33,8 @@ export interface MouseLookOptions {
   getSize: () => { width: number; height: number };
   isPaused: () => boolean;
   onLockChange?: (locked: boolean) => void;
+  /** Called when a mouse button mapping or the look drag starts / stops. */
+  onTouch?: (code: string, mapping: KeyMapping, down: boolean) => void;
   onLog?: (line: string) => void;
 }
 
@@ -83,10 +85,18 @@ export function attachMouseLook(
     return mapping ? { x: mapping.x, y: mapping.y } : { x: 0.62, y: 0.45 };
   };
 
+  const lookMapping = (): KeyMapping => ({
+    id: MOUSE_LOOK_CODE,
+    code: MOUSE_LOOK_CODE,
+    label: "Look",
+    ...anchor(),
+  });
+
   const liftLook = () => {
     if (!lookDown) return;
     lookDown = false;
     touch(BigInt(90), AndroidMotionEventAction.Up, lookX, lookY);
+    options.onTouch?.(MOUSE_LOOK_CODE, lookMapping(), false);
   };
 
   const sizeOf = () => {
@@ -114,6 +124,7 @@ export function attachMouseLook(
       lookX = a.x;
       lookY = a.y;
       touch(BigInt(90), AndroidMotionEventAction.Down, lookX, lookY);
+      options.onTouch?.(MOUSE_LOOK_CODE, lookMapping(), true);
     }
     let nx = lookX + stepX;
     let ny = lookY + stepY;
@@ -145,6 +156,7 @@ export function attachMouseLook(
     if (buttonHeld.has(e.button)) return;
     buttonHeld.set(e.button, pointerId);
     touch(pointerId, AndroidMotionEventAction.Down, mapping.x, mapping.y);
+    options.onTouch?.(mapping.code, mapping, true);
     log(`mouselook: button ${e.button} down`);
   };
 
@@ -158,6 +170,7 @@ export function attachMouseLook(
     buttonHeld.delete(e.button);
     if (!mapping) return;
     touch(pointerId, AndroidMotionEventAction.Up, mapping.x, mapping.y);
+    options.onTouch?.(mapping.code, mapping, false);
   };
 
   const releaseButtons = () => {
@@ -168,6 +181,7 @@ export function attachMouseLook(
       buttonHeld.delete(button);
       if (mapping) {
         touch(pointerId, AndroidMotionEventAction.Up, mapping.x, mapping.y);
+        options.onTouch?.(mapping.code, mapping, false);
       }
     }
   };

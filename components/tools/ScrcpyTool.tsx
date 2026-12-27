@@ -233,6 +233,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [keyMapCapturing, setKeyMapCapturing] = useState(false);
   const [mouseLookOn, setMouseLookOn] = useState(false);
   const [mouseLocked, setMouseLocked] = useState(false);
+  const [activeRings, setActiveRings] = useState<
+    { code: string; x: number; y: number; label: string }[]
+  >([]);
   const [kitList, setKitList] = useState<KeymapKit[]>([]);
   const [selectedKitId, setSelectedKitId] = useState("");
   const [savingKit, setSavingKit] = useState(false);
@@ -434,6 +437,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     setKeyboardPassthrough(false);
     setGameLaunching(false);
     setGameError("");
+    setActiveRings([]);
     restoreScreenSizeOverride();
   }, [restoreScreenSizeOverride]);
 
@@ -850,6 +854,22 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     };
   }, [gamepadIndex, keyMapCapturing]);
 
+  // Visual feedback: a ring at the touch point while a mapped key, gamepad
+  // button or mouse button is held.
+  const onKeyTouch = useCallback(
+    (code: string, mapping: KeyMapping, down: boolean) => {
+      setActiveRings((list) =>
+        down
+          ? [
+              ...list.filter((item) => item.code !== code),
+              { code, x: mapping.x, y: mapping.y, label: mapping.label },
+            ]
+          : list.filter((item) => item.code !== code),
+      );
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!isGame || !keyMapOn || status !== "running") return;
     const controller = handleRef.current?.controller;
@@ -862,8 +882,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       }),
       isPaused: () => keyMapPausedRef.current,
       getPadIndex: () => gamepadIndex,
+      onTouch: onKeyTouch,
     });
-  }, [gamepadIndex, isGame, keyMapOn, status]);
+  }, [gamepadIndex, isGame, keyMapOn, onKeyTouch, status]);
 
   useEffect(() => {
     if (!isGame || !mouseLookOn || status !== "running") return;
@@ -879,8 +900,9 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       }),
       isPaused: () => keyMapCapturing || status !== "running",
       onLockChange: setMouseLocked,
+      onTouch: onKeyTouch,
     });
-  }, [isGame, keyMapCapturing, mouseLookOn, status]);
+  }, [isGame, keyMapCapturing, mouseLookOn, onKeyTouch, status]);
 
   // Where the video picture actually is inside the stage (the canvas uses
   // object-fit: contain, so the element box can be letterboxed). Markers are
@@ -1444,6 +1466,23 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
           >
             {m.exitFill}
           </button>
+        )}
+
+        {isGame && status === "running" && contentRect && activeRings.length > 0 && (
+          <div className="tk-keymap-rings" aria-hidden="true">
+            {activeRings.map((ring) => (
+              <span
+                key={ring.code}
+                className="tk-keymap-ring"
+                style={{
+                  left: contentRect.left + ring.x * contentRect.width,
+                  top: contentRect.top + ring.y * contentRect.height,
+                }}
+              >
+                {ring.label}
+              </span>
+            ))}
+          </div>
         )}
 
         {isGame && keyMapOn && keyMapEdit && status === "running" && contentRect && (
