@@ -32,6 +32,8 @@ export interface MouseLookOptions {
   getMappings: () => KeyMapping[];
   getSize: () => { width: number; height: number };
   isPaused: () => boolean;
+  /** Normalised travel per pixel of mouse movement. Default 2.2. */
+  sensitivity?: number;
   onLockChange?: (locked: boolean) => void;
   /** Called when a mouse button mapping or the look drag starts / stops. */
   onTouch?: (code: string, mapping: KeyMapping, down: boolean) => void;
@@ -41,7 +43,7 @@ export interface MouseLookOptions {
 const EDGE_MIN = 0.06;
 const EDGE_MAX = 0.94;
 /** Normalised travel per pixel of mouse movement (a swipe feel). */
-const SENSITIVITY = 2.2;
+const DEFAULT_SENSITIVITY = 2.2;
 
 export function attachMouseLook(
   controller: ScrcpyControlMessageWriter,
@@ -116,8 +118,9 @@ export function attachMouseLook(
     const rect = element.getBoundingClientRect();
     const rw = rect.width || sizeOf().width;
     const rh = rect.height || sizeOf().height;
-    const stepX = (e.movementX * SENSITIVITY) / rw;
-    const stepY = (e.movementY * SENSITIVITY) / rh;
+    const sensitivity = options.sensitivity ?? DEFAULT_SENSITIVITY;
+    const stepX = (e.movementX * sensitivity) / rw;
+    const stepY = (e.movementY * sensitivity) / rh;
     const a = anchor();
     if (!lookDown) {
       lookDown = true;

@@ -46,6 +46,7 @@ import {
   gamepadButtonLabel,
   keyLabel,
   loadKeymapKits,
+  isGamepadCode,
   loadKeyMappings,
   mappingsFromKit,
   saveKeymapKits,
@@ -228,7 +229,12 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [monitorSize, setMonitorSize] = useState<WmSizePoint | null>(null);
   const [sizeDialogOpen, setSizeDialogOpen] = useState(false);
   const [keyMapOn, setKeyMapOn] = useState(false);
-  const [keyMapEdit, setKeyMapEdit] = useState(false);
+  const [padMapOn, setPadMapOn] = useState(false);
+  const [mappingDialog, setMappingDialog] = useState<
+    "keymouse" | "gamepad" | null
+  >(null);
+  const [showMarkers, setShowMarkers] = useState(false);
+  const [mouseSensitivity, setMouseSensitivity] = useState(2.2);
   const [keyMappings, setKeyMappings] = useState<KeyMapping[]>([]);
   const [keyMapCapturing, setKeyMapCapturing] = useState(false);
   const [mouseLookOn, setMouseLookOn] = useState(false);
@@ -341,6 +347,32 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   })();
   const resWidth = resDims?.width ?? GAME_DEFAULT_WIDTH;
   const resHeight = resDims?.height ?? GAME_DEFAULT_HEIGHT;
+
+  const mouseButtonMappings = keyMappings.filter(
+    (item) => item.code.startsWith("mouse:") && item.code !== MOUSE_LOOK_CODE,
+  );
+  const lookMapping = keyMappings.find((item) => item.code === MOUSE_LOOK_CODE);
+  const keyboardMappings = keyMappings.filter(
+    (item) =>
+      !isGamepadCode(item.code) && !item.code.startsWith("mouse:"),
+  );
+  const gamepadMappings = keyMappings.filter((item) =>
+    isGamepadCode(item.code),
+  );
+
+  const removeMapping = (id: string) => {
+    setKeyMappings((list) => list.filter((item) => item.id !== id));
+    if (selectedMappingId === id) setSelectedMappingId(null);
+  };
+
+  const addLookMapping = () => {
+    const id = `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    setKeyMappings((list) => [
+      ...list,
+      { id, code: MOUSE_LOOK_CODE, label: "Look", x: 0.62, y: 0.45 },
+    ]);
+    setSelectedMappingId(id);
+  };
 
   const restoreScreenSizeOverride = useCallback(() => {
     const previous = screenSizePrevRef.current;
@@ -751,15 +783,34 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       // Buttons / stick directions bound in the touch key map are injected
       // by the keymap module instead of as key events.
       isCodeConsumed: (code) =>
-        keyMappingsRef.current.some((item) => item.code === code),
+        padMapOn && keyMappingsRef.current.some((item) => item.code === code),
     });
-  }, [gamepadIndex, gamepadOn, isGame, status]);
+  }, [gamepadIndex, gamepadOn, isGame, padMapOn, status]);
 
   // Key mapping: persisted list, live refs for the window listeners.
   useEffect(() => {
     setKeyMappings(loadKeyMappings());
     setKitList(loadKeymapKits());
+    try {
+      const saved = Number(localStorage.getItem("webadb.online:mouse-sensitivity"));
+      if (Number.isFinite(saved) && saved >= 0.2 && saved <= 8) {
+        setMouseSensitivity(saved);
+      }
+    } catch {
+      /* ignore */
+    }
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "webadb.online:mouse-sensitivity",
+        String(mouseSensitivity),
+      );
+    } catch {
+      /* ignore */
+    }
+  }, [mouseSensitivity]);
 
   useEffect(() => {
     keyMappingsRef.current = keyMappings;
@@ -871,7 +922,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   );
 
   useEffect(() => {
-    if (!isGame || !keyMapOn || status !== "running") return;
+    if (!isGame || (!keyMapOn && !padMapOn) || status !== "running") return;
     const controller = handleRef.current?.controller;
     if (!controller) return;
     return attachKeymapForwarding(controller, {
@@ -881,13 +932,15 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         height: handleRef.current?.height ?? 0,
       }),
       isPaused: () => keyMapPausedRef.current,
+      isPadPaused: () =>
+        !padMapOn || keyMapCapturing || status !== "running",
       getPadIndex: () => gamepadIndex,
       onTouch: onKeyTouch,
     });
-  }, [gamepadIndex, isGame, keyMapOn, onKeyTouch, status]);
+  }, [gamepadIndex, isGame, keyMapCapturing, keyMapOn, onKeyTouch, padMapOn, status]);
 
   useEffect(() => {
-    if (!isGame || !mouseLookOn || status !== "running") return;
+    if (!isGame || !keyMapOn || !mouseLookOn || status !== "running") return;
     const canvas = canvasRef.current;
     const controller = handleRef.current?.controller;
     if (!canvas || !controller) return;
@@ -899,10 +952,19 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         height: handleRef.current?.height ?? 0,
       }),
       isPaused: () => keyMapCapturing || status !== "running",
+      sensitivity: mouseSensitivity,
       onLockChange: setMouseLocked,
       onTouch: onKeyTouch,
     });
-  }, [isGame, keyMapCapturing, mouseLookOn, onKeyTouch, status]);
+  }, [
+    isGame,
+    keyMapCapturing,
+    keyMapOn,
+    mouseLookOn,
+    mouseSensitivity,
+    onKeyTouch,
+    status,
+  ]);
 
   // Where the video picture actually is inside the stage (the canvas uses
   // object-fit: contain, so the element box can be letterboxed). Markers are
@@ -1228,8 +1290,8 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               onClick={() => {
                 setKeyboardPassthrough((on) => !on);
                 setKeyMapOn(false);
-                setKeyMapEdit(false);
                 setKeyMapCapturing(false);
+                if (mappingDialog === "keymouse") setMappingDialog(null);
               }}
               aria-pressed={keyboardPassthrough}
               title={m.keyboardPassthroughHint}
@@ -1243,14 +1305,15 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 onClick={() => {
                   setKeyMapOn((on) => {
                     const next = !on;
-                    if (next) setKeyMapEdit(true);
-                    else {
-                      setKeyMapEdit(false);
+                    if (next) {
+                      setKeyboardPassthrough(false);
+                      setMappingDialog("keymouse");
+                    } else {
                       setKeyMapCapturing(false);
+                      if (mappingDialog === "keymouse") setMappingDialog(null);
                     }
                     return next;
                   });
-                  setKeyboardPassthrough(false);
                 }}
                 aria-pressed={keyMapOn}
                 title={m.keyMapHint}
@@ -1258,48 +1321,68 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 {m.keyMap}
               </button>
             )}
-            {isGame && (
-              <button
-                type="button"
-                className="tk-btn tk-btn-sm"
-                onClick={() => setMouseLookOn((on) => !on)}
-                aria-pressed={mouseLookOn}
-                title={m.mouseLookHint}
-              >
-                {m.mouseLook}
-              </button>
-            )}
-            {isGame && mouseLookOn && status === "running" && (
-              <span className="tk-scrcpy-note">
-                {mouseLocked ? m.mouseLookLocked : m.mouseLookClick}
-              </span>
-            )}
             {isGame && keyMapOn && (
               <button
                 type="button"
                 className="tk-btn tk-btn-sm"
+                onClick={() => setMappingDialog("keymouse")}
+                title={m.keyMapSettings}
+              >
+                {m.keyMapSettings}
+              </button>
+            )}
+            {isGame && mouseLookOn && keyMapOn && status === "running" && (
+              <span className="tk-scrcpy-note">
+                {mouseLocked ? m.mouseLookLocked : m.mouseLookClick}
+              </span>
+            )}
+            {isGame && (
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
                 onClick={() => {
-                  setKeyMapEdit((on) => {
+                  setPadMapOn((on) => {
                     const next = !on;
-                    if (!next) setKeyMapCapturing(false);
+                    if (next) {
+                      setGamepadOn(false);
+                      setMappingDialog("gamepad");
+                    } else {
+                      setKeyMapCapturing(false);
+                      if (mappingDialog === "gamepad") setMappingDialog(null);
+                    }
                     return next;
                   });
                 }}
-                aria-pressed={keyMapEdit}
-                title={m.keyMapEditHint}
+                aria-pressed={padMapOn}
+                title={m.gamepadMapHint}
               >
-                {m.keyMapEdit}
+                {m.gamepadMap}
+              </button>
+            )}
+            {isGame && padMapOn && (
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => setMappingDialog("gamepad")}
+                title={m.gamepadMap}
+              >
+                {m.keyMapSettings}
               </button>
             )}
             {isGame && (
               <button
                 type="button"
                 className="tk-btn tk-btn-sm"
-                onClick={() => setGamepadOn((on) => !on)}
+                onClick={() => {
+                  setGamepadOn((on) => !on);
+                  setPadMapOn(false);
+                  if (mappingDialog === "gamepad") setMappingDialog(null);
+                  setKeyMapCapturing(false);
+                }}
                 aria-pressed={gamepadOn}
                 title={m.gamepadHint}
               >
-                {m.gamepad}
+                {m.gamepadPassthrough}
               </button>
             )}
             {isGame && gamepadOn && gamepads.length === 0 && (
@@ -1485,147 +1568,11 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
           </div>
         )}
 
-        {isGame && keyMapOn && keyMapEdit && status === "running" && contentRect && (
+        {isGame &&
+          (mappingDialog !== null || showMarkers) &&
+          status === "running" &&
+          contentRect && (
           <div className="tk-keymap-layer">
-            <div className="tk-keymap-tools">
-              <select
-                value=""
-                onChange={(e) => {
-                  if (!e.target.value) return;
-                  setKeyMappings(buildPresetMappings(e.target.value));
-                  setSelectedMappingId(null);
-                }}
-                aria-label={m.keyMapPreset}
-                title={m.keyMapPresetHint}
-              >
-                <option value="">{m.keyMapPreset}</option>
-                {KEYMAP_PRESETS.map((preset) => (
-                  <option key={preset.id} value={preset.id}>
-                    {m[preset.nameKey]}
-                  </option>
-                ))}
-              </select>
-              {kitList.length > 0 && (
-                <select
-                  value={selectedKitId}
-                  onChange={(e) => {
-                    const id = e.target.value;
-                    setSelectedKitId(id);
-                    const kit = kitList.find((item) => item.id === id);
-                    if (kit) {
-                      setKeyMappings(mappingsFromKit(kit));
-                      setSelectedMappingId(null);
-                    }
-                  }}
-                  aria-label={m.keyMapKits}
-                  title={m.keyMapKits}
-                >
-                  <option value="">{m.keyMapKits}</option>
-                  {kitList.map((kit) => (
-                    <option key={kit.id} value={kit.id}>
-                      {kit.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {savingKit ? (
-                <>
-                  <input
-                    type="text"
-                    value={kitName}
-                    onChange={(e) => setKitName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") saveCurrentAsKit();
-                      if (e.key === "Escape") {
-                        e.stopPropagation();
-                        setSavingKit(false);
-                      }
-                    }}
-                    placeholder={m.keyMapKitName}
-                    aria-label={m.keyMapKitName}
-                    autoFocus
-                  />
-                  <button
-                    type="button"
-                    className="tk-btn tk-btn-sm"
-                    onClick={saveCurrentAsKit}
-                    disabled={!kitName.trim()}
-                  >
-                    {m.keyMapSave}
-                  </button>
-                  <button
-                    type="button"
-                    className="tk-btn tk-btn-sm"
-                    onClick={() => {
-                      setSavingKit(false);
-                      setKitName("");
-                    }}
-                  >
-                    {m.keyMapCancel}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="tk-btn tk-btn-sm"
-                    onClick={() => setSavingKit(true)}
-                    disabled={keyMappings.length === 0}
-                  >
-                    {m.keyMapSaveKit}
-                  </button>
-                  {selectedKitId && (
-                    <button
-                      type="button"
-                      className="tk-btn tk-btn-sm"
-                      onClick={deleteSelectedKit}
-                    >
-                      {m.keyMapKitDelete}
-                    </button>
-                  )}
-                </>
-              )}
-              <button
-                type="button"
-                className="tk-btn tk-btn-sm"
-                onClick={() => setKeyMapCapturing(true)}
-                disabled={keyMapCapturing}
-              >
-                {keyMapCapturing ? m.keyMapCapturing : m.keyMapAdd}
-              </button>
-              {!keyMappings.some((item) => item.code === MOUSE_LOOK_CODE) && (
-                <button
-                  type="button"
-                  className="tk-btn tk-btn-sm"
-                  onClick={() => {
-                    const id = `k${Date.now().toString(36)}${Math.random()
-                      .toString(36)
-                      .slice(2, 6)}`;
-                    setKeyMappings((list) => [
-                      ...list,
-                      { id, code: MOUSE_LOOK_CODE, label: "Look", x: 0.62, y: 0.45 },
-                    ]);
-                    setSelectedMappingId(id);
-                  }}
-                  title={m.mouseLookHint}
-                >
-                  {m.keyMapAddLook}
-                </button>
-              )}
-              <button
-                type="button"
-                className="tk-btn tk-btn-sm"
-                onClick={() => {
-                  setKeyMappings([]);
-                  setSelectedMappingId(null);
-                }}
-              >
-                {m.keyMapClear}
-              </button>
-              <span className="tk-scrcpy-note">
-                {keyMapCapturing ? m.keyMapCapturing : m.keyMapHint}
-              </span>
-            </div>
             {keyMappings.map((mapping) => (
               <div
                 key={mapping.id}
@@ -1862,6 +1809,296 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 type="button"
                 className="tk-btn tk-btn-primary tk-btn-sm"
                 onClick={() => setSizeDialogOpen(false)}
+              >
+                {m.done}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {mappingDialog !== null && isGame && (
+        <div
+          className="tk-scrcpy-modal-backdrop"
+          onClick={() => setMappingDialog(null)}
+        >
+          <div
+            className="tk-scrcpy-modal tk-mapping-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={mappingDialog === "keymouse" ? m.keyMap : m.gamepadMap}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="tk-scrcpy-modal-head">
+              <strong>
+                {mappingDialog === "keymouse" ? m.keyMap : m.gamepadMap}
+              </strong>
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => setMappingDialog(null)}
+                aria-label={m.close}
+              >
+                ✕
+              </button>
+            </div>
+            {mappingDialog === "keymouse" ? (
+              <>
+                <p className="tk-scrcpy-note">{m.keyMapDialogHint}</p>
+                <div className="tk-mapping-row">
+                  <button
+                    type="button"
+                    className="tk-btn tk-btn-sm"
+                    onClick={() => setMouseLookOn((on) => !on)}
+                    aria-pressed={mouseLookOn}
+                  >
+                    {m.mouseLook}
+                  </button>
+                  <span className="tk-scrcpy-note">{m.mouseLookHint}</span>
+                </div>
+                <label className="tk-mapping-row tk-mapping-slider">
+                  <span>{m.mouseSensitivity}</span>
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={6}
+                    step={0.1}
+                    value={mouseSensitivity}
+                    onChange={(e) =>
+                      setMouseSensitivity(Number(e.target.value))
+                    }
+                    aria-label={m.mouseSensitivity}
+                  />
+                  <span className="tk-scrcpy-dims">
+                    {mouseSensitivity.toFixed(1)}
+                  </span>
+                </label>
+                <div className="tk-mapping-section">
+                  <div className="tk-mapping-head">
+                    <strong>{m.mappingMouseButtons}</strong>
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn-sm"
+                      onClick={addLookMapping}
+                      disabled={!!lookMapping}
+                    >
+                      {m.keyMapAddLook}
+                    </button>
+                  </div>
+                  {[0, 1, 2].map((button) => {
+                    const mapping = mouseButtonMappings.find(
+                      (item) => item.code === mouseButtonCode(button),
+                    );
+                    return (
+                      <div key={button} className="tk-mapping-row">
+                        <span>
+                          {button === 0
+                            ? m.mouseLeft
+                            : button === 1
+                            ? m.mouseMiddle
+                            : m.mouseRight}
+                        </span>
+                        {mapping ? (
+                          <button
+                            type="button"
+                            className="tk-btn tk-btn-sm"
+                            onClick={() => removeMapping(mapping.id)}
+                          >
+                            {mapping.label} ×
+                          </button>
+                        ) : (
+                          <span className="tk-scrcpy-note">—</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                  <p className="tk-scrcpy-note">{m.mouseButtonHint}</p>
+                </div>
+                <div className="tk-mapping-section">
+                  <div className="tk-mapping-head">
+                    <strong>{m.mappingKeys}</strong>
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn-sm"
+                      onClick={() => setKeyMapCapturing(true)}
+                      disabled={keyMapCapturing}
+                    >
+                      {keyMapCapturing ? m.keyMapCapturing : m.keyMapAdd}
+                    </button>
+                  </div>
+                  <div className="tk-mapping-chips">
+                    {keyboardMappings.length === 0 && (
+                      <span className="tk-scrcpy-note">{m.keyMapEmptyHint}</span>
+                    )}
+                    {keyboardMappings.map((mapping) => (
+                      <button
+                        key={mapping.id}
+                        type="button"
+                        className="tk-btn tk-btn-sm"
+                        onClick={() => removeMapping(mapping.id)}
+                      >
+                        {mapping.label} ×
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="tk-mapping-section">
+                  <div className="tk-mapping-head">
+                    <strong>{m.mappingPresets}</strong>
+                  </div>
+                  <div className="tk-mapping-row">
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        if (!e.target.value) return;
+                        setKeyMappings(buildPresetMappings(e.target.value));
+                        setSelectedMappingId(null);
+                      }}
+                      aria-label={m.keyMapPreset}
+                    >
+                      <option value="">{m.keyMapPreset}</option>
+                      {KEYMAP_PRESETS.map((preset) => (
+                        <option key={preset.id} value={preset.id}>
+                          {m[preset.nameKey]}
+                        </option>
+                      ))}
+                    </select>
+                    {kitList.length > 0 && (
+                      <select
+                        value={selectedKitId}
+                        onChange={(e) => {
+                          const id = e.target.value;
+                          setSelectedKitId(id);
+                          const kit = kitList.find((item) => item.id === id);
+                          if (kit) {
+                            setKeyMappings(mappingsFromKit(kit));
+                            setSelectedMappingId(null);
+                          }
+                        }}
+                        aria-label={m.keyMapKits}
+                      >
+                        <option value="">{m.keyMapKits}</option>
+                        {kitList.map((kit) => (
+                          <option key={kit.id} value={kit.id}>
+                            {kit.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                  <div className="tk-mapping-row">
+                    {savingKit ? (
+                      <>
+                        <input
+                          type="text"
+                          value={kitName}
+                          onChange={(e) => setKitName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") saveCurrentAsKit();
+                            if (e.key === "Escape") setSavingKit(false);
+                          }}
+                          placeholder={m.keyMapKitName}
+                          aria-label={m.keyMapKitName}
+                        />
+                        <button
+                          type="button"
+                          className="tk-btn tk-btn-sm"
+                          onClick={saveCurrentAsKit}
+                          disabled={!kitName.trim()}
+                        >
+                          {m.keyMapSave}
+                        </button>
+                        <button
+                          type="button"
+                          className="tk-btn tk-btn-sm"
+                          onClick={() => {
+                            setSavingKit(false);
+                            setKitName("");
+                          }}
+                        >
+                          {m.keyMapCancel}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="tk-btn tk-btn-sm"
+                          onClick={() => setSavingKit(true)}
+                          disabled={keyMappings.length === 0}
+                        >
+                          {m.keyMapSaveKit}
+                        </button>
+                        {selectedKitId && (
+                          <button
+                            type="button"
+                            className="tk-btn tk-btn-sm"
+                            onClick={deleteSelectedKit}
+                          >
+                            {m.keyMapKitDelete}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="tk-btn tk-btn-sm"
+                          onClick={() => {
+                            setKeyMappings([]);
+                            setSelectedMappingId(null);
+                          }}
+                        >
+                          {m.keyMapClear}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="tk-scrcpy-note">{m.gamepadMapHint}</p>
+                <div className="tk-mapping-section">
+                  <div className="tk-mapping-head">
+                    <strong>{m.mappingGamepad}</strong>
+                    <button
+                      type="button"
+                      className="tk-btn tk-btn-sm"
+                      onClick={() => setKeyMapCapturing(true)}
+                      disabled={keyMapCapturing}
+                    >
+                      {keyMapCapturing ? m.keyMapCapturing : m.keyMapAdd}
+                    </button>
+                  </div>
+                  <p className="tk-scrcpy-note">{m.gamepadAddHint}</p>
+                  <div className="tk-mapping-chips">
+                    {gamepadMappings.length === 0 && (
+                      <span className="tk-scrcpy-note">{m.keyMapEmptyHint}</span>
+                    )}
+                    {gamepadMappings.map((mapping) => (
+                      <button
+                        key={mapping.id}
+                        type="button"
+                        className="tk-btn tk-btn-sm"
+                        onClick={() => removeMapping(mapping.id)}
+                      >
+                        {mapping.label} ×
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+            <label className="tk-mapping-row">
+              <input
+                type="checkbox"
+                checked={showMarkers}
+                onChange={(e) => setShowMarkers(e.target.checked)}
+              />
+              <span>{m.keyMapEdit}</span>
+            </label>
+            <div className="tk-scrcpy-modal-foot">
+              <button
+                type="button"
+                className="tk-btn tk-btn-primary tk-btn-sm"
+                onClick={() => setMappingDialog(null)}
               >
                 {m.done}
               </button>

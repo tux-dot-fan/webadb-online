@@ -183,6 +183,8 @@ export interface KeymapForwardingOptions {
   getSize: () => { width: number; height: number };
   /** True while the user is placing/editing markers; keys are not injected. */
   isPaused: () => boolean;
+  /** Separate gate for gamepad mappings; defaults to isPaused(). */
+  isPadPaused?: () => boolean;
   /** Gamepad index to read for pad:/stick: mappings. */
   getPadIndex?: () => number | null;
   /** Called when a mapping's finger goes down / up (for on-screen feedback). */
@@ -321,7 +323,9 @@ export function attachKeymapForwarding(
       const mappings = options.getMappings();
       const hasPad = mappings.some((item) => isGamepadCode(item.code));
       if (hasPad) {
-        const paused = options.isPaused();
+        const paused = options.isPadPaused
+          ? options.isPadPaused()
+          : options.isPaused();
         const pad = readPad();
         mappings.forEach((mapping, index) => {
           if (mapping.code.startsWith("pad:")) {
