@@ -448,21 +448,31 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
 
   const ballDragRef = useRef<{ moved: boolean } | null>(null);
   const onBallPointerDown = (e: React.PointerEvent) => {
-    if (!contentRect) return;
+    const wrap = wrapRef.current;
+    const rect = wrap?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
     const start = ballPos;
-    dragWithinVideo(
-      e,
-      (_px, _py, dx, dy) => {
-        if (Math.abs(dx) + Math.abs(dy) > 4) {
-          if (ballDragRef.current) ballDragRef.current.moved = true;
-        }
-        setBallPos({
-          x: Math.min(0.97, Math.max(0.03, start.x + dx / contentRect.width)),
-          y: Math.min(0.95, Math.max(0.05, start.y + dy / contentRect.height)),
-        });
-      },
-      true,
-    );
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const move = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (Math.abs(dx) + Math.abs(dy) > 4) {
+        if (ballDragRef.current) ballDragRef.current.moved = true;
+      }
+      setBallPos({
+        x: Math.min(0.97, Math.max(0.03, start.x + dx / rect.width)),
+        y: Math.min(0.95, Math.max(0.05, start.y + dy / rect.height)),
+      });
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
   };
 
   const restoreScreenSizeOverride = useCallback(() => {
@@ -1702,14 +1712,14 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
           </button>
         )}
 
-        {isGame && status === "running" && contentRect && mappingDialog === null && (
+        {isGame && status === "running" && mappingDialog === null && (
           <>
             <button
               type="button"
               className="tk-mapping-ball"
               style={{
-                left: contentRect.left + ballPos.x * contentRect.width,
-                top: contentRect.top + ballPos.y * contentRect.height,
+                left: `${ballPos.x * 100}%`,
+                top: `${ballPos.y * 100}%`,
               }}
               title={m.keyMapSettings}
               aria-label={m.keyMapSettings}
@@ -1733,8 +1743,8 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               <div
                 className="tk-mapping-ball-menu"
                 style={{
-                  left: contentRect.left + ballPos.x * contentRect.width + 46,
-                  top: contentRect.top + ballPos.y * contentRect.height,
+                  left: `calc(${ballPos.x * 100}% + 32px)`,
+                  top: `${ballPos.y * 100}%`,
                 }}
               >
                 <button
