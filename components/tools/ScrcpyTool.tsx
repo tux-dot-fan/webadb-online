@@ -1132,10 +1132,16 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   // positioned against this rect so they sit on the game picture.
   useEffect(() => {
     const wrap = wrapRef.current;
-    if (!wrap || !stageSize || !isGame) return;
+    if (!wrap || !isGame) return;
     const update = () => {
       const r = wrap.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return;
+      // Before the stream reports its size (e.g. right after start), fall back
+      // to the whole stage so the ball/panel/markers still have a box.
+      if (!stageSize) {
+        setContentRect({ left: 0, top: 0, width: r.width, height: r.height });
+        return;
+      }
       const ar = stageSize.width / stageSize.height;
       let w = r.width;
       let h = w / ar;
