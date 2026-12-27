@@ -1252,6 +1252,11 @@ export interface ScrcpyPanelMessages {
   keyMapSave: string;
   keyMapCancel: string;
   keyMapKitDelete: string;
+  mouseLook: string;
+  mouseLookHint: string;
+  mouseLookLocked: string;
+  mouseLookClick: string;
+  keyMapAddLook: string;
   connected: string;
   notConnected: string;
   connectFailed: string;

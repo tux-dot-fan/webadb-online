@@ -55,6 +55,12 @@ import {
 } from "@/lib/scrcpy/keymap";
 import { KEYMAP_PRESETS, buildPresetMappings } from "@/lib/scrcpy/keymap-presets";
 import {
+  MOUSE_LOOK_CODE,
+  attachMouseLook,
+  mouseButtonCode,
+  mouseButtonLabel,
+} from "@/lib/scrcpy/mouselook";
+import {
   attachGamepadForwarding,
   listGamepads,
   type ConnectedGamepad,
@@ -225,6 +231,8 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
   const [keyMapEdit, setKeyMapEdit] = useState(false);
   const [keyMappings, setKeyMappings] = useState<KeyMapping[]>([]);
   const [keyMapCapturing, setKeyMapCapturing] = useState(false);
+  const [mouseLookOn, setMouseLookOn] = useState(false);
+  const [mouseLocked, setMouseLocked] = useState(false);
   const [kitList, setKitList] = useState<KeymapKit[]>([]);
   const [selectedKitId, setSelectedKitId] = useState("");
   const [savingKit, setSavingKit] = useState(false);
@@ -823,8 +831,19 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     };
     frame = requestAnimationFrame(poll);
 
+    // Mouse buttons in the picture area also create a mapping.
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (target && target.closest && target.closest(".tk-keymap-tools")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      add(mouseButtonCode(e.button), mouseButtonLabel(e.button));
+    };
+    window.addEventListener("mousedown", onMouseDown, true);
+
     return () => {
       window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("mousedown", onMouseDown, true);
       cancelAnimationFrame(frame);
     };
   }, [gamepadIndex, keyMapCapturing]);
@@ -843,6 +862,23 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
       getPadIndex: () => gamepadIndex,
     });
   }, [gamepadIndex, isGame, keyMapOn, status]);
+
+  useEffect(() => {
+    if (!isGame || !mouseLookOn || status !== "running") return;
+    const canvas = canvasRef.current;
+    const controller = handleRef.current?.controller;
+    if (!canvas || !controller) return;
+    return attachMouseLook(controller, {
+      element: canvas,
+      getMappings: () => keyMappingsRef.current,
+      getSize: () => ({
+        width: handleRef.current?.width ?? 0,
+        height: handleRef.current?.height ?? 0,
+      }),
+      isPaused: () => keyMapOn && keyMapEdit,
+      onLockChange: setMouseLocked,
+    });
+  }, [isGame, keyMapEdit, keyMapOn, mouseLookOn, status]);
 
   // Where the video picture actually is inside the stage (the canvas uses
   // object-fit: contain, so the element box can be letterboxed). Markers are
@@ -972,16 +1008,25 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isControl) return;
+    if (isGame && mouseLookOn && document.pointerLockElement === e.currentTarget) {
+      return;
+    }
     e.preventDefault();
     e.currentTarget.focus();
     inputRef.current?.pointerDown(pointerLike(e));
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (isGame && mouseLookOn && document.pointerLockElement === e.currentTarget) {
+      return;
+    }
     if (isControl) inputRef.current?.pointerMove(pointerLike(e));
   };
 
   const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (isGame && mouseLookOn && document.pointerLockElement === e.currentTarget) {
+      return;
+    }
     if (isControl) inputRef.current?.pointerUp(pointerLike(e));
   };
 
@@ -1188,6 +1233,22 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               >
                 {m.keyMap}
               </button>
+            )}
+            {isGame && (
+              <button
+                type="button"
+                className="tk-btn tk-btn-sm"
+                onClick={() => setMouseLookOn((on) => !on)}
+                aria-pressed={mouseLookOn}
+                title={m.mouseLookHint}
+              >
+                {m.mouseLook}
+              </button>
+            )}
+            {isGame && mouseLookOn && status === "running" && (
+              <span className="tk-scrcpy-note">
+                {mouseLocked ? m.mouseLookLocked : m.mouseLookClick}
+              </span>
             )}
             {isGame && keyMapOn && (
               <button
@@ -1491,6 +1552,25 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
               >
                 {keyMapCapturing ? m.keyMapCapturing : m.keyMapAdd}
               </button>
+              {!keyMappings.some((item) => item.code === MOUSE_LOOK_CODE) && (
+                <button
+                  type="button"
+                  className="tk-btn tk-btn-sm"
+                  onClick={() => {
+                    const id = `k${Date.now().toString(36)}${Math.random()
+                      .toString(36)
+                      .slice(2, 6)}`;
+                    setKeyMappings((list) => [
+                      ...list,
+                      { id, code: MOUSE_LOOK_CODE, label: "Look", x: 0.62, y: 0.45 },
+                    ]);
+                    setSelectedMappingId(id);
+                  }}
+                  title={m.mouseLookHint}
+                >
+                  {m.keyMapAddLook}
+                </button>
+              )}
               <button
                 type="button"
                 className="tk-btn tk-btn-sm"
