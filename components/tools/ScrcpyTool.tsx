@@ -410,25 +410,89 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     setMappingDialog(kind);
   };
 
-  const exportKeymapConfig = () => {
+  const downloadBlob = (blob: Blob, filename: string) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  // Snapshot of the game picture with the current markers baked in, saved next
+  // to the JSON config so someone importing it can see the layout it encodes.
+  const buildConfigScreenshot = (): Promise<Blob | null> => {
+    const video = canvasRef.current;
+    if (!video) return Promise.resolve(null);
+    const w =
+      video.width ||
+      stageSize?.width ||
+      handleRef.current?.width ||
+      1280;
+    const h =
+      video.height ||
+      stageSize?.height ||
+      handleRef.current?.height ||
+      720;
+    if (!w || !h) return Promise.resolve(null);
+    const shot = document.createElement("canvas");
+    shot.width = w;
+    shot.height = h;
+    const ctx = shot.getContext("2d");
+    if (!ctx) return Promise.resolve(null);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, w, h);
+    try {
+      ctx.drawImage(video, 0, 0, w, h);
+    } catch {
+      /* tainted or not ready: keep the black background */
+    }
+    const scale = Math.max(1, w / 1280);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const mapping of keyMappings) {
+      const x = mapping.x * w;
+      const y = mapping.y * h;
+      ctx.font = `600 ${Math.round(13 * scale)}px system-ui, -apple-system, sans-serif`;
+      const textWidth = ctx.measureText(mapping.label).width;
+      const bh = 34 * scale;
+      const bw = Math.max(36 * scale, textWidth + 20 * scale);
+      ctx.beginPath();
+      if (typeof ctx.roundRect === "function") {
+        ctx.roundRect(x - bw / 2, y - bh / 2, bw, bh, bh / 2);
+      } else {
+        ctx.rect(x - bw / 2, y - bh / 2, bw, bh);
+      }
+      ctx.fillStyle = "rgba(20, 120, 255, 0.55)";
+      ctx.fill();
+      ctx.lineWidth = 2 * scale;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.fillText(mapping.label, x, y);
+    }
+    return new Promise((resolve) => {
+      shot.toBlob((blob) => resolve(blob), "image/png");
+    });
+  };
+
+  const exportKeymapConfig = async () => {
     const resolution = stageSize
       ? `${stageSize.width}x${stageSize.height}`
       : handleRef.current
       ? `${handleRef.current.width}x${handleRef.current.height}`
       : null;
+    const base = `game-mirror-keymap-${resolution ?? "config"}`;
     const data = buildKeymapExport(keyMappings, {
       resolution,
       sensitivity: mouseSensitivity,
     });
-    const blob = new Blob([JSON.stringify(data, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `game-mirror-keymap-${resolution ?? "config"}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(
+      new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+      `${base}.json`,
+    );
+    const shot = await buildConfigScreenshot();
+    if (shot) downloadBlob(shot, `${base}.png`);
   };
 
   const importKeymapConfig = async (file: File) => {
@@ -2282,7 +2346,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
                 <button
                   type="button"
                   className="tk-btn tk-btn-sm"
-                  onClick={exportKeymapConfig}
+                  onClick={() => void exportKeymapConfig()}
                   disabled={keyMappings.length === 0}
                 >
                   {m.keyMapExport}
