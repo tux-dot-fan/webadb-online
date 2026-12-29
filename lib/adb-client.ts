@@ -2086,6 +2086,39 @@ export class AdbClient {
    * signalled EOF, which left the Screenshot panel stuck on "Capturing…"
    * forever. Both steps carry a timeout so the UI can never hang.
    */
+  /**
+   * Physical display ids accepted by `screencap -d`.
+   *
+   * Modern Android (SurfaceFlinger) uses 64-bit physical display ids such
+   * as 4630946869003672977; passing logical display id 0 fails with
+   * "display 0 is not valid". `dumpsys SurfaceFlinger --display-id` lists
+   * them with the HWC display number, so prefer HWC display 0 (the
+   * built-in primary screen).
+   */
+  private async getScreencapDisplayIds(): Promise<string[]> {
+    const s = this.requireSession();
+    try {
+      const out = await withTimeout(
+        spawnText(s.adb, ["dumpsys", "SurfaceFlinger", "--display-id"]),
+        6000,
+        "Display discovery timed out",
+      );
+      const found: { id: string; hwc: number }[] = [];
+      for (const line of out.split("\n")) {
+        const m =
+          line.match(/Display\s+(\d+)\s*\(HWC display\s+(\d+)\)/i) ??
+          line.match(/Display\s+(\d+)/i);
+        if (!m) continue;
+        if (found.some((f) => f.id === m[1])) continue;
+        found.push({ id: m[1], hwc: m[2] !== undefined ? Number(m[2]) : 999 });
+      }
+      found.sort((a, b) => a.hwc - b.hwc);
+      return found.map((f) => f.id);
+    } catch {
+      return [];
+    }
+  }
+
   async captureScreenshot(): Promise<Uint8Array> {
     const s = this.requireSession();
     const stamp = Date.now();
@@ -2093,31 +2126,35 @@ export class AdbClient {
       `/data/local/tmp/webadb-shot-${stamp}.png`,
       `/sdcard/webadb-shot-${stamp}.png`,
     ];
+    const displayIds = await this.getScreencapDisplayIds();
+    const primaryDisplayId = displayIds[0];
     let lastError: unknown;
     for (const remotePath of candidates) {
       try {
-        // Devices with several displays (foldables, wireless/virtual
-        // displays) make bare `screencap -p` fail with "multiple displays".
-        // Target the default logical display (id 0) explicitly; only fall
-        // back to the old syntax when this ROM's screencap has no -d flag
-        // at all, so other failures surface with their real message.
-        try {
-          await withTimeout(
-            spawnText(s.adb, ["screencap", "-d", "0", "-p", remotePath]),
-            15000,
-            "screencap timed out",
-          );
-        } catch (e) {
-          const msg = e instanceof Error ? e.message : String(e);
-          if (!/unknown option|invalid option|unrecognized option|usage:/i.test(msg)) {
-            throw e;
+        // Prefer the real physical display id; fall back to 0 and then to
+        // the old syntax on ROMs whose screencap has no -d flag.
+        const commands: readonly string[][] = [
+          ...(primaryDisplayId
+            ? [["screencap", "-d", primaryDisplayId, "-p", remotePath]]
+            : [["screencap", "-d", "0", "-p", remotePath]]),
+          ["screencap", "-p", remotePath],
+        ];
+        let lastCommandError: unknown;
+        let captured = false;
+        for (const args of commands) {
+          try {
+            await withTimeout(
+              spawnText(s.adb, args),
+              15000,
+              "screencap timed out",
+            );
+            captured = true;
+            break;
+          } catch (e) {
+            lastCommandError = e;
           }
-          await withTimeout(
-            spawnText(s.adb, ["screencap", "-p", remotePath]),
-            15000,
-            "screencap timed out",
-          );
         }
+        if (!captured) throw lastCommandError;
         const bytes = await withTimeout(
           this.pullBytes(remotePath),
           20000,
