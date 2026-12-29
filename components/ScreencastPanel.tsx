@@ -1344,9 +1344,11 @@ export function ScreencastPanel({ session }: AppProps) {
               style={{ left: drawerPos.left, top: drawerPos.top }}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => {
+                const btn = (e.target as HTMLElement).closest("button");
                 if (
                   !drawerPinned &&
-                  (e.target as HTMLElement).closest("button")
+                  btn &&
+                  !btn.classList.contains("screencast-drawer-lock")
                 ) {
                   setDrawerOpen(false);
                 }
