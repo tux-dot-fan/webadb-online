@@ -25,14 +25,15 @@ interface LogLine {
   pkg: string;
 }
 
-type MinLevel = "all" | "V" | "D" | "I" | "W" | "E" | "F";
+type Level = LogLine["level"];
 
 interface Filters {
   tag: string | null;
   pid: string | null;
   tid: string | null;
   pkg: string | null;
-  minLevel: MinLevel;
+  /** Selected severities; empty means all. Multiple can be active at once. */
+  levels: Level[];
 }
 
 const EMPTY_FILTERS: Filters = {
@@ -40,10 +41,10 @@ const EMPTY_FILTERS: Filters = {
   pid: null,
   tid: null,
   pkg: null,
-  minLevel: "all",
+  levels: [],
 };
 
-type Mode = "live" | "tail" | "history";
+type Mode = "live" | "history";
 
 // ---------------------------------------------------------------------------
 // ANSI parser (lightweight — no xterm dependency)
@@ -156,14 +157,15 @@ const LEVEL_RANK: Record<LogLine["level"], number> = {
   F: 5, E: 4, W: 3, I: 2, D: 1, V: 0, "?": -1,
 };
 
-const SEVERITIES: Array<{ value: MinLevel; label: string }> = [
+const SEVERITIES: Array<{ value: Level | "all"; label: string }> = [
   { value: "all", label: "All" },
-  { value: "V", label: "Verbose+" },
-  { value: "D", label: "Debug+" },
-  { value: "I", label: "Info+" },
-  { value: "W", label: "Warn+" },
-  { value: "E", label: "Error+" },
-  { value: "F", label: "Fatal" },
+  { value: "F", label: "FATAL" },
+  { value: "E", label: "ERROR" },
+  { value: "W", label: "WARN" },
+  { value: "I", label: "INFO" },
+  { value: "D", label: "DEBUG" },
+  { value: "V", label: "VERBOSE" },
+  { value: "?", label: "LOG" },
 ];
 
 function levelClass(level: LogLine["level"]): string {
@@ -173,10 +175,6 @@ function levelClass(level: LogLine["level"]): string {
 function shortTime(time: string): string {
   if (!time) return "—";
   return time.replace(/^\d{2}-\d{2}\s+/, "");
-}
-
-function severityLabel(value: MinLevel): string {
-  return SEVERITIES.find((s) => s.value === value)?.label ?? "All";
 }
 
 // ---------------------------------------------------------------------------
@@ -492,7 +490,9 @@ export function LogcatPanel({ session }: Props) {
 
     const client = getAdbClient();
     const extraArgs: string[] = [];
-    if (mode === "tail") extraArgs.push("-T", "1");
+    // Live means "from now on": without -T the device replays its whole ring
+    // buffer first, which looks like it is digging up old logs.
+    if (mode === "live") extraArgs.push("-T", "1");
     if (mode === "history") extraArgs.push("-d", "-T", String(Math.max(1, historyLines)));
 
     try {
@@ -668,11 +668,14 @@ export function LogcatPanel({ session }: Props) {
     }));
   }
 
-  function applyLevel(minLevel: MinLevel): void {
-    setFilters((prev) => ({
-      ...prev,
-      minLevel: prev.minLevel === minLevel && minLevel !== "all" ? "all" : minLevel,
-    }));
+  function applyLevel(level: Level | "all"): void {
+    setFilters((prev) => {
+      if (level === "all") return { ...prev, levels: [] };
+      const next = prev.levels.includes(level)
+        ? prev.levels.filter((item) => item !== level)
+        : [...prev.levels, level];
+      return { ...prev, levels: next };
+    });
   }
 
   // -- derived values -------------------------------------------------------
@@ -683,14 +686,13 @@ export function LogcatPanel({ session }: Props) {
     if (q) {
       try { re = regexMode ? new RegExp(q, "i") : null; } catch { re = null; }
     }
-    const minRank = filters.minLevel === "all" ? -1 : LEVEL_RANK[filters.minLevel];
     const qLower = q.toLowerCase();
     return linesRef.current.filter((line) => {
       if (filters.tag && line.tag !== filters.tag) return false;
       if (filters.pid && line.pid !== filters.pid) return false;
       if (filters.tid && line.tid !== filters.tid) return false;
       if (filters.pkg && line.pkg !== filters.pkg) return false;
-      if (minRank >= 0 && LEVEL_RANK[line.level] < minRank) return false;
+      if (filters.levels.length > 0 && !filters.levels.includes(line.level)) return false;
       if (q) {
         if (re) {
           if (!re.test(line.plain)) return false;
@@ -720,7 +722,7 @@ export function LogcatPanel({ session }: Props) {
     (filters.pid ? 1 : 0) +
     (filters.tid ? 1 : 0) +
     (filters.pkg ? 1 : 0) +
-    (filters.minLevel !== "all" ? 1 : 0);
+    (filters.levels.length > 0 ? 1 : 0);
 
   const statusLabel = error
     ? t("Error")
@@ -745,7 +747,7 @@ export function LogcatPanel({ session }: Props) {
       : "is-idle";
 
   const startLabel =
-    mode === "history" ? t("Load history") : mode === "tail" ? t("Tail now") : t("Start live");
+    mode === "history" ? t("Load history") : t("Start live");
 
   const activeChips: Array<{ key: string; label: string; clear: () => void }> = [];
   if (filters.tag) {
@@ -772,10 +774,15 @@ export function LogcatPanel({ session }: Props) {
       clear: () => setFilters((f) => ({ ...f, pkg: null })),
     });
   }
-  if (filters.minLevel !== "all") {
+  for (const level of filters.levels) {
     activeChips.push({
-      key: "level", label: t(severityLabel(filters.minLevel)),
-      clear: () => setFilters((f) => ({ ...f, minLevel: "all" })),
+      key: `level-${level}`,
+      label: t(LEVEL_LABEL[level]),
+      clear: () =>
+        setFilters((f) => ({
+          ...f,
+          levels: f.levels.filter((item) => item !== level),
+        })),
     });
   }
 
@@ -799,7 +806,7 @@ export function LogcatPanel({ session }: Props) {
           </span>
 
           <div className="seg-control logcat-mode" role="tablist" aria-label={t("Capture mode")}>
-            {(["live", "tail", "history"] as const).map((m) => (
+            {(["live", "history"] as const).map((m) => (
               <button
                 key={m}
                 type="button"
@@ -808,15 +815,13 @@ export function LogcatPanel({ session }: Props) {
                 disabled={running || starting}
                 title={
                   m === "live"
-                    ? t("Stream live logcat output")
-                    : m === "tail"
-                      ? t("Stream only new lines from now on (-T 1)")
-                      : t("Dump the device's log ring buffer, then stop (-d)")
+                    ? t("Stream only new lines from now on (-T 1)")
+                    : t("Dump the device's log ring buffer, then stop (-d)")
                 }
                 role="tab"
                 aria-selected={mode === m}
               >
-                {m === "live" ? t("Live") : m === "tail" ? t("Tail") : t("History")}
+                {m === "live" ? t("Live") : t("History")}
               </button>
             ))}
           </div>
@@ -1042,10 +1047,13 @@ export function LogcatPanel({ session }: Props) {
               <div className="logcat-facet-title">{t("Severity")}</div>
               <div className="logcat-facet-list">
                 {SEVERITIES.map((s) => {
-                  const active = filters.minLevel === s.value;
+                  const active =
+                    s.value === "all"
+                      ? filters.levels.length === 0
+                      : filters.levels.includes(s.value);
                   const count = s.value === "all"
                     ? chipUniverse.total
-                    : countAtLeast(chipUniverse.levelCounts, s.value);
+                    : (chipUniverse.levelCounts[s.value] ?? 0);
                   return (
                     <button
                       key={s.value}
@@ -1053,6 +1061,7 @@ export function LogcatPanel({ session }: Props) {
                       className={"logcat-facet-item logcat-sev" + (active ? " active" : "")}
                       onClick={() => applyLevel(s.value)}
                       aria-pressed={active}
+                      aria-multiselectable="true"
                     >
                       <span className={"logcat-sev-dot " + levelClass(s.value === "all" ? "?" : s.value)} />
                       <span className="logcat-facet-name">{t(s.label)}</span>
@@ -1384,19 +1393,6 @@ interface ChipUniverse {
   pkgs: FacetItem[];
   levelCounts: Record<LogLine["level"], number>;
 }
-
-function countAtLeast(counts: Record<LogLine["level"], number>, minLevel: MinLevel): number {
-  const minRank = LevelRankMap[minLevel];
-  let total = 0;
-  for (const lv of LEVEL_ORDER) {
-    if (LEVEL_RANK[lv] >= minRank) total += counts[lv] ?? 0;
-  }
-  return total;
-}
-
-const LevelRankMap: Record<MinLevel, number> = {
-  all: -1, V: 0, D: 1, I: 2, W: 3, E: 4, F: 5,
-};
 
 function deriveUniverse(lines: LogLine[]): ChipUniverse {
   const tagCounts = new Map<string, number>();
