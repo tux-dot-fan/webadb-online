@@ -763,4 +763,6 @@ export const ru: Record<string, string> = {
   "＋ New": "＋ Новый",
   "＋ New command": "＋ Новая команда",
   "More": "Ещё",
+  "Lock": "Заблокировать",
+  "Unlock": "Разблокировать",
 };

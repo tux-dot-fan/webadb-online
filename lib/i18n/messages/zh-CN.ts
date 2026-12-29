@@ -886,4 +886,6 @@ export const zhCN: Record<string, string> = {
   "Turn on USB debugging": "\u5f00\u542f USB \u8c03\u8bd5",
   "\ud83e\uddf0 Browser tools{0}": "\ud83e\uddf0 \u6d4f\u89c8\u5668\u5de5\u5177{0}",
   "More": "更多",
+  "Lock": "锁定",
+  "Unlock": "解锁",
 };

@@ -9455,6 +9455,37 @@ button.danger:hover {
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(18px);
 }
+.screencast-drawer.is-pinned {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+}
+.screencast-drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  margin: -2px 0 8px;
+  user-select: none;
+}
+.screencast-drawer.is-pinned .screencast-drawer-head {
+  cursor: grab;
+  touch-action: none;
+}
+.screencast-drawer.is-pinned .screencast-drawer-head:active {
+  cursor: grabbing;
+}
+.screencast-drawer-grip {
+  display: inline-flex;
+  color: var(--text-dim);
+  opacity: 0.75;
+}
+.screencast-drawer-spacer {
+  flex: 1 1 auto;
+}
+.screencast-drawer-head .screencast-icon-btn {
+  width: 24px;
+  height: 24px;
+}
 .screencast-drawer-toolbar {
   display: flex;
   flex-wrap: wrap;

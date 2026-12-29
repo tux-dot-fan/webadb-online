@@ -763,4 +763,6 @@ export const ptBR: Record<string, string> = {
   "＋ New": "＋ Novo",
   "＋ New command": "＋ Novo comando",
   "More": "Mais",
+  "Lock": "Bloquear",
+  "Unlock": "Desbloquear",
 };

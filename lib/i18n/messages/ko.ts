@@ -763,4 +763,6 @@ export const ko: Record<string, string> = {
   "＋ New": "＋ 새로 만들기",
   "＋ New command": "＋ 새 명령",
   "More": "더보기",
+  "Lock": "잠금",
+  "Unlock": "잠금 해제",
 };

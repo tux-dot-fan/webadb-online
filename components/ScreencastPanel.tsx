@@ -30,6 +30,7 @@ import {
   useRef,
   useState,
   useCallback,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import { useWindowChrome } from "@/lib/window-chrome";
@@ -832,10 +833,19 @@ export function ScreencastPanel({ session }: AppProps) {
   const [titlebarTarget, setTitlebarTarget] = useState<HTMLElement | null>(null);
   const [compactToolbar, setCompactToolbar] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerPos, setDrawerPos] = useState({ top: 60, right: 16 });
+  const [drawerPinned, setDrawerPinned] = useState(false);
+  const [drawerPos, setDrawerPos] = useState({ left: 16, top: 60 });
   const titlebarMountRef = useRef<HTMLDivElement>(null);
   const toolbarMeasureRef = useRef<HTMLDivElement>(null);
   const overflowBtnRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const drawerDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    left: number;
+    top: number;
+  } | null>(null);
 
   useEffect(() => {
     if (!chrome) {
@@ -882,16 +892,30 @@ export function ScreencastPanel({ session }: AppProps) {
   useEffect(() => {
     if (!drawerOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawerOpen(false);
+      if (e.key === "Escape" && !drawerPinned) setDrawerOpen(false);
     };
-    const onResize = () => setDrawerOpen(false);
+    const onResize = () => {
+      if (!drawerPinned) {
+        setDrawerOpen(false);
+        return;
+      }
+      setDrawerPos((pos) => {
+        const el = drawerRef.current;
+        const width = el?.offsetWidth ?? 340;
+        const height = el?.offsetHeight ?? 240;
+        return {
+          left: Math.max(8, Math.min(pos.left, window.innerWidth - width - 8)),
+          top: Math.max(8, Math.min(pos.top, window.innerHeight - Math.min(height, 48) - 8)),
+        };
+      });
+    };
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("resize", onResize);
     return () => {
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("resize", onResize);
     };
-  }, [drawerOpen]);
+  }, [drawerOpen, drawerPinned]);
 
   const toolbarError =
     status === "error" ? errorMsg : immersiveError || pip.error || "";
@@ -1173,13 +1197,56 @@ export function ScreencastPanel({ session }: AppProps) {
 
   const openDrawer = () => {
     const rect = overflowBtnRef.current?.getBoundingClientRect();
-    if (rect) {
+    if (!drawerPinned && rect) {
+      const width = Math.min(340, window.innerWidth - 24);
       setDrawerPos({
-        top: Math.min(rect.bottom + 6, window.innerHeight - 260),
-        right: Math.max(8, window.innerWidth - rect.right),
+        left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
+        top: Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - 120)),
       });
     }
     setDrawerOpen(true);
+  };
+
+  const startDrawerDrag = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!drawerPinned) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    const el = drawerRef.current;
+    if (!el) return;
+    e.preventDefault();
+    drawerDragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      left: drawerPos.left,
+      top: drawerPos.top,
+    };
+    const target = e.currentTarget;
+    target.setPointerCapture?.(e.pointerId);
+    const onMove = (ev: PointerEvent) => {
+      const drag = drawerDragRef.current;
+      if (!drag || ev.pointerId !== drag.pointerId) return;
+      const width = el.offsetWidth;
+      const height = el.offsetHeight;
+      const nextLeft = Math.max(
+        8,
+        Math.min(drag.left + ev.clientX - drag.startX, window.innerWidth - width - 8),
+      );
+      const nextTop = Math.max(
+        8,
+        Math.min(drag.top + ev.clientY - drag.startY, window.innerHeight - Math.min(height, 48) - 8),
+      );
+      setDrawerPos({ left: nextLeft, top: nextTop });
+    };
+    const onUp = (ev: PointerEvent) => {
+      if (ev.pointerId !== drawerDragRef.current?.pointerId) return;
+      drawerDragRef.current = null;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
 
   const compactPrimary =
@@ -1261,26 +1328,87 @@ export function ScreencastPanel({ session }: AppProps) {
       {drawerOpen &&
         typeof document !== "undefined" &&
         createPortal(
-          <div
-            className="screencast-drawer-backdrop"
-            onMouseDown={() => setDrawerOpen(false)}
-          >
+          <>
+            {!drawerPinned && (
+              <div
+                className="screencast-drawer-backdrop"
+                onMouseDown={() => setDrawerOpen(false)}
+              />
+            )}
             <div
-              className="screencast-drawer"
+              ref={drawerRef}
+              className={
+                "screencast-drawer" + (drawerPinned ? " is-pinned" : "")
+              }
               role="menu"
-              style={{ top: drawerPos.top, right: drawerPos.right }}
+              style={{ left: drawerPos.left, top: drawerPos.top }}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => {
-                if ((e.target as HTMLElement).closest("button")) {
+                if (
+                  !drawerPinned &&
+                  (e.target as HTMLElement).closest("button")
+                ) {
                   setDrawerOpen(false);
                 }
               }}
             >
+              <div
+                className="screencast-drawer-head"
+                onPointerDown={startDrawerDrag}
+              >
+                {drawerPinned && (
+                  <span className="screencast-drawer-grip" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
+                      <circle cx="5" cy="4" r="1.3" />
+                      <circle cx="11" cy="4" r="1.3" />
+                      <circle cx="5" cy="8" r="1.3" />
+                      <circle cx="11" cy="8" r="1.3" />
+                      <circle cx="5" cy="12" r="1.3" />
+                      <circle cx="11" cy="12" r="1.3" />
+                    </svg>
+                  </span>
+                )}
+                <span className="screencast-drawer-spacer" />
+                <button
+                  type="button"
+                  className={
+                    "screencast-icon-btn screencast-drawer-lock" +
+                    (drawerPinned ? " is-pinned" : "")
+                  }
+                  onClick={() => setDrawerPinned((v) => !v)}
+                  aria-pressed={drawerPinned}
+                  title={drawerPinned ? t("Unlock") : t("Lock")}
+                  aria-label={drawerPinned ? t("Unlock") : t("Lock")}
+                >
+                  {drawerPinned ? (
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="5" y="11" width="14" height="9" rx="2" />
+                      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="5" y="11" width="14" height="9" rx="2" />
+                      <path d="M8 11V8a4 4 0 0 1 7.7-1.5" />
+                    </svg>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="screencast-icon-btn screencast-drawer-close"
+                  onClick={() => setDrawerOpen(false)}
+                  title={t("Close")}
+                  aria-label={t("Close")}
+                >
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                    <path d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              </div>
               <div className="screencast-toolbar screencast-drawer-toolbar">
                 {toolbarControls}
               </div>
             </div>
-          </div>,
+          </>,
           document.body,
         )}
 

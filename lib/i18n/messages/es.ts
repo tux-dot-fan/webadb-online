@@ -763,4 +763,6 @@ export const es: Record<string, string> = {
   "＋ New": "＋ Nuevo",
   "＋ New command": "＋ Comando nuevo",
   "More": "Más",
+  "Lock": "Bloquear",
+  "Unlock": "Desbloquear",
 };

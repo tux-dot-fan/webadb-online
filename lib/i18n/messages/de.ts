@@ -763,4 +763,6 @@ export const de: Record<string, string> = {
   "＋ New": "＋ Neu",
   "＋ New command": "＋ Neuer Befehl",
   "More": "Mehr",
+  "Lock": "Sperren",
+  "Unlock": "Entsperren",
 };
