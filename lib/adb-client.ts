@@ -2098,28 +2098,26 @@ export class AdbClient {
       try {
         // Devices with several displays (foldables, wireless/virtual
         // displays) make bare `screencap -p` fail with "multiple displays".
-        // Target the default logical display (id 0) explicitly; fall back
-        // to the old syntax on ROMs whose screencap has no -d flag.
-        const commands = [
-          ["screencap", "-d", "0", "-p", remotePath],
-          ["screencap", "-p", remotePath],
-        ];
-        let lastCommandError: unknown;
-        let captured = false;
-        for (const args of commands) {
-          try {
-            await withTimeout(
-              spawnText(s.adb, args),
-              15000,
-              "screencap timed out",
-            );
-            captured = true;
-            break;
-          } catch (e) {
-            lastCommandError = e;
+        // Target the default logical display (id 0) explicitly; only fall
+        // back to the old syntax when this ROM's screencap has no -d flag
+        // at all, so other failures surface with their real message.
+        try {
+          await withTimeout(
+            spawnText(s.adb, ["screencap", "-d", "0", "-p", remotePath]),
+            15000,
+            "screencap timed out",
+          );
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          if (!/unknown option|invalid option|unrecognized option|usage:/i.test(msg)) {
+            throw e;
           }
+          await withTimeout(
+            spawnText(s.adb, ["screencap", "-p", remotePath]),
+            15000,
+            "screencap timed out",
+          );
         }
-        if (!captured) throw lastCommandError;
         const bytes = await withTimeout(
           this.pullBytes(remotePath),
           20000,
