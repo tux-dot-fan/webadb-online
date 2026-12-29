@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import type { AdbSession } from "@/lib/adb-client";
+import { getAdbClient } from "@/lib/adb-client";
 import { useI18n } from "@/lib/i18n/provider";
 import { Trans } from "@/lib/i18n/trans";
 
@@ -16,7 +17,7 @@ interface Props {
  * color-space handling. Screencap is one stream pipe and works on every
  * Android version.
  */
-export function ScreenshotPanel({ session }: Props) {
+export function ScreenshotPanel(_props: Props) {
   const { t } = useI18n();
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,21 +36,8 @@ export function ScreenshotPanel({ session }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const shell = session.adb.subprocess.shellProtocol;
-      if (!shell) {
-        throw new Error(t("Device doesn't support Shell V2 protocol"));
-      }
-      // spawnWaitText would decode as text — we need raw bytes.
-      const proc = await shell.spawn(["screencap", "-p"]);
-      // Read stdout as a stream and accumulate to a Blob.
-      const reader = proc.stdout.getReader();
-      const parts: BlobPart[] = [];
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) parts.push(value as BlobPart);
-      }
-      const blob = new Blob(parts, { type: "image/png" });
+      const bytes = await getAdbClient().captureScreenshot();
+      const blob = new Blob([bytes as unknown as BlobPart], { type: "image/png" });
       const obj = URL.createObjectURL(blob);
       if (lastUrl.current) URL.revokeObjectURL(lastUrl.current);
       lastUrl.current = obj;

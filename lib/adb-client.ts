@@ -2078,6 +2078,50 @@ export class AdbClient {
   }
 
   /**
+   * Capture the current display as PNG bytes.
+   *
+   * Writing to a temporary file and pulling it over sync is much more
+   * reliable than streaming a multi-megabyte `screencap -p` through the
+   * shell protocol: on several devices the shell-v2 stdout stream never
+   * signalled EOF, which left the Screenshot panel stuck on "Capturing…"
+   * forever. Both steps carry a timeout so the UI can never hang.
+   */
+  async captureScreenshot(): Promise<Uint8Array> {
+    const s = this.requireSession();
+    const stamp = Date.now();
+    const candidates = [
+      `/data/local/tmp/webadb-shot-${stamp}.png`,
+      `/sdcard/webadb-shot-${stamp}.png`,
+    ];
+    let lastError: unknown;
+    for (const remotePath of candidates) {
+      try {
+        await withTimeout(
+          spawnText(s.adb, ["screencap", "-p", remotePath]),
+          15000,
+          "screencap timed out",
+        );
+        const bytes = await withTimeout(
+          this.pullBytes(remotePath),
+          20000,
+          "Reading the screenshot timed out",
+        );
+        if (bytes.byteLength > 0) return bytes;
+        lastError = new Error("screencap produced an empty file");
+      } catch (e) {
+        lastError = e;
+      } finally {
+        await withTimeout(this.shellRm(remotePath), 3000, "cleanup timed out").catch(
+          () => {},
+        );
+      }
+    }
+    throw lastError instanceof Error
+      ? lastError
+      : new Error(String(lastError ?? "screenshot failed"));
+  }
+
+  /**
    * List a directory on the device.
    *
    * Names only: the tool needs to find the WeChat account folder and

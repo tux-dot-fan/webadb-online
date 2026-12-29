@@ -838,92 +838,197 @@ export function ScreencastPanel({ session }: AppProps) {
               className="screencast-btn screencast-btn-stop"
               onClick={stop}
             >
-              {t("⏹ Stop")}</button>
-            {activeMode === "scrcpy" && (
-              <>
-                <button
-                  type="button"
-                  className="screencast-btn screencast-btn-ctrl"
-                  onClick={toggleAudio}
-                  title={audioSilent ? t("Unmute audio") : t("Mute audio")}
-                  aria-label={audioSilent ? t("Unmute audio") : t("Mute audio")}
-                >
-                  {audioSilent ? "🔇" : "🔊"}</button>
-                <input
-                  type="range"
-                  className="screencast-volume"
-                  min={0}
-                  max={100}
-                  step={1}
-                  value={Math.round(audioVolume * 100)}
-                  onChange={(e) => changeAudioVolume(Number(e.target.value) / 100)}
-                  title={t("Browser volume")}
-                  aria-label={t("Browser volume")}
-                />
-                <button
-                  type="button"
-                  className="screencast-btn screencast-btn-ctrl"
-                  onClick={sendBack}
-                  title={t("Android Back")}
-                >
-                  {t("◀ Back")}</button>
-                <button
-                  type="button"
-                  className="screencast-btn screencast-btn-ctrl"
-                  onClick={sendHome}
-                  title={t("Android Home")}
-                >
-                  {t("Home")}</button>
-                <button
-                  type="button"
-                  className="screencast-btn screencast-btn-ctrl"
-                  onClick={sendAppSwitch}
-                  title={t("Recent apps")}
-                >
-                  {t("Recents")}</button>
-                <button
-                  type="button"
-                  className="screencast-btn screencast-btn-ctrl"
-                  onClick={rotateDevice}
-                  title={t("Rotate the device screen")}
-                >
-                  {t("Rotate")}</button>
-                <button
-                  type="button"
-                  className="screencast-btn screencast-btn-ctrl"
-                  onClick={toggleScreenPower}
-                  title={t("Turn the device screen off or on")}
-                >
-                  {screenOn ? t("Screen off") : t("Screen on")}</button>
-                <button
-                  type="button"
-                  className="screencast-btn screencast-btn-ctrl"
-                  onClick={() => setKeyboardPassthrough((on) => !on)}
-                  aria-pressed={keyboardPassthrough}
-                  title={t("Send every key except Esc directly to the phone. Browser shortcuts are suppressed. Press Esc to leave.")}
-                >
-                  {t("Keyboard passthrough")}</button>
-              </>
-            )}
-            <button
-              type="button"
-              className="screencast-btn screencast-btn-ctrl screencast-btn-immersive"
-              onClick={() => void toggleImmersive()}
-              title={t("Immersive mode (F11)")}
-              aria-label={t("Immersive mode (F11)")}
-            >
-              {t("⛶ Immersive")}</button>
-            {activeMode === "scrcpy" && pip.supported && (
+              {t("⏹ Stop")}
+            </button>
+
+            <div className="screencast-group" role="group">
               <button
                 type="button"
-                className="screencast-btn screencast-btn-ctrl"
-                onClick={() => void pip.toggle()}
-                aria-pressed={pip.active}
-                title={t("Float the phone in a resizable always-on-top window")}
+                className="screencast-icon-btn"
+                onClick={sendBack}
+                title={t("Android Back")}
+                aria-label={t("◀ Back")}
               >
-                {pip.active
-                  ? t("Exit picture in picture")
-                  : t("Picture in picture")}</button>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M15 5l-7 7 7 7" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="screencast-icon-btn"
+                onClick={sendHome}
+                title={t("Android Home")}
+                aria-label={t("Home")}
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3.5 11.5L12 4l8.5 7.5" />
+                  <path d="M6 10v10h12V10" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="screencast-icon-btn"
+                onClick={sendAppSwitch}
+                title={t("Recent apps")}
+                aria-label={t("Recents")}
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="7" y="3.5" width="13" height="13" rx="2" />
+                  <path d="M4 7v12a2 2 0 0 0 2 2h10" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="screencast-group" role="group">
+              <button
+                type="button"
+                className="screencast-icon-btn"
+                onClick={rotateDevice}
+                title={t("Rotate the device screen")}
+                aria-label={t("Rotate")}
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M20 11a8 8 0 1 0-2.4 6.2" />
+                  <path d="M20 5v6h-6" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="screencast-icon-btn"
+                onClick={toggleScreenPower}
+                title={screenOn ? t("Screen off") : t("Screen on")}
+                aria-label={t("Turn the device screen off or on")}
+                aria-pressed={!screenOn}
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+                  <path d="M12 3v9" />
+                  <path d="M6.4 6.6a8 8 0 1 0 11.2 0" />
+                </svg>
+              </button>
+            </div>
+
+            {activeMode === "scrcpy" && (
+              <>
+                <div className="screencast-group screencast-audio-group">
+                  <button
+                    type="button"
+                    className="screencast-icon-btn"
+                    onClick={toggleAudio}
+                    title={audioSilent ? t("Unmute audio") : t("Mute audio")}
+                    aria-label={audioSilent ? t("Unmute audio") : t("Mute audio")}
+                    aria-pressed={!audioSilent}
+                  >
+                    {audioSilent ? (
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M4 9.5h3l4-3.5v12l-4-3.5H4z" />
+                        <path d="M15.5 9.5l5 5M20.5 9.5l-5 5" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M4 9.5h3l4-3.5v12l-4-3.5H4z" />
+                        <path d="M15 9a4 4 0 0 1 0 6M17.8 6.5a7.5 7.5 0 0 1 0 11" />
+                      </svg>
+                    )}
+                  </button>
+                  <input
+                    type="range"
+                    className="screencast-volume"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={Math.round(audioVolume * 100)}
+                    onChange={(e) => changeAudioVolume(Number(e.target.value) / 100)}
+                    title={t("Browser volume")}
+                    aria-label={t("Browser volume")}
+                  />
+                </div>
+
+                <div className="screencast-group" role="group">
+                  <button
+                    type="button"
+                    className="screencast-icon-btn"
+                    onClick={() => setKeyboardPassthrough((on) => !on)}
+                    aria-pressed={keyboardPassthrough}
+                    title={t("Send every key except Esc directly to the phone. Browser shortcuts are suppressed. Press Esc to leave.")}
+                    aria-label={t("Keyboard passthrough")}
+                  >
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="2.5" y="6" width="19" height="12" rx="2" />
+                      <path d="M6.5 10h.01M10.2 10h.01M13.9 10h.01M17.6 10h.01M7.5 14h9" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    className="screencast-icon-btn"
+                    onClick={() => void toggleImmersive()}
+                    title={t("⛶ Immersive")}
+                    aria-label={t("Immersive mode (F11)")}
+                    aria-pressed={isImmersive}
+                  >
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+                    </svg>
+                  </button>
+                  {pip.supported && (
+                    <button
+                      type="button"
+                      className="screencast-icon-btn"
+                      onClick={() => void pip.toggle()}
+                      aria-pressed={pip.active}
+                      title={t("Float the phone in a resizable always-on-top window")}
+                      aria-label={pip.active ? t("Exit picture in picture") : t("Picture in picture")}
+                    >
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+                        <rect x="3" y="5" width="18" height="14" rx="2" />
+                        <rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor" stroke="none" />
+                      </svg>
+                    </button>
+                  )}
+                  {logs.length > 0 && (
+                    <button
+                      type="button"
+                      className="screencast-icon-btn"
+                      onClick={() => setShowLogs((v) => !v)}
+                      title={showLogs ? t("Hide logs") : t("Logs")}
+                      aria-label={showLogs ? t("Hide logs") : t("Logs")}
+                      aria-pressed={showLogs}
+                    >
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M5 7l4.5 4.5L5 16M12 17h7" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+
+            {activeMode !== "scrcpy" && (
+              <div className="screencast-group" role="group">
+                <button
+                  type="button"
+                  className="screencast-icon-btn"
+                  onClick={() => void toggleImmersive()}
+                  title={t("⛶ Immersive")}
+                  aria-label={t("Immersive mode (F11)")}
+                  aria-pressed={isImmersive}
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+                  </svg>
+                </button>
+              </div>
+            )}
+
+            <span className="screencast-spacer" />
+            {stats && (
+              <span className="screencast-stats">
+                {stats.width}×{stats.height}
+                {stats.fps !== undefined
+                  ? ` · ${stats.fps} fps`
+                  : stats.bitrate
+                  ? ` · ${(stats.bitrate / 1_000).toFixed(0)} kbps`
+                  : ""}
+              </span>
             )}
           </>
         ) : (
@@ -935,7 +1040,8 @@ export function ScreencastPanel({ session }: AppProps) {
               disabled={status === "starting" || pickerLoading !== false}
               title={t("Capture whatever is currently on the device screen.")}
             >
-              {t("▶ Quick Capture")}</button>
+              {t("▶ Quick Capture")}
+            </button>
             <button
               type="button"
               className="screencast-btn screencast-btn-pick"
@@ -943,24 +1049,10 @@ export function ScreencastPanel({ session }: AppProps) {
               disabled={status === "starting" || pickMode === "picker"}
               title={t("Pick an installed app to launch first, then capture.")}
             >
-              {t("🔎 Pick an app")}</button>
-            {status !== "starting" && (
-              <button
-                type="button"
-                className="screencast-btn screencast-btn-mode"
-                onClick={() =>
-                  setCaptureMode((mode) =>
-                    mode === "scrcpy" ? "legacy" : "scrcpy",
-                  )
-                }
-                disabled={pickerLoading !== false}
-                title={t("Switch capture engine")}
-              >
-                {captureMode === "scrcpy"
-                  ? t("Engine: Scrcpy")
-                  : t("Engine: Compatibility")}</button>
-            )}
-            {captureMode === "scrcpy" && status !== "starting" && (
+              {t("🔎 Pick an app")}
+            </button>
+            <span className="screencast-spacer" />
+            {status !== "starting" && captureMode === "scrcpy" && (
               <label className="screencast-quality">
                 <span>{t("Quality")}</span>
                 <select
@@ -981,25 +1073,24 @@ export function ScreencastPanel({ session }: AppProps) {
                 </select>
               </label>
             )}
+            {status !== "starting" && (
+              <button
+                type="button"
+                className="screencast-btn screencast-btn-mode"
+                onClick={() =>
+                  setCaptureMode((mode) =>
+                    mode === "scrcpy" ? "legacy" : "scrcpy",
+                  )
+                }
+                disabled={pickerLoading !== false}
+                title={t("Switch capture engine")}
+              >
+                {captureMode === "scrcpy"
+                  ? t("Engine: Scrcpy")
+                  : t("Engine: Compatibility")}
+              </button>
+            )}
           </>
-        )}
-        {stats && (
-          <span className="screencast-stats">
-            {stats.width}×{stats.height}
-            {stats.fps !== undefined
-              ? ` · ${stats.fps} fps`
-              : stats.bitrate
-              ? ` · ${(stats.bitrate / 1_000).toFixed(0)} kbps`
-              : ""}
-          </span>
-        )}
-        {activeMode === "scrcpy" && logs.length > 0 && (
-          <button
-            type="button"
-            className="screencast-btn screencast-btn-ctrl"
-            onClick={() => setShowLogs((v) => !v)}
-          >
-            {showLogs ? t("Hide logs") : t("Logs")}</button>
         )}
         {status === "error" && (
           <span className="screencast-error">⚠ {errorMsg}</span>

@@ -6826,6 +6826,65 @@ button.danger:hover {
   cursor: pointer;
   transition: background 120ms ease;
 }
+.screencast-toolbar {
+  gap: 8px;
+  padding: 7px 10px;
+}
+.screencast-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+.screencast-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 27px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.screencast-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.screencast-icon-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+.screencast-icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.screencast-audio-group {
+  padding-right: 6px;
+}
+.screencast-audio-group .screencast-volume {
+  width: 64px;
+  margin: 0;
+}
+.screencast-spacer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.screencast-btn-mode {
+  margin-left: 0;
+}
+.screencast-stats {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+}
 .screencast-btn-start {
   background: var(--accent);
   color: #fff;
