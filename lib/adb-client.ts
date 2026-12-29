@@ -991,6 +991,122 @@ export class AdbClient {
   }
 
   /**
+   * DRAM bus clock via the standard devfreq class.
+   *
+   * Most SoCs register the memory controller as a devfreq device whose
+   * name contains ddr/dram/dmc/bimc/mif (Qualcomm, Exynos, MediaTek).
+   * GPU/NPU devfreq nodes are skipped. Returns null when the device does
+   * not expose a matching node.
+   */
+  async getDramFreqInfo(): Promise<DramFreqInfo | null> {
+    const s = this.requireSession();
+    const out = await spawnText(s.adb, [
+      "for d in /sys/class/devfreq/*; do " +
+        "[ -d \"$d\" ] || continue; n=${d##*/}; " +
+        "case \"$n\" in *gpu*|*GPU*|*mali*|*Mali*|*MALI*|*kgsl*|*KGSL*|*npu*|*NPU*) continue;; esac; " +
+        "case \"$n\" in *ddr*|*DDR*|*dram*|*DRAM*|*dmc*|*DMC*|*bimc*|*BIMC*|*mif*|*MIF*|*mem*|*MEM*|*m4m*) ;; *) continue;; esac; " +
+        "c=$(cat \"$d/cur_freq\" 2>/dev/null); [ -n \"$c\" ] || continue; " +
+        "mn=$(cat \"$d/min_freq\" 2>/dev/null); mx=$(cat \"$d/max_freq\" 2>/dev/null); " +
+        "av=$(cat \"$d/available_frequencies\" 2>/dev/null || cat \"$d/available_freqs\" 2>/dev/null); " +
+        'echo "R|$d|$c|$mn|$mx|$av"; break; done; exit 0',
+    ]);
+    return parseDramFreqInfo(out);
+  }
+
+  private assertDramPath(path: string): string {
+    if (!/^\/sys\/[A-Za-z0-9_.,:\/-]+$/.test(path)) {
+      throw new Error(`Refusing to touch non-sysfs DRAM path: ${path}`);
+    }
+    return path;
+  }
+
+  private async readDramMinMax(path: string): Promise<{ min: number; max: number }> {
+    const s = this.requireSession();
+    const d = escapeArg(this.assertDramPath(path));
+    const out = await spawnText(s.adb, [
+      `cat ${d}/min_freq 2>/dev/null; echo; cat ${d}/max_freq 2>/dev/null`,
+    ]);
+    const parts = out.trim().split(/\s+/).map(Number);
+    return {
+      min: Number.isFinite(parts[0]) ? parts[0] : 0,
+      max: Number.isFinite(parts[1]) ? parts[1] : 0,
+    };
+  }
+
+  /** Lower the DRAM bus ceiling (max_freq), clearing any pinned min. */
+  async setDramMaxFrequency(path: string, hz: number): Promise<void> {
+    const p = this.assertDramPath(path);
+    const target = Math.round(hz);
+    if (!Number.isFinite(target) || target <= 0) {
+      throw new Error(`Invalid DRAM frequency: ${hz}`);
+    }
+    const s = this.requireSession();
+    const d = escapeArg(p);
+    await spawnText(s.adb, [
+      `d=${d}; t=${target}; hwmin=$(cat "$d/available_frequencies" 2>/dev/null | tr ' ' '\\n' | sort -n | head -1); ` +
+        `[ -z "$hwmin" ] && hwmin=$(cat "$d/min_freq" 2>/dev/null); ` +
+        `if [ -n "$hwmin" ] && [ "$hwmin" -le "$t" ]; then echo "$hwmin" > "$d/min_freq" 2>/dev/null || true; fi; ` +
+        `echo "$t" > "$d/max_freq"; cat "$d/max_freq"`,
+    ]);
+    const got = await this.readDramMinMax(p);
+    if (got.max !== target) {
+      throw new Error(
+        `Kernel kept DRAM max_freq at ${got.max} Hz instead of ${target} Hz`,
+      );
+    }
+  }
+
+  /** Pin the DRAM bus to one frequency: min_freq = max_freq = target. */
+  async pinDramFrequency(path: string, hz: number): Promise<void> {
+    const p = this.assertDramPath(path);
+    const target = Math.round(hz);
+    if (!Number.isFinite(target) || target <= 0) {
+      throw new Error(`Invalid DRAM frequency: ${hz}`);
+    }
+    const s = this.requireSession();
+    const d = escapeArg(p);
+    await spawnText(s.adb, [
+      `d=${d}; t=${target}; mn=$(cat "$d/min_freq" 2>/dev/null); ` +
+        `if [ -n "$mn" ] && [ "$t" -lt "$mn" ]; then ` +
+        `echo "$t" > "$d/min_freq"; echo "$t" > "$d/max_freq"; ` +
+        `else echo "$t" > "$d/max_freq"; echo "$t" > "$d/min_freq"; fi`,
+    ]);
+    const got = await this.readDramMinMax(p);
+    if (got.min !== target || got.max !== target) {
+      throw new Error(
+        `Kernel kept DRAM at ${got.min}–${got.max} Hz instead of ${target} Hz`,
+      );
+    }
+  }
+
+  /** Restore the DRAM devfreq bounds to the lowest/highest available. */
+  async unlockDramFrequency(path: string): Promise<void> {
+    const p = this.assertDramPath(path);
+    const s = this.requireSession();
+    const d = escapeArg(p);
+    await spawnText(s.adb, [
+      `d=${d}; av=$(cat "$d/available_frequencies" 2>/dev/null); ` +
+        `hwmin=$(printf '%s\n' $av | sort -n | head -1); hwmax=$(printf '%s\n' $av | sort -n | tail -1); ` +
+        `[ -z "$hwmax" ] && hwmax=$(cat "$d/max_freq" 2>/dev/null); [ -z "$hwmin" ] && hwmin=$(cat "$d/min_freq" 2>/dev/null); ` +
+        `[ -n "$hwmax" ] && echo "$hwmax" > "$d/max_freq"; [ -n "$hwmin" ] && echo "$hwmin" > "$d/min_freq"; exit 0`,
+    ]);
+    const got = await this.readDramMinMax(p);
+    const lim = await this.getDramFreqInfo();
+    if (lim && lim.path === p) {
+      if (got.max !== lim.hwMaxHz) {
+        throw new Error(
+          `Kernel kept DRAM max_freq at ${got.max} Hz instead of ${lim.hwMaxHz} Hz`,
+        );
+      }
+      if (got.min !== lim.hwMinHz) {
+        throw new Error(
+          `Kernel kept DRAM min_freq at ${got.min} Hz instead of ${lim.hwMinHz} Hz`,
+        );
+      }
+    }
+  }
+
+  /**
    * Read every thermal zone the kernel exposes.
    *
    * There is no fixed schema: the zone *names* are whatever the board
@@ -4224,6 +4340,53 @@ export interface GpuSource {
 export interface GpuSample {
   util: number | null;
   mhz: number | null;
+}
+
+/** DRAM devfreq clock/limits, all frequencies in Hz. */
+export interface DramFreqInfo {
+  path: string;
+  name: string;
+  curHz: number;
+  minHz: number;
+  maxHz: number;
+  hwMinHz: number;
+  hwMaxHz: number;
+  availableHz: number[];
+}
+
+/** Parse the single `R|path|cur|min|max|available` line. */
+export function parseDramFreqInfo(out: string): DramFreqInfo | null {
+  for (const raw of out.split("\n")) {
+    const line = raw.trim();
+    if (!line.startsWith("R|")) continue;
+    const parts = line.split("|");
+    const path = parts[1];
+    if (!path) continue;
+    const cur = Number(parts[2]);
+    const min = Number(parts[3]);
+    const max = Number(parts[4]);
+    if (!Number.isFinite(cur) || cur <= 0) continue;
+    const available = (parts[5] ?? "")
+      .trim()
+      .split(/\s+/)
+      .map(Number)
+      .filter((v) => Number.isFinite(v) && v > 0);
+    if (Number.isFinite(min) && min > 0) available.push(min);
+    if (Number.isFinite(max) && max > 0) available.push(max);
+    const availableHz = [...new Set(available)].sort((a, b) => a - b);
+    if (availableHz.length === 0) continue;
+    return {
+      path,
+      name: path.split("/").filter(Boolean).pop() ?? "dram",
+      curHz: cur,
+      minHz: Number.isFinite(min) && min > 0 ? min : availableHz[0],
+      maxHz: Number.isFinite(max) && max > 0 ? max : availableHz[availableHz.length - 1],
+      hwMinHz: availableHz[0],
+      hwMaxHz: availableHz[availableHz.length - 1],
+      availableHz,
+    };
+  }
+  return null;
 }
 
 /** Parse the `C <core> <cur> <max>` lines from getCpuFrequencies. */

@@ -9721,3 +9721,14 @@ button.danger:hover {
     flex-basis: 100%;
   }
 }
+.cpucap-node {
+  color: var(--text-dim);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cpucap-node code {
+  font-family: var(--mono);
+  font-size: 10.5px;
+}

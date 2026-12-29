@@ -777,4 +777,8 @@ export const ptBR: Record<string, string> = {
   "Pinned": "Fixado",
   "Max limited": "Limitado ao máximo",
   "Limit each core with Max limit (the governor may still scale below it) or Pin frequency (the core stays at that frequency). Root access is required — enable root mode in the top bar.": "Limite cada núcleo com Limite máximo (pode reduzir abaixo dele) ou Fixar frequência (o núcleo permanece nessa frequência). É necessário acesso root — ative o modo root na barra superior.",
+  "DRAM frequency": "Frequência da DRAM",
+  "DRAM frequency limits": "Limites de frequência da DRAM",
+  "Limit DRAM with Max limit (the bus may still scale below it) or Pin frequency (the bus stays at that frequency). Root access is required — enable root mode in the top bar.": "Limite a DRAM com Limite máximo (pode reduzir abaixo dele) ou Fixar frequência (a DRAM permanece nessa frequência). É necessário acesso root — ative o modo root na barra superior.",
+  "Not available on this device — no DRAM devfreq node was found.": "Não disponível neste dispositivo — nenhum nó devfreq de DRAM foi encontrado.",
 };

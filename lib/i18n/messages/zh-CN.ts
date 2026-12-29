@@ -900,4 +900,8 @@ export const zhCN: Record<string, string> = {
   "Pinned": "已锁死",
   "Max limited": "已限最高频",
   "Limit each core with Max limit (the governor may still scale below it) or Pin frequency (the core stays at that frequency). Root access is required — enable root mode in the top bar.": "每个核心可选“最大频率限制”（调速器仍可在上限以下降频）或“锁死频率”（核心固定在该频率）。需要 root 权限——请在顶栏开启 root 模式。",
+  "DRAM frequency": "DRAM 频率",
+  "DRAM frequency limits": "DRAM 频率限制",
+  "Limit DRAM with Max limit (the bus may still scale below it) or Pin frequency (the bus stays at that frequency). Root access is required — enable root mode in the top bar.": "可选“最大频率限制”（总线仍可降频）或“锁死频率”（总线固定在该频率）。需要 root 权限——请在顶栏开启 root 模式。",
+  "Not available on this device — no DRAM devfreq node was found.": "此设备不可用——未找到 DRAM devfreq 节点。",
 };

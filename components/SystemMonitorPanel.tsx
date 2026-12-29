@@ -46,6 +46,7 @@ import {
 import { ChartLegend, StackedAreaChart, coreColor } from "@/components/ResourceChart";
 import { ChargingControlDialog } from "@/components/ChargingControlDialog";
 import { CpuFreqCapDialog } from "@/components/CpuFreqCapDialog";
+import { DramFreqCapDialog } from "@/components/DramFreqCapDialog";
 import type { ChargingProbe } from "@/lib/charging-control";
 import { useI18n } from "@/lib/i18n/provider";
 import { Trans } from "@/lib/i18n/trans";
@@ -564,6 +565,10 @@ export function SystemMonitorPanel({ session }: Props) {
   /** CPU clock per core, and the GPU's load and clock. */
   const [cpuFreqNow, setCpuFreqNow] = useState<CpuFreq[] | null>(null);
   const [cpuFreqError, setCpuFreqError] = useState<string | null>(null);
+  const [dramFreqNow, setDramFreqNow] = useState<number | null>(null);
+  const [dramFreqHistory, setDramFreqHistory] = useState<number[]>([]);
+  const [dramFreqError, setDramFreqError] = useState<string | null>(null);
+  const [dramCapOpen, setDramCapOpen] = useState(false);
   const [gpuNow, setGpuNow] = useState<GpuSample | null>(null);
   const [gpuSource, setGpuSource] = useState<GpuSource | null>(null);
   const [gpuError, setGpuError] = useState<string | null>(null);
@@ -605,6 +610,9 @@ export function SystemMonitorPanel({ session }: Props) {
     setCpuFreqHistory([]);
     setCpuFreqNow(null);
     setCpuFreqError(null);
+    setDramFreqHistory([]);
+    setDramFreqNow(null);
+    setDramFreqError(null);
     setGpuUtilHistory([]);
     setGpuFreqHistory([]);
     setGpuNow(null);
@@ -694,7 +702,7 @@ export function SystemMonitorPanel({ session }: Props) {
     // of the collect checkboxes is to stop paying for it, not to hide it.
     const collectNow = collectRef.current;
 
-    const [coreRes, netRes, diskRes, powerRes, cpuFreqRes, gpuRes, tempRes, batteryRes] =
+    const [coreRes, netRes, diskRes, powerRes, cpuFreqRes, dramRes, gpuRes, tempRes, batteryRes] =
       await Promise.allSettled([
         // The two base readings follow their own checkboxes; the process
         // list is not a chart, it is the Processes tab, and stays.
@@ -728,6 +736,10 @@ export function SystemMonitorPanel({ session }: Props) {
         // CPU clock: one read of the cpufreq nodes per tick.
         collectNow.cpufreq
           ? client.getCpuFrequencies()
+          : Promise.resolve(null),
+        // DRAM bus clock: discover/read the devfreq node with the same toggle.
+        collectNow.cpufreq
+          ? client.getDramFreqInfo()
           : Promise.resolve(null),
         // GPU: the vendor nodes are found once, then read every tick.
         (async () => {
@@ -873,6 +885,22 @@ export function SystemMonitorPanel({ session }: Props) {
       if (cpuFreqRes.value.length) cpuFreqSample = row;
     } else if (cpuFreqRes.status === "rejected") {
       setCpuFreqError(errText(cpuFreqRes.reason));
+    }
+
+    // ── DRAM clock ────────────────────────────────────────────────────────
+    if (dramRes.status === "fulfilled") {
+      if (dramRes.value) {
+        setDramFreqError(null);
+        setDramFreqNow(dramRes.value.curHz);
+        setDramFreqHistory((prev) =>
+          push(prev, dramRes.value!.curHz / 1_000_000),
+        );
+      } else {
+        setDramFreqNow(null);
+        setDramFreqError("no readable DRAM devfreq node on this device");
+      }
+    } else {
+      setDramFreqError(errText(dramRes.reason));
     }
 
     // ── GPU ───────────────────────────────────────────────────────────────
@@ -1101,6 +1129,9 @@ export function SystemMonitorPanel({ session }: Props) {
           cpuFreqNow={cpuFreqNow}
           cpuFreqHistory={cpuFreqHistory}
           cpuFreqError={cpuFreqError}
+          dramFreqNow={dramFreqNow}
+          dramFreqHistory={dramFreqHistory}
+          dramFreqError={dramFreqError}
           gpuNow={gpuNow}
           gpuSource={gpuSource}
           gpuError={gpuError}
@@ -1117,6 +1148,7 @@ export function SystemMonitorPanel({ session }: Props) {
           onToggleMemDetails={toggleMemDetails}
           onOpenCharging={() => setChargingOpen(true)}
           onOpenCpuCaps={() => setCpuCapOpen(true)}
+          onOpenDramCaps={() => setDramCapOpen(true)}
         />
       )}
       {exportOpen && (
@@ -1138,6 +1170,12 @@ export function SystemMonitorPanel({ session }: Props) {
         <CpuFreqCapDialog
           adb={getAdbClient()}
           onClose={() => setCpuCapOpen(false)}
+        />
+      )}
+      {dramCapOpen && (
+        <DramFreqCapDialog
+          adb={getAdbClient()}
+          onClose={() => setDramCapOpen(false)}
         />
       )}
       {collectOpen && (
@@ -1218,6 +1256,9 @@ interface GeneralTabProps {
   cpuFreqNow: CpuFreq[] | null;
   cpuFreqHistory: number[][];
   cpuFreqError: string | null;
+  dramFreqNow: number | null;
+  dramFreqHistory: number[];
+  dramFreqError: string | null;
   gpuNow: GpuSample | null;
   gpuSource: GpuSource | null;
   gpuError: string | null;
@@ -1236,6 +1277,7 @@ interface GeneralTabProps {
   onToggleMemDetails: (on: boolean) => void;
   onOpenCharging: () => void;
   onOpenCpuCaps: () => void;
+  onOpenDramCaps: () => void;
 }
 
 /** GNOME's memory colours: apps blue, cache green, free grey. */
@@ -1248,6 +1290,8 @@ const DISK_COLORS = { read: "#1c71d8", write: "#ff7800" };
 const POWER_COLOR = "#f6d32d";
 /** GPU: GNOME purple; distinct from every core colour and from power. */
 const GPU_COLOR = "#9141ac";
+/** DRAM bus clock: GNOME green. */
+const DRAM_COLOR = "#26a269";
 
 /**
  * Thermal zones, folded into components.
@@ -1312,6 +1356,9 @@ function GeneralTab({
   cpuFreqNow,
   cpuFreqHistory,
   cpuFreqError,
+  dramFreqNow,
+  dramFreqHistory,
+  dramFreqError,
   gpuNow,
   gpuSource,
   gpuError,
@@ -1328,6 +1375,7 @@ function GeneralTab({
   onToggleMemDetails,
   onOpenCharging,
   onOpenCpuCaps,
+  onOpenDramCaps,
 }: GeneralTabProps) {
   const { t } = useI18n();
   const [cpuMode, setCpuMode] = useState<"all" | "total">("all");
@@ -1533,6 +1581,20 @@ function GeneralTab({
   const cpuFreqAvg = cpuFreqNow?.length
     ? cpuFreqNow.reduce((a, f) => a + f.khz, 0) / cpuFreqNow.length / 1000
     : null;
+
+  // ── DRAM clock series ────────────────────────────────────────────────────
+  const dramFreqSeries = useMemo(
+    () => [
+      {
+        key: "dram",
+        label: "DRAM",
+        color: DRAM_COLOR,
+        values: dramFreqHistory,
+      },
+    ],
+    [dramFreqHistory],
+  );
+  const dramFreqMax = Math.max(100, niceMax(dramFreqHistory));
 
   // ── GPU series ───────────────────────────────────────────────────────────
   const gpuUtilSeries = useMemo(
@@ -1850,6 +1912,63 @@ function GeneralTab({
                   hidden: hiddenCores.has(i),
                 }))}
                 onToggle={toggleCore}
+              />
+            </>
+          )}
+        </MonitorSection>
+      )}
+
+      {/* ── DRAM frequency ────────────────────────────────────────────── */}
+      {visible.cpufreq && (
+        <MonitorSection
+          title={t("DRAM frequency")}
+          summary={
+            dramFreqNow !== null && !dramFreqError ? (
+              <span className="muted">
+                {Math.round(dramFreqNow / 1_000_000)} MHz
+              </span>
+            ) : undefined
+          }
+          action={
+            <button
+              type="button"
+              className="ghost tiny"
+              onClick={onOpenDramCaps}
+              title={t("DRAM frequency limits")}
+            >
+              🔒 {t("Lock")}
+            </button>
+          }
+        >
+          {dramFreqError ? (
+            <p className="muted monitor-source-unavailable">
+              {t("Not available on this device — no DRAM devfreq node was found.")}
+            </p>
+          ) : (
+            <>
+              <StackedAreaChart
+                series={dramFreqSeries}
+                max={dramFreqMax}
+                stacked={false}
+                height={110}
+                ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * dramFreqMax)}
+                formatTick={(v) => `${Math.round(v)} MHz`}
+                xLabels={WINDOW_LABELS}
+                windowSec={WINDOW_SEC}
+                sampleSec={sampleSec}
+                emptyLabel={t("Waiting for the first reading…")}
+              />
+              <ChartLegend
+                items={[
+                  {
+                    label: "DRAM",
+                    color: DRAM_COLOR,
+                    value:
+                      dramFreqNow !== null
+                        ? `${Math.round(dramFreqNow / 1_000_000)} MHz`
+                        : "—",
+                  },
+                ]}
               />
             </>
           )}

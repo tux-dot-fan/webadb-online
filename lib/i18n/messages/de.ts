@@ -777,4 +777,8 @@ export const de: Record<string, string> = {
   "Pinned": "Fixiert",
   "Max limited": "Maximal begrenzt",
   "Limit each core with Max limit (the governor may still scale below it) or Pin frequency (the core stays at that frequency). Root access is required — enable root mode in the top bar.": "Jeden Kern mit Maximalbegrenzung (darf darunter takten) oder Frequenz fixieren (Kern bleibt auf dieser Frequenz) begrenzen. Root-Zugriff erforderlich — Root-Modus in der oberen Leiste aktivieren.",
+  "DRAM frequency": "DRAM-Frequenz",
+  "DRAM frequency limits": "DRAM-Frequenzlimits",
+  "Limit DRAM with Max limit (the bus may still scale below it) or Pin frequency (the bus stays at that frequency). Root access is required — enable root mode in the top bar.": "DRAM mit Maximalbegrenzung (darf darunter takten) oder Frequenz fixieren (bleibt auf dieser Frequenz) begrenzen. Root-Zugriff erforderlich — Root-Modus in der oberen Leiste aktivieren.",
+  "Not available on this device — no DRAM devfreq node was found.": "Auf diesem Gerät nicht verfügbar — kein DRAM-devfreq-Knoten gefunden.",
 };

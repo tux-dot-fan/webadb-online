@@ -777,4 +777,8 @@ export const ru: Record<string, string> = {
   "Pinned": "Зафиксировано",
   "Max limited": "Ограничено максимумом",
   "Limit each core with Max limit (the governor may still scale below it) or Pin frequency (the core stays at that frequency). Root access is required — enable root mode in the top bar.": "Для каждого ядра выберите «Ограничение максимума» (частота может снижаться) или «Зафиксировать частоту» (ядро работает только на этой частоте). Требуются права root — включите режим root на верхней панели.",
+  "DRAM frequency": "Частота DRAM",
+  "DRAM frequency limits": "Ограничения частоты DRAM",
+  "Limit DRAM with Max limit (the bus may still scale below it) or Pin frequency (the bus stays at that frequency). Root access is required — enable root mode in the top bar.": "Для DRAM выберите «Ограничение максимума» (частота может снижаться) или «Зафиксировать частоту» (шина остаётся на этой частоте). Требуются права root — включите режим root на верхней панели.",
+  "Not available on this device — no DRAM devfreq node was found.": "Недоступно на этом устройстве — узел devfreq для DRAM не найден.",
 };
