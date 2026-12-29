@@ -1146,7 +1146,6 @@ function DesktopWindow({
   // Apps that don't need an ADB session (Launcher / Dash / Settings) render
   // even before a device is connected. Everything else gates on session.
   if (def.requiresSession !== false && !session) return null;
-  if (win.minimized) return null;
 
   // From here on, every panel receives `session` in its prop types — even
   // apps that don't need ADB. For those we pass a sentinel object; the
@@ -1158,6 +1157,14 @@ function DesktopWindow({
   const style: React.CSSProperties = isMaximized
     ? { top: 0, left: 0, width: "100%", height: "100%", zIndex: win.zIndex }
     : { top: win.y, left: win.x, width: win.width, height: win.height, zIndex: win.zIndex };
+  if (win.minimized) {
+    // Keep the panel mounted while minimized so live sessions (screen
+    // mirroring, shell PTY, logcat) survive and resume without a reconnect.
+    // `visibility: hidden` (rather than display: none) keeps the canvas
+    // box measurable so decoder/chart resize observers do not collapse.
+    style.visibility = "hidden";
+    style.pointerEvents = "none";
+  }
 
   // The Shell panel is the only app that uses forwardRef +
   // useImperativeHandle — Workspace needs to call runCommand() once the
