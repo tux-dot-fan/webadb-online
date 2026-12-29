@@ -904,4 +904,10 @@ export const zhCN: Record<string, string> = {
   "DRAM frequency limits": "DRAM 频率限制",
   "Limit DRAM with Max limit (the bus may still scale below it) or Pin frequency (the bus stays at that frequency). Root access is required — enable root mode in the top bar.": "可选“最大频率限制”（总线仍可降频）或“锁死频率”（总线固定在该频率）。需要 root 权限——请在顶栏开启 root 模式。",
   "Not available on this device — no DRAM devfreq node was found.": "此设备不可用——未找到 DRAM devfreq 节点。",
+  "DRAM bandwidth": "DRAM 带宽",
+  "Memory controller throughput and load": "内存控制器吞吐与负载",
+  "AI accelerator clock and utilisation": "AI 加速器频率与占用率",
+  "Not available on this device — no DRAM bandwidth devfreq node was found.": "此设备不可用——未找到 DRAM 带宽 devfreq 节点。",
+  "NPU utilisation": "NPU 占用率",
+  "Not available on this device — no NPU devfreq node was found.": "此设备不可用——未找到 NPU devfreq 节点。",
 };

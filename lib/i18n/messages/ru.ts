@@ -781,4 +781,11 @@ export const ru: Record<string, string> = {
   "DRAM frequency limits": "Ограничения частоты DRAM",
   "Limit DRAM with Max limit (the bus may still scale below it) or Pin frequency (the bus stays at that frequency). Root access is required — enable root mode in the top bar.": "Для DRAM выберите «Ограничение максимума» (частота может снижаться) или «Зафиксировать частоту» (шина остаётся на этой частоте). Требуются права root — включите режим root на верхней панели.",
   "Not available on this device — no DRAM devfreq node was found.": "Недоступно на этом устройстве — узел devfreq для DRAM не найден.",
+  "DRAM bandwidth": "Пропускная способность DRAM",
+  "Memory controller throughput and load": "Пропускная способность и загрузка контроллера памяти",
+  "NPU": "NPU",
+  "AI accelerator clock and utilisation": "Частота и загрузка ИИ-ускорителя",
+  "Not available on this device — no DRAM bandwidth devfreq node was found.": "Недоступно на этом устройстве — узел devfreq пропускной способности DRAM не найден.",
+  "NPU utilisation": "Загрузка NPU",
+  "Not available on this device — no NPU devfreq node was found.": "Недоступно на этом устройстве — узел devfreq для NPU не найден.",
 };

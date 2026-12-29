@@ -781,4 +781,11 @@ export const es: Record<string, string> = {
   "DRAM frequency limits": "Límites de frecuencia de DRAM",
   "Limit DRAM with Max limit (the bus may still scale below it) or Pin frequency (the bus stays at that frequency). Root access is required — enable root mode in the top bar.": "Limita la DRAM con Límite máximo (puede bajar de ese tope) o Fijar frecuencia (la DRAM permanece en esa frecuencia). Se requiere acceso root: activa el modo root en la barra superior.",
   "Not available on this device — no DRAM devfreq node was found.": "No disponible en este dispositivo: no se encontró un nodo devfreq de DRAM.",
+  "DRAM bandwidth": "Ancho de banda de DRAM",
+  "Memory controller throughput and load": "Rendimiento y carga del controlador de memoria",
+  "NPU": "NPU",
+  "AI accelerator clock and utilisation": "Frecuencia y uso del acelerador de IA",
+  "Not available on this device — no DRAM bandwidth devfreq node was found.": "No disponible en este dispositivo: no se encontró un nodo devfreq de ancho de banda de DRAM.",
+  "NPU utilisation": "Uso de NPU",
+  "Not available on this device — no NPU devfreq node was found.": "No disponible en este dispositivo: no se encontró un nodo devfreq de NPU.",
 };

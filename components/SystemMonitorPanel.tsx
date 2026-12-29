@@ -36,6 +36,7 @@ import {
   type PowerSample,
   type BatteryReading,
   type CpuFreq,
+  type NpuFreqInfo,
   type GpuSource,
   type GpuSample,
   type TempZone,
@@ -72,8 +73,10 @@ export type MetricKey =
   | "disk"
   | "power"
   | "cpufreq"
+  | "drambw"
   | "gpuutil"
   | "gpufreq"
+  | "npu"
   | "temp";
 
 const METRIC_KEYS: MetricKey[] = [
@@ -83,8 +86,10 @@ const METRIC_KEYS: MetricKey[] = [
   "disk",
   "power",
   "cpufreq",
+  "drambw",
   "gpuutil",
   "gpufreq",
+  "npu",
   "temp",
 ];
 
@@ -100,8 +105,8 @@ const METRIC_KEYS: MetricKey[] = [
  */
 const METRIC_GROUPS: { label: string; metrics: MetricKey[] }[] = [
   { label: "Processor", metrics: ["cpu", "cpufreq"] },
-  { label: "Memory", metrics: ["memory"] },
-  { label: "Graphics", metrics: ["gpuutil", "gpufreq"] },
+  { label: "Memory", metrics: ["memory", "drambw"] },
+  { label: "Graphics", metrics: ["gpuutil", "gpufreq", "npu"] },
   { label: "Storage and network", metrics: ["disk", "network"] },
   { label: "Power and temperature", metrics: ["power", "temp"] },
 ];
@@ -114,8 +119,10 @@ const METRICS: { key: MetricKey; label: string; hint: string }[] = [
   { key: "disk", label: "Disk", hint: "Bytes per second, both ways" },
   { key: "power", label: "Power", hint: "Milliwatts, plus battery level and change" },
   { key: "cpufreq", label: "CPU frequency", hint: "Clock per core, in MHz" },
+  { key: "drambw", label: "DRAM bandwidth", hint: "Memory controller throughput and load" },
   { key: "gpuutil", label: "GPU utilisation", hint: "Load percentage" },
   { key: "gpufreq", label: "GPU frequency", hint: "Clock in MHz" },
+  { key: "npu", label: "NPU", hint: "AI accelerator clock and utilisation" },
   { key: "temp", label: "Temperature", hint: "Thermal zones, grouped by component" },
 ];
 
@@ -569,6 +576,21 @@ export function SystemMonitorPanel({ session }: Props) {
   const [dramFreqHistory, setDramFreqHistory] = useState<number[]>([]);
   const [dramFreqError, setDramFreqError] = useState<string | null>(null);
   const [dramCapOpen, setDramCapOpen] = useState(false);
+  const [dramBwNow, setDramBwNow] = useState<{
+    name: string;
+    mbps: number;
+    load: number | null;
+  } | null>(null);
+  const [dramBwHistory, setDramBwHistory] = useState<number[]>([]);
+  const [dramBwError, setDramBwError] = useState<string | null>(null);
+  const [npuNow, setNpuNow] = useState<{
+    info: NpuFreqInfo;
+    mhz: number;
+    util: number | null;
+  } | null>(null);
+  const [npuFreqHistory, setNpuFreqHistory] = useState<number[]>([]);
+  const [npuUtilHistory, setNpuUtilHistory] = useState<number[]>([]);
+  const [npuError, setNpuError] = useState<string | null>(null);
   const [gpuNow, setGpuNow] = useState<GpuSample | null>(null);
   const [gpuSource, setGpuSource] = useState<GpuSource | null>(null);
   const [gpuError, setGpuError] = useState<string | null>(null);
@@ -613,6 +635,13 @@ export function SystemMonitorPanel({ session }: Props) {
     setDramFreqHistory([]);
     setDramFreqNow(null);
     setDramFreqError(null);
+    setDramBwHistory([]);
+    setDramBwNow(null);
+    setDramBwError(null);
+    setNpuFreqHistory([]);
+    setNpuUtilHistory([]);
+    setNpuNow(null);
+    setNpuError(null);
     setGpuUtilHistory([]);
     setGpuFreqHistory([]);
     setGpuNow(null);
@@ -702,7 +731,7 @@ export function SystemMonitorPanel({ session }: Props) {
     // of the collect checkboxes is to stop paying for it, not to hide it.
     const collectNow = collectRef.current;
 
-    const [coreRes, netRes, diskRes, powerRes, cpuFreqRes, dramRes, gpuRes, tempRes, batteryRes] =
+    const [coreRes, netRes, diskRes, powerRes, cpuFreqRes, dramRes, dramBwRes, npuRes, gpuRes, tempRes, batteryRes] =
       await Promise.allSettled([
         // The two base readings follow their own checkboxes; the process
         // list is not a chart, it is the Processes tab, and stays.
@@ -740,6 +769,14 @@ export function SystemMonitorPanel({ session }: Props) {
         // DRAM bus clock: discover/read the devfreq node with the same toggle.
         collectNow.cpufreq
           ? client.getDramFreqInfo()
+          : Promise.resolve(null),
+        // DRAM controller bandwidth (kBps from devfreq bwmon nodes).
+        collectNow.drambw
+          ? client.getDramBandwidthInfo()
+          : Promise.resolve(null),
+        // NPU / AI accelerator devfreq clock and optional load.
+        collectNow.npu
+          ? client.getNpuFreqInfo()
           : Promise.resolve(null),
         // GPU: the vendor nodes are found once, then read every tick.
         (async () => {
@@ -901,6 +938,47 @@ export function SystemMonitorPanel({ session }: Props) {
       }
     } else {
       setDramFreqError(errText(dramRes.reason));
+    }
+
+    // ── DRAM bandwidth ────────────────────────────────────────────────────
+    if (dramBwRes.status === "fulfilled") {
+      if (dramBwRes.value) {
+        const mbps = dramBwRes.value.curKbps / 1000;
+        setDramBwError(null);
+        setDramBwNow({
+          name: dramBwRes.value.name,
+          mbps,
+          load: dramBwRes.value.load,
+        });
+        setDramBwHistory((prev) => push(prev, mbps));
+      } else {
+        setDramBwNow(null);
+        setDramBwError("no readable DRAM bandwidth devfreq node on this device");
+      }
+    } else if (dramBwRes.status === "rejected") {
+      setDramBwError(errText(dramBwRes.reason));
+    }
+
+    // ── NPU ───────────────────────────────────────────────────────────────
+    if (npuRes.status === "fulfilled") {
+      if (npuRes.value) {
+        const mhz = npuRes.value.curHz / 1_000_000;
+        setNpuError(null);
+        setNpuNow({
+          info: npuRes.value,
+          mhz,
+          util: npuRes.value.load,
+        });
+        setNpuFreqHistory((prev) => push(prev, mhz));
+        if (npuRes.value.load !== null) {
+          setNpuUtilHistory((prev) => push(prev, npuRes.value!.load!));
+        }
+      } else {
+        setNpuNow(null);
+        setNpuError("no readable NPU devfreq node on this device");
+      }
+    } else if (npuRes.status === "rejected") {
+      setNpuError(errText(npuRes.reason));
     }
 
     // ── GPU ───────────────────────────────────────────────────────────────
@@ -1132,6 +1210,13 @@ export function SystemMonitorPanel({ session }: Props) {
           dramFreqNow={dramFreqNow}
           dramFreqHistory={dramFreqHistory}
           dramFreqError={dramFreqError}
+          dramBwNow={dramBwNow}
+          dramBwHistory={dramBwHistory}
+          dramBwError={dramBwError}
+          npuNow={npuNow}
+          npuFreqHistory={npuFreqHistory}
+          npuUtilHistory={npuUtilHistory}
+          npuError={npuError}
           gpuNow={gpuNow}
           gpuSource={gpuSource}
           gpuError={gpuError}
@@ -1259,6 +1344,13 @@ interface GeneralTabProps {
   dramFreqNow: number | null;
   dramFreqHistory: number[];
   dramFreqError: string | null;
+  dramBwNow: { name: string; mbps: number; load: number | null } | null;
+  dramBwHistory: number[];
+  dramBwError: string | null;
+  npuNow: { info: NpuFreqInfo; mhz: number; util: number | null } | null;
+  npuFreqHistory: number[];
+  npuUtilHistory: number[];
+  npuError: string | null;
   gpuNow: GpuSample | null;
   gpuSource: GpuSource | null;
   gpuError: string | null;
@@ -1292,6 +1384,10 @@ const POWER_COLOR = "#f6d32d";
 const GPU_COLOR = "#9141ac";
 /** DRAM bus clock: GNOME green. */
 const DRAM_COLOR = "#26a269";
+/** DRAM bandwidth: blue, distinct from the frequency line. */
+const DRAM_BW_COLOR = "#1c71d8";
+/** NPU: GNOME orange. */
+const NPU_COLOR = "#e66100";
 
 /**
  * Thermal zones, folded into components.
@@ -1359,6 +1455,13 @@ function GeneralTab({
   dramFreqNow,
   dramFreqHistory,
   dramFreqError,
+  dramBwNow,
+  dramBwHistory,
+  dramBwError,
+  npuNow,
+  npuFreqHistory,
+  npuUtilHistory,
+  npuError,
   gpuNow,
   gpuSource,
   gpuError,
@@ -1595,6 +1698,45 @@ function GeneralTab({
     [dramFreqHistory],
   );
   const dramFreqMax = Math.max(100, niceMax(dramFreqHistory));
+
+  // ── DRAM bandwidth series ───────────────────────────────────────────────
+  const dramBwSeries = useMemo(
+    () => [
+      {
+        key: "drambw",
+        label: "DRAM",
+        color: DRAM_BW_COLOR,
+        values: dramBwHistory,
+      },
+    ],
+    [dramBwHistory],
+  );
+  const dramBwMax = Math.max(100, niceMax(dramBwHistory));
+
+  // ── NPU series ──────────────────────────────────────────────────────────
+  const npuFreqSeries = useMemo(
+    () => [
+      {
+        key: "npufreq",
+        label: npuNow?.info.name ?? "NPU",
+        color: NPU_COLOR,
+        values: npuFreqHistory,
+      },
+    ],
+    [npuNow?.info.name, npuFreqHistory],
+  );
+  const npuFreqMax = Math.max(100, niceMax(npuFreqHistory));
+  const npuUtilSeries = useMemo(
+    () => [
+      {
+        key: "npuutil",
+        label: "NPU",
+        color: NPU_COLOR,
+        values: npuUtilHistory,
+      },
+    ],
+    [npuUtilHistory],
+  );
 
   // ── GPU series ───────────────────────────────────────────────────────────
   const gpuUtilSeries = useMemo(
@@ -2293,6 +2435,135 @@ function GeneralTab({
                 ]}
                 onToggle={() => toggleSeries("gpufreq:gpufreq")}
               />
+            </>
+          )}
+        </MonitorSection>
+      )}
+
+      {/* ── DRAM bandwidth ────────────────────────────────────────────── */}
+      {visible.drambw && (
+        <MonitorSection
+          title={t("DRAM bandwidth")}
+          summary={
+            dramBwNow && !dramBwError ? (
+              <span className="muted">
+                {Math.round(dramBwNow.mbps)} MB/s
+                {dramBwNow.load !== null
+                  ? ` · ${Math.round(dramBwNow.load)}%`
+                  : ""}
+              </span>
+            ) : undefined
+          }
+        >
+          {dramBwError ? (
+            <p className="muted monitor-source-unavailable">
+              {t("Not available on this device — no DRAM bandwidth devfreq node was found.")}
+            </p>
+          ) : (
+            <>
+              <StackedAreaChart
+                series={dramBwSeries}
+                max={dramBwMax}
+                stacked={false}
+                height={110}
+                ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * dramBwMax)}
+                formatTick={(v) => `${Math.round(v)} MB/s`}
+                xLabels={WINDOW_LABELS}
+                windowSec={WINDOW_SEC}
+                sampleSec={sampleSec}
+                emptyLabel={t("Waiting for the first reading…")}
+              />
+              <ChartLegend
+                items={[
+                  {
+                    label: dramBwNow?.name ?? "DRAM",
+                    color: DRAM_BW_COLOR,
+                    value: dramBwNow
+                      ? `${Math.round(dramBwNow.mbps)} MB/s${
+                          dramBwNow.load !== null
+                            ? ` · ${Math.round(dramBwNow.load)}%`
+                            : ""
+                        }`
+                      : "—",
+                  },
+                ]}
+              />
+            </>
+          )}
+        </MonitorSection>
+      )}
+
+      {/* ── NPU ───────────────────────────────────────────────────────── */}
+      {visible.npu && (
+        <MonitorSection
+          title={t("NPU")}
+          summary={
+            npuNow && !npuError ? (
+              <span className="muted">
+                {Math.round(npuNow.mhz)} MHz
+                {npuNow.util !== null ? ` · ${Math.round(npuNow.util)}%` : ""}
+              </span>
+            ) : undefined
+          }
+        >
+          {npuError ? (
+            <p className="muted monitor-source-unavailable">
+              {t("Not available on this device — no NPU devfreq node was found.")}
+            </p>
+          ) : (
+            <>
+              <StackedAreaChart
+                series={npuFreqSeries}
+                max={npuFreqMax}
+                stacked={false}
+                height={110}
+                ticks={[0, 0.25, 0.5, 0.75, 1].map((f) => f * npuFreqMax)}
+                formatTick={(v) => `${Math.round(v)} MHz`}
+                xLabels={WINDOW_LABELS}
+                windowSec={WINDOW_SEC}
+                sampleSec={sampleSec}
+                emptyLabel={t("Waiting for the first reading…")}
+              />
+              <ChartLegend
+                items={[
+                  {
+                    label: npuNow?.info.name ?? "NPU",
+                    color: NPU_COLOR,
+                    value: npuNow
+                      ? `${Math.round(npuNow.mhz)} MHz${
+                          npuNow.util !== null
+                            ? ` · ${Math.round(npuNow.util)}%`
+                            : ""
+                        }`
+                      : "—",
+                  },
+                ]}
+              />
+              {npuNow && npuNow.util !== null && npuUtilHistory.length > 0 && (
+                <>
+                  <StackedAreaChart
+                    series={npuUtilSeries}
+                    max={100}
+                    stacked={false}
+                    height={80}
+                    ticks={[0, 25, 50, 75, 100]}
+                    formatTick={(v) => `${Math.round(v)}%`}
+                    xLabels={WINDOW_LABELS}
+                    windowSec={WINDOW_SEC}
+                    sampleSec={sampleSec}
+                    emptyLabel={t("Waiting for the first reading…")}
+                  />
+                  <ChartLegend
+                    items={[
+                      {
+                        label: t("NPU utilisation"),
+                        color: NPU_COLOR,
+                        value: `${Math.round(npuNow.util)}%`,
+                      },
+                    ]}
+                  />
+                </>
+              )}
             </>
           )}
         </MonitorSection>

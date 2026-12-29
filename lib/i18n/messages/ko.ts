@@ -781,4 +781,11 @@ export const ko: Record<string, string> = {
   "DRAM frequency limits": "DRAM 주파수 제한",
   "Limit DRAM with Max limit (the bus may still scale below it) or Pin frequency (the bus stays at that frequency). Root access is required — enable root mode in the top bar.": "DRAM을 '최대 주파수 제한'(상한 이하로 변동 가능) 또는 '주파수 고정'(해당 주파수에 고정)으로 설정할 수 있습니다. 루트 권한이 필요합니다 — 상단 표시줄에서 루트 모드를 활성화하세요.",
   "Not available on this device — no DRAM devfreq node was found.": "이 기기에서는 사용할 수 없습니다 — DRAM devfreq 노드를 찾을 수 없습니다.",
+  "DRAM bandwidth": "DRAM 대역폭",
+  "Memory controller throughput and load": "메모리 컨트롤러 처리량 및 부하",
+  "NPU": "NPU",
+  "AI accelerator clock and utilisation": "AI 가속기 주파수 및 사용률",
+  "Not available on this device — no DRAM bandwidth devfreq node was found.": "이 기기에서는 사용할 수 없습니다 — DRAM 대역폭 devfreq 노드를 찾을 수 없습니다.",
+  "NPU utilisation": "NPU 사용률",
+  "Not available on this device — no NPU devfreq node was found.": "이 기기에서는 사용할 수 없습니다 — NPU devfreq 노드를 찾을 수 없습니다.",
 };

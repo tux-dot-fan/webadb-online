@@ -918,4 +918,10 @@ export const ja: Record<string, string> = {
   "DRAM frequency limits": "DRAM 周波数制限",
   "Limit DRAM with Max limit (the bus may still scale below it) or Pin frequency (the bus stays at that frequency). Root access is required — enable root mode in the top bar.": "DRAM を「最大周波数制限」（上限以下で変動可）または「周波数を固定」（その周波数に固定）で設定できます。root 権限が必要です——トップバーで root モードを有効にしてください。",
   "Not available on this device — no DRAM devfreq node was found.": "このデバイスでは利用できません——DRAM の devfreq ノードが見つかりません。",
+  "DRAM bandwidth": "DRAM 帯域幅",
+  "Memory controller throughput and load": "メモリコントローラのスループットと負荷",
+  "AI accelerator clock and utilisation": "AI アクセラレータの周波数と使用率",
+  "Not available on this device — no DRAM bandwidth devfreq node was found.": "このデバイスでは利用できません——DRAM 帯域幅の devfreq ノードが見つかりません。",
+  "NPU utilisation": "NPU 使用率",
+  "Not available on this device — no NPU devfreq node was found.": "このデバイスでは利用できません——NPU の devfreq ノードが見つかりません。",
 };

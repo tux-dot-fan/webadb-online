@@ -1002,9 +1002,9 @@ export class AdbClient {
     const s = this.requireSession();
     const out = await spawnText(s.adb, [
       "for d in /sys/class/devfreq/*; do " +
-        "[ -d \"$d\" ] || continue; n=${d##*/}; " +
-        "case \"$n\" in *gpu*|*GPU*|*mali*|*Mali*|*MALI*|*kgsl*|*KGSL*|*npu*|*NPU*) continue;; esac; " +
-        "case \"$n\" in *ddr*|*DDR*|*dram*|*DRAM*|*dmc*|*DMC*|*bimc*|*BIMC*|*mif*|*MIF*|*mem*|*MEM*|*m4m*) ;; *) continue;; esac; " +
+        "[ -d \"$d\" ] || continue; n=${d##*/}; nl=$(echo \"$n\" | tr 'A-Z' 'a-z'); " +
+        "case \"$nl\" in *gpu*|*mali*|*kgsl*|*npu*|*bw*|*bandwidth*|*mon*) continue;; esac; " +
+        "case \"$nl\" in *ddr*|*dram*|*dmc*|*bimc*|*mif*|*mem*|*m4m*) ;; *) continue;; esac; " +
         "c=$(cat \"$d/cur_freq\" 2>/dev/null); [ -n \"$c\" ] || continue; " +
         "mn=$(cat \"$d/min_freq\" 2>/dev/null); mx=$(cat \"$d/max_freq\" 2>/dev/null); " +
         "av=$(cat \"$d/available_frequencies\" 2>/dev/null || cat \"$d/available_freqs\" 2>/dev/null); " +
@@ -1104,6 +1104,53 @@ export class AdbClient {
         );
       }
     }
+  }
+
+  /**
+   * DRAM bandwidth via devfreq bandwidth monitor nodes.
+   *
+   * Qualcomm exposes soc:qcom,cpu-llcc-ddr-bw / gpu-ddr-bw, MediaTek and
+   * others expose bandwidth devfreq nodes; cur_freq is in kBps for
+   * these governors. GPU-only nodes are skipped so the figure describes
+   * the memory controller rather than one client's vote. Returns null
+   * when the device does not publish such a node.
+   */
+  async getDramBandwidthInfo(): Promise<DramBandwidthInfo | null> {
+    const s = this.requireSession();
+    const out = await spawnText(s.adb, [
+      "for d in /sys/class/devfreq/*; do " +
+        "[ -d \"$d\" ] || continue; n=${d##*/}; nl=$(echo \"$n\" | tr 'A-Z' 'a-z'); " +
+        "case \"$nl\" in *bw*|*bandwidth*) ;; *) continue;; esac; " +
+        "case \"$nl\" in *gpu*|*mali*|*kgsl*) continue;; esac; " +
+        "c=$(cat \"$d/cur_freq\" 2>/dev/null); [ -n \"$c\" ] || continue; " +
+        "l=$(cat \"$d/load\" 2>/dev/null); mx=$(cat \"$d/max_freq\" 2>/dev/null); " +
+        "av=$(cat \"$d/available_frequencies\" 2>/dev/null); " +
+        'echo "B|$d|$n|$c|$l|$mx|$av"; done; exit 0',
+    ]);
+    return parseDramBandwidthInfo(out);
+  }
+
+  /**
+   * NPU (or vendor AI accelerator) clock + utilisation from devfreq.
+   *
+   * Qualcomm calls it npu/cdsp, MediaTek mdla/apu, Exynos/Samsung npu,
+   * Kirin npu; names are matched loosely and GPU nodes are excluded.
+   * `load` is only present when the devfreq governor publishes it; many
+   * mobile NPU drivers expose a clock but no utilisation counter.
+   */
+  async getNpuFreqInfo(): Promise<NpuFreqInfo | null> {
+    const s = this.requireSession();
+    const out = await spawnText(s.adb, [
+      "for d in /sys/class/devfreq/*; do " +
+        "[ -d \"$d\" ] || continue; n=${d##*/}; nl=$(echo \"$n\" | tr 'A-Z' 'a-z'); " +
+        "case \"$nl\" in *gpu*|*mali*|*kgsl*) continue;; esac; " +
+        "case \"$nl\" in *npu*|*apu*|*mdla*|*nsp*|*cdsp*|*dsp*) ;; *) continue;; esac; " +
+        "c=$(cat \"$d/cur_freq\" 2>/dev/null); [ -n \"$c\" ] || continue; " +
+        "l=$(cat \"$d/load\" 2>/dev/null); mx=$(cat \"$d/max_freq\" 2>/dev/null); " +
+        "av=$(cat \"$d/available_frequencies\" 2>/dev/null); " +
+        'echo "N|$d|$n|$c|$l|$mx|$av"; done; exit 0',
+    ]);
+    return parseNpuFreqInfo(out);
   }
 
   /**
@@ -4352,6 +4399,105 @@ export interface DramFreqInfo {
   hwMinHz: number;
   hwMaxHz: number;
   availableHz: number[];
+}
+
+/** DRAM bandwidth devfreq info; cur/max/available are in kBps. */
+export interface DramBandwidthInfo {
+  path: string;
+  name: string;
+  curKbps: number;
+  load: number | null;
+  maxKbps: number | null;
+  availableKbps: number[];
+}
+
+/** NPU devfreq info; frequencies in Hz, load in percent when reported. */
+export interface NpuFreqInfo {
+  path: string;
+  name: string;
+  curHz: number;
+  load: number | null;
+  maxHz: number | null;
+  availableHz: number[];
+}
+
+function parseLoadPercent(raw: string): number | null {
+  const v = Number(raw.trim());
+  return Number.isFinite(v) && v >= 0 && v <= 100 ? v : null;
+}
+
+export function parseDramBandwidthInfo(out: string): DramBandwidthInfo | null {
+  const rows: DramBandwidthInfo[] = [];
+  for (const raw of out.split("\n")) {
+    const line = raw.trim();
+    if (!line.startsWith("B|")) continue;
+    const parts = line.split("|");
+    const path = parts[1];
+    const name = parts[2] || path?.split("/").filter(Boolean).pop() || "dram-bw";
+    const cur = Number(parts[3]);
+    if (!path || !Number.isFinite(cur) || cur < 0) continue;
+    const max = Number(parts[5]);
+    const avail = (parts[6] ?? "")
+      .trim()
+      .split(/\s+/)
+      .map(Number)
+      .filter((v) => Number.isFinite(v) && v > 0);
+    rows.push({
+      path,
+      name,
+      curKbps: cur,
+      load: parseLoadPercent(parts[4] ?? ""),
+      maxKbps: Number.isFinite(max) && max > 0 ? max : null,
+      availableKbps: [...new Set(avail)].sort((a, b) => a - b),
+    });
+  }
+  if (rows.length === 0) return null;
+  // Prefer a node that explicitly describes DDR/DRAM over a generic bus
+  // bandwidth node; otherwise keep device order.
+  const score = (n: string): number => {
+    const s = n.toLowerCase();
+    if (/ddr|dram/.test(s) && !/llcc/.test(s)) return 3;
+    if (/ddr|dram/.test(s)) return 2;
+    return 1;
+  };
+  rows.sort((a, b) => score(b.name) - score(a.name));
+  return rows[0];
+}
+
+export function parseNpuFreqInfo(out: string): NpuFreqInfo | null {
+  const rows: NpuFreqInfo[] = [];
+  for (const raw of out.split("\n")) {
+    const line = raw.trim();
+    if (!line.startsWith("N|")) continue;
+    const parts = line.split("|");
+    const path = parts[1];
+    const name = parts[2] || path?.split("/").filter(Boolean).pop() || "npu";
+    const cur = Number(parts[3]);
+    if (!path || !Number.isFinite(cur) || cur < 0) continue;
+    const max = Number(parts[5]);
+    const avail = (parts[6] ?? "")
+      .trim()
+      .split(/\s+/)
+      .map(Number)
+      .filter((v) => Number.isFinite(v) && v > 0);
+    rows.push({
+      path,
+      name,
+      curHz: cur,
+      load: parseLoadPercent(parts[4] ?? ""),
+      maxHz: Number.isFinite(max) && max > 0 ? max : null,
+      availableHz: [...new Set(avail)].sort((a, b) => a - b),
+    });
+  }
+  if (rows.length === 0) return null;
+  const score = (n: string): number => {
+    const s = n.toLowerCase();
+    if (/npu|apu|mdla|nsp/.test(s)) return 3;
+    if (/cdsp/.test(s)) return 2;
+    return 1;
+  };
+  rows.sort((a, b) => score(b.name) - score(a.name));
+  return rows[0];
 }
 
 /** Parse the single `R|path|cur|min|max|available` line. */
