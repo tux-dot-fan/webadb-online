@@ -2097,26 +2097,60 @@ export class AdbClient {
    */
   private async getScreencapDisplayIds(): Promise<string[]> {
     const s = this.requireSession();
-    try {
-      const out = await withTimeout(
-        spawnText(s.adb, ["dumpsys", "SurfaceFlinger", "--display-id"]),
-        6000,
-        "Display discovery timed out",
-      );
+    const collect = (out: string): { id: string; hwc: number }[] => {
       const found: { id: string; hwc: number }[] = [];
       for (const line of out.split("\n")) {
         const m =
-          line.match(/Display\s+(\d+)\s*\(HWC display\s+(\d+)\)/i) ??
-          line.match(/Display\s+(\d+)/i);
+          line.match(/Display\s+(0x[0-9a-f]+|\d+)\s*\(HWC display\s+(\d+)\)/i) ??
+          line.match(/Display\s+(0x[0-9a-f]+|\d+)/i);
         if (!m) continue;
-        if (found.some((f) => f.id === m[1])) continue;
-        found.push({ id: m[1], hwc: m[2] !== undefined ? Number(m[2]) : 999 });
+        const raw = m[1];
+        const id = /^0x/i.test(raw) ? BigInt(raw).toString() : raw;
+        if (found.some((f) => f.id === id)) continue;
+        found.push({ id, hwc: m[2] !== undefined ? Number(m[2]) : 999 });
       }
       found.sort((a, b) => a.hwc - b.hwc);
-      return found.map((f) => f.id);
+      return found;
+    };
+
+    // Authoritative source: SurfaceFlinger's physical display list.
+    try {
+      const out = await withTimeout(
+        spawnText(s.adb, ["dumpsys", "SurfaceFlinger", "--display-id"]),
+        15000,
+        "Display discovery timed out",
+      );
+      const ids = collect(out);
+      if (ids.length) return ids.map((f) => f.id);
     } catch {
-      return [];
+      // fall through to dumpsys display
     }
+
+    // Fallback: `dumpsys display` exposes the same physical id as
+    // uniqueId="local:<id>" on each DisplayDeviceInfo entry. Prefer the
+    // built-in screen entry.
+    try {
+      const out = await withTimeout(
+        spawnText(s.adb, ["dumpsys", "display"]),
+        15000,
+        "Display discovery timed out",
+      );
+      const builtIn: string[] = [];
+      const others: string[] = [];
+      for (const m of out.matchAll(/uniqueId="local:(\d+)"/g)) {
+        const before = out.slice(Math.max(0, (m.index ?? 0) - 240), m.index);
+        if (/DisplayDeviceInfo\{"Built-in Screen"/.test(before)) {
+          if (!builtIn.includes(m[1])) builtIn.push(m[1]);
+        } else if (!others.includes(m[1])) {
+          others.push(m[1]);
+        }
+      }
+      const ids = [...builtIn, ...others];
+      if (ids.length) return ids;
+    } catch {
+      // ignore
+    }
+    return [];
   }
 
   async captureScreenshot(): Promise<Uint8Array> {
