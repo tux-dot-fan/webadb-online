@@ -182,12 +182,14 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
     const [status, setStatus] = useState<"starting" | "running" | "stopped">("starting");
     const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
       if (typeof window === "undefined") return false;
-      return localStorage.getItem("webadb.shell.sidebarOpen") === "1";
+      // v2 key: the old build wrote "1" automatically on first mount, so
+      // reading the legacy key would keep the sidebar open for everyone.
+      return localStorage.getItem("webadb.shell.sidebarOpen.v2") === "1";
     });
 
     useEffect(() => {
       try {
-        localStorage.setItem("webadb.shell.sidebarOpen", sidebarOpen ? "1" : "0");
+        localStorage.setItem("webadb.shell.sidebarOpen.v2", sidebarOpen ? "1" : "0");
       } catch { /* ignore */ }
     }, [sidebarOpen]);
 
