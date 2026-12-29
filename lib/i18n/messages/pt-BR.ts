@@ -762,4 +762,5 @@ export const ptBR: Record<string, string> = {
   "🪟 New Window": "🪟 Nova janela",
   "＋ New": "＋ Novo",
   "＋ New command": "＋ Novo comando",
+  "More": "Mais",
 };

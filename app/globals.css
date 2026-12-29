@@ -9285,3 +9285,143 @@ button.danger:hover {
     padding: 12px 16px;
   }
 }
+
+/* ── App actions mounted in the window titlebar / global topbar ───────── */
+.window-titlebar-actions,
+.topbar-window-actions {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.window-titlebar-actions:empty,
+.topbar-window-actions:empty {
+  display: none;
+}
+.window-titlebar-actions {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  overflow: hidden;
+  margin-left: 4px;
+}
+.topbar-window-actions {
+  max-width: 58vw;
+  justify-content: flex-end;
+  overflow: hidden;
+  margin-right: 8px;
+}
+
+/* ── Screencast: titlebar actions + overflow drawer ───────────────────── */
+.screencast-titlebar-mount {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 100%;
+}
+.screencast-titlebar-mount .screencast-toolbar,
+.topbar .screencast-toolbar {
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.screencast-titlebar-mount .screencast-btn,
+.topbar .screencast-btn {
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.screencast-titlebar-mount .screencast-icon-btn,
+.topbar .screencast-icon-btn {
+  width: 27px;
+  height: 26px;
+}
+.screencast-titlebar-mount .screencast-group,
+.topbar .screencast-group {
+  gap: 1px;
+  padding: 1px;
+}
+.screencast-measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.screencast-measure > .screencast-toolbar {
+  display: flex;
+  width: max-content;
+  flex-wrap: nowrap;
+}
+.screencast-toolbar-compact {
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+  gap: 4px;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.screencast-error-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+  font-size: 12px;
+  flex-shrink: 0;
+  cursor: help;
+}
+.screencast-overflow-btn {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
+}
+.screencast-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+}
+.screencast-drawer {
+  position: fixed;
+  width: min(340px, calc(100vw - 24px));
+  max-height: min(70vh, 520px);
+  overflow: auto;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(18px);
+}
+.screencast-drawer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+}
+.screencast-drawer-toolbar .screencast-spacer {
+  display: none;
+}
+.screencast-drawer-toolbar .screencast-volume {
+  width: 110px;
+}
+.screencast-drawer-toolbar .screencast-stats {
+  display: inline-flex;
+}
+.screencast-drawer-toolbar .screencast-error {
+  flex-basis: 100%;
+  white-space: normal;
+}

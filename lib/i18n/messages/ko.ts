@@ -762,4 +762,5 @@ export const ko: Record<string, string> = {
   "🪟 New Window": "🪟 새 창",
   "＋ New": "＋ 새로 만들기",
   "＋ New command": "＋ 새 명령",
+  "More": "더보기",
 };

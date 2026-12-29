@@ -762,4 +762,5 @@ export const es: Record<string, string> = {
   "🪟 New Window": "🪟 Nueva ventana",
   "＋ New": "＋ Nuevo",
   "＋ New command": "＋ Comando nuevo",
+  "More": "Más",
 };

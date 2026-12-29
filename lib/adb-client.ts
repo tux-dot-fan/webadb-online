@@ -2096,18 +2096,45 @@ export class AdbClient {
     let lastError: unknown;
     for (const remotePath of candidates) {
       try {
-        await withTimeout(
-          spawnText(s.adb, ["screencap", "-p", remotePath]),
-          15000,
-          "screencap timed out",
-        );
+        // Devices with several displays (foldables, wireless/virtual
+        // displays) make bare `screencap -p` fail with "multiple displays".
+        // Target the default logical display (id 0) explicitly; fall back
+        // to the old syntax on ROMs whose screencap has no -d flag.
+        const commands = [
+          ["screencap", "-d", "0", "-p", remotePath],
+          ["screencap", "-p", remotePath],
+        ];
+        let lastCommandError: unknown;
+        let captured = false;
+        for (const args of commands) {
+          try {
+            await withTimeout(
+              spawnText(s.adb, args),
+              15000,
+              "screencap timed out",
+            );
+            captured = true;
+            break;
+          } catch (e) {
+            lastCommandError = e;
+          }
+        }
+        if (!captured) throw lastCommandError;
         const bytes = await withTimeout(
           this.pullBytes(remotePath),
           20000,
           "Reading the screenshot timed out",
         );
-        if (bytes.byteLength > 0) return bytes;
-        lastError = new Error("screencap produced an empty file");
+        if (
+          bytes.byteLength > 8 &&
+          bytes[0] === 0x89 &&
+          bytes[1] === 0x50 &&
+          bytes[2] === 0x4e &&
+          bytes[3] === 0x47
+        ) {
+          return bytes;
+        }
+        lastError = new Error("screencap did not produce a PNG image");
       } catch (e) {
         lastError = e;
       } finally {
@@ -2121,12 +2148,6 @@ export class AdbClient {
       : new Error(String(lastError ?? "screenshot failed"));
   }
 
-  /**
-   * List a directory on the device.
-   *
-   * Names only: the tool needs to find the WeChat account folder and
-   * the database files inside it, not their metadata.
-   */
   async listDirectory(remotePath: string): Promise<string[]> {
     const s = this.requireSession();
     let out: string;

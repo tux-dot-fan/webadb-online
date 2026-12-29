@@ -762,4 +762,5 @@ export const ru: Record<string, string> = {
   "🪟 New Window": "🪟 Новое окно",
   "＋ New": "＋ Новый",
   "＋ New command": "＋ Новая команда",
+  "More": "Ещё",
 };

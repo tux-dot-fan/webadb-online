@@ -899,4 +899,5 @@ export const ja: Record<string, string> = {
   "Try connecting again": "\u3082\u3046\u4e00\u5ea6\u63a5\u7d9a\u3059\u308b",
   "Turn on USB debugging": "USB \u30c7\u30d0\u30c3\u30b0\u3092\u6709\u52b9\u306b\u3059\u308b",
   "\ud83e\uddf0 Browser tools{0}": "\ud83e\uddf0 \u30d6\u30e9\u30a6\u30b6\u30fc\u30c4\u30fc\u30eb{0}",
+  "More": "その他",
 };

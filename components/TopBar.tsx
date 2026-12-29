@@ -423,6 +423,10 @@ export function TopBar({
 
         {/* ── Right: window controls when maximized (flush right) ─────── */}
         <div className="topbar-right">
+          <div
+            className="topbar-window-actions"
+            id="topbar-window-actions-slot"
+          />
           <LanguageSwitcher />
           {windowControls?.isMaximized && (
             <div className="topbar-window-controls" aria-label={t("Window controls")}>

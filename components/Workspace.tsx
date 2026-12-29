@@ -22,6 +22,7 @@ import {
   onPrefsChanged,
   type AppDefinition,
 } from "@/lib/app-registry";
+import { WindowChromeContext } from "@/lib/window-chrome";
 import { useI18n } from "@/lib/i18n/provider";
 
 interface AppOverrides { showInDock?: boolean; launchOnStartup?: boolean }
@@ -1214,6 +1215,10 @@ function DesktopWindow({
       >
         <span className="window-title-icon">{def.icon}</span>
         <span className="window-title-text">{t(def.title)}</span>
+        <div
+          className="window-titlebar-actions"
+          id={`window-titlebar-actions-${win.id}`}
+        />
         {isShell && (
           <button
             type="button"
@@ -1288,7 +1293,11 @@ function DesktopWindow({
       </div>
 
       <div className="window-content">
-        {panelNode}
+        <WindowChromeContext.Provider
+          value={{ windowId: win.id, focused, maximized: isMaximized }}
+        >
+          {panelNode}
+        </WindowChromeContext.Provider>
       </div>
 
       {!isMaximized && (

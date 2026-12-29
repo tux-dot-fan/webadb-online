@@ -26,10 +26,13 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useCallback,
 } from "react";
+import { createPortal } from "react-dom";
+import { useWindowChrome } from "@/lib/window-chrome";
 import type { AppProps } from "@/lib/app-registry";
 import {
   startScreencast,
@@ -825,12 +828,76 @@ export function ScreencastPanel({ session }: AppProps) {
   const progressSteps: PanelProgressKind[] =
     activeMode === "scrcpy" ? SCRCPY_STEPS : LEGACY_STEPS;
 
-  return (
-    <div
-      ref={panelRef}
-      className={`screencast-panel${isImmersive ? " is-immersive" : ""}`}
-    >
-      <div className="screencast-toolbar">
+  const chrome = useWindowChrome();
+  const [titlebarTarget, setTitlebarTarget] = useState<HTMLElement | null>(null);
+  const [compactToolbar, setCompactToolbar] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerPos, setDrawerPos] = useState({ top: 60, right: 16 });
+  const titlebarMountRef = useRef<HTMLDivElement>(null);
+  const toolbarMeasureRef = useRef<HTMLDivElement>(null);
+  const overflowBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!chrome) {
+      setTitlebarTarget(null);
+      return;
+    }
+    const id =
+      chrome.maximized && chrome.focused
+        ? "topbar-window-actions-slot"
+        : `window-titlebar-actions-${chrome.windowId}`;
+    setTitlebarTarget(document.getElementById(id));
+  }, [chrome, chrome?.windowId, chrome?.focused, chrome?.maximized]);
+
+  useLayoutEffect(() => {
+    const mount = titlebarMountRef.current;
+    const measure = toolbarMeasureRef.current;
+    if (!mount || !measure) return;
+    const inner = measure.firstElementChild as HTMLElement | null;
+    const update = () => {
+      const available = mount.clientWidth;
+      const needed = inner ? inner.scrollWidth : measure.scrollWidth;
+      setCompactToolbar(needed > available + 1);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(mount);
+    if (inner) ro.observe(inner);
+    return () => ro.disconnect();
+  }, [
+    status,
+    activeMode,
+    logs.length,
+    pip.supported,
+    audioSilent,
+    isImmersive,
+    keyboardPassthrough,
+    screenOn,
+    captureMode,
+    qualityKey,
+    pickerLoading,
+    titlebarTarget,
+  ]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    const onResize = () => setDrawerOpen(false);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [drawerOpen]);
+
+  const toolbarError =
+    status === "error" ? errorMsg : immersiveError || pip.error || "";
+
+  const toolbarControls = (
+    <>
         {status === "running" ? (
           <>
             <button
@@ -1101,7 +1168,121 @@ export function ScreencastPanel({ session }: AppProps) {
         {pip.error && (
           <span className="screencast-error">⚠ {pip.error}</span>
         )}
+    </>
+  );
+
+  const openDrawer = () => {
+    const rect = overflowBtnRef.current?.getBoundingClientRect();
+    if (rect) {
+      setDrawerPos({
+        top: Math.min(rect.bottom + 6, window.innerHeight - 260),
+        right: Math.max(8, window.innerWidth - rect.right),
+      });
+    }
+    setDrawerOpen(true);
+  };
+
+  const compactPrimary =
+    status === "running" ? (
+      <button
+        type="button"
+        className="screencast-btn screencast-btn-stop"
+        onClick={stop}
+      >
+        {t("⏹ Stop")}
+      </button>
+    ) : (
+      <button
+        type="button"
+        className="screencast-btn screencast-btn-start"
+        onClick={startStreaming}
+        disabled={status === "starting" || pickerLoading !== false}
+        title={t("Capture whatever is currently on the device screen.")}
+      >
+        {t("▶ Quick Capture")}
+      </button>
+    );
+
+  const titlebarMount = (
+    <div className="screencast-titlebar-mount" ref={titlebarMountRef}>
+      <div
+        className="screencast-measure"
+        ref={toolbarMeasureRef}
+        aria-hidden="true"
+      >
+        <div className="screencast-toolbar">{toolbarControls}</div>
       </div>
+      {compactToolbar ? (
+        <div className="screencast-toolbar screencast-toolbar-compact">
+          {compactPrimary}
+          {toolbarError && (
+            <span className="screencast-error-badge" title={toolbarError}>
+              ⚠
+            </span>
+          )}
+          <button
+            type="button"
+            ref={overflowBtnRef}
+            className="screencast-icon-btn screencast-overflow-btn"
+            onClick={() => {
+              if (drawerOpen) setDrawerOpen(false);
+              else openDrawer();
+            }}
+            title={t("More")}
+            aria-label={t("More")}
+            aria-haspopup="menu"
+            aria-expanded={drawerOpen}
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+              <circle cx="5" cy="12" r="1.7" />
+              <circle cx="12" cy="12" r="1.7" />
+              <circle cx="19" cy="12" r="1.7" />
+            </svg>
+          </button>
+        </div>
+      ) : (
+        <div className="screencast-toolbar">{toolbarControls}</div>
+      )}
+    </div>
+  );
+
+  return (
+    <div
+      ref={panelRef}
+      className={`screencast-panel${isImmersive ? " is-immersive" : ""}`}
+    >
+      {chrome ? (
+        titlebarTarget
+          ? createPortal(titlebarMount, titlebarTarget)
+          : null
+      ) : (
+        <div className="screencast-toolbar">{toolbarControls}</div>
+      )}
+      {drawerOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="screencast-drawer-backdrop"
+            onMouseDown={() => setDrawerOpen(false)}
+          >
+            <div
+              className="screencast-drawer"
+              role="menu"
+              style={{ top: drawerPos.top, right: drawerPos.right }}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest("button")) {
+                  setDrawerOpen(false);
+                }
+              }}
+            >
+              <div className="screencast-toolbar screencast-drawer-toolbar">
+                {toolbarControls}
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {showLogs && activeMode === "scrcpy" && (
         <div className="screencast-logs" aria-label={t("Scrcpy logs")}>

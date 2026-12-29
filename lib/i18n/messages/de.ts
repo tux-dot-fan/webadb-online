@@ -762,4 +762,5 @@ export const de: Record<string, string> = {
   "🪟 New Window": "🪟 Neues Fenster",
   "＋ New": "＋ Neu",
   "＋ New command": "＋ Neuer Befehl",
+  "More": "Mehr",
 };
