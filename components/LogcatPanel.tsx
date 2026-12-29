@@ -1,6 +1,17 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { getAdbClient, type AdbSession } from "@/lib/adb-client";
 import { useI18n } from "@/lib/i18n/provider";
 
@@ -337,6 +348,10 @@ export function LogcatPanel({ session }: Props) {
   const [atBottom, setAtBottom] = useState(true);
   const [rev, forceRender] = useState(0);
 
+  const toggleSelected = useCallback((id: number) => {
+    setSelectedId((prev) => (prev === id ? null : id));
+  }, []);
+
   const linesRef = useRef<LogLine[]>([]);
   const pendingRef = useRef<LogLine[]>([]);
   const nextIdRef = useRef(0);
@@ -353,6 +368,7 @@ export function LogcatPanel({ session }: Props) {
   const followRef = useRef(true);
   const lastPinRef = useRef(0);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const renderTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // -- effects --------------------------------------------------------------
 
@@ -399,6 +415,7 @@ export function LogcatPanel({ session }: Props) {
       procRef.current?.kill();
       procRef.current = null;
       if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+      if (renderTimerRef.current) clearTimeout(renderTimerRef.current);
     };
   }, [session]);
 
@@ -475,6 +492,23 @@ export function LogcatPanel({ session }: Props) {
     return pkgCacheRef.current.get(pid) ?? "";
   }
 
+  /**
+   * Coalesce live log updates into a frame-paced render.
+   *
+   * The reader can deliver several chunks per frame; forcing a React
+   * render for every chunk kept the main thread busy filtering and
+   * reconciling thousands of rows, so typing in the search box stalled.
+   * New lines still go into `linesRef` immediately — only the repaint is
+   * throttled (80 ms), which leaves idle slices for input events.
+   */
+  function scheduleRender(): void {
+    if (renderTimerRef.current) return;
+    renderTimerRef.current = setTimeout(() => {
+      renderTimerRef.current = null;
+      forceRender((n) => n + 1);
+    }, 80);
+  }
+
   function appendLines(out: LogLine[]): void {
     if (out.length === 0) return;
     linesRef.current.push(...out);
@@ -482,7 +516,7 @@ export function LogcatPanel({ session }: Props) {
     if (linesRef.current.length > cap) {
       linesRef.current = linesRef.current.slice(-cap);
     }
-    forceRender((n) => n + 1);
+    scheduleRender();
   }
 
   /** Push parsed lines into the buffer while not paused. */
@@ -536,7 +570,7 @@ export function LogcatPanel({ session }: Props) {
           if (pkg) line.pkg = pkg;
         }
       }
-      forceRender((n) => n + 1);
+      scheduleRender();
     } catch {
       // Non-fatal — package lookup is best-effort.
     } finally {
@@ -547,6 +581,10 @@ export function LogcatPanel({ session }: Props) {
   // -- capture actions ------------------------------------------------------
 
   function clearLines(): void {
+    if (renderTimerRef.current) {
+      clearTimeout(renderTimerRef.current);
+      renderTimerRef.current = null;
+    }
     linesRef.current = [];
     pendingRef.current = [];
     nextIdRef.current = 0;
@@ -813,10 +851,16 @@ export function LogcatPanel({ session }: Props) {
 
   // -- derived values -------------------------------------------------------
 
+  // Filtering is deferred: the input stays on the urgent path so every
+  // keystroke paints immediately, while the expensive scan/repaint of up
+  // to 8000 log lines happens in the background render React can interrupt.
+  const deferredTextFilter = useDeferredValue(textFilter);
+  const deferredTextFilters = useDeferredValue(textFilters);
+
   const textQueries = useMemo(() => {
-    const typed = textFilter.trim();
-    return [...textFilters, ...(typed ? [typed] : [])];
-  }, [textFilters, textFilter]);
+    const typed = deferredTextFilter.trim();
+    return [...deferredTextFilters, ...(typed ? [typed] : [])];
+  }, [deferredTextFilters, deferredTextFilter]);
 
   const visibleLines = useMemo(() => {
     const matchers = compileQueries(textQueries, regexMode);
@@ -1342,7 +1386,7 @@ export function LogcatPanel({ session }: Props) {
                   selected={selectedId === line.id}
                   queries={textQueries}
                   regexMode={regexMode}
-                  onClick={() => setSelectedId((prev) => (prev === line.id ? null : line.id))}
+                  onToggle={toggleSelected}
                 />
               ))}
             </div>
@@ -1448,14 +1492,14 @@ function Facet({
 // ---------------------------------------------------------------------------
 // Row
 
-function LogRow({
-  line, selected, queries, regexMode, onClick,
+const LogRow = memo(function LogRow({
+  line, selected, queries, regexMode, onToggle,
 }: {
   line: LogLine;
   selected: boolean;
   queries: string[];
   regexMode: boolean;
-  onClick: () => void;
+  onToggle: (id: number) => void;
 }) {
   const { t } = useI18n();
   return (
@@ -1466,11 +1510,11 @@ function LogRow({
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      onClick={onClick}
+      onClick={() => onToggle(line.id)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          onClick();
+          onToggle(line.id);
         }
       }}
       title={t("Click to inspect")}
@@ -1483,7 +1527,7 @@ function LogRow({
       </span>
     </div>
   );
-}
+});
 
 // ---------------------------------------------------------------------------
 // Selected line detail drawer
