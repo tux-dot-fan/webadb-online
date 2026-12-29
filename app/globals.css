@@ -9445,6 +9445,7 @@ button.danger:hover {
 }
 .screencast-drawer {
   position: fixed;
+  z-index: 9501;
   width: min(340px, calc(100vw - 24px));
   max-height: min(70vh, 520px);
   overflow: auto;
