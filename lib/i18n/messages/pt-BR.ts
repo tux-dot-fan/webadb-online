@@ -9,6 +9,7 @@ export const ptBR: Record<string, string> = {
   "Press Enter to add as a filter": "Pressione Enter para adicionar como filtro",
   "Resize column": "Redimensionar coluna",
   "Resize filter panel": "Redimensionar painel de filtros",
+  "Resize details panel": "Redimensionar o painel de detalhes",
   "\"{0}\" has no command text — give it one or delete it.": "\"{0}\" não tem texto de comando — defina um ou exclua-o.",
   "(est.)": "(est.)",
   "(no output)": "(sem saída)",

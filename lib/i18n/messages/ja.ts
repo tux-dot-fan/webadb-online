@@ -9,6 +9,7 @@ export const ja: Record<string, string> = {
   "Press Enter to add as a filter": "Enter キーで入力中の語をフィルターとして追加",
   "Resize column": "列の幅を変更",
   "Resize filter panel": "フィルターパネルの幅を変更",
+  "Resize details panel": "詳細パネルのサイズを変更",
   "USB cable": "USB ケーブル",
   "Browser doesn't expose navigator.clipboard.readText": "ブラウザーが navigator.clipboard.readText を提供していません",
   "Device doesn't support Shell V2 protocol": "端末は Shell V2 プロトコルをサポートしていません",

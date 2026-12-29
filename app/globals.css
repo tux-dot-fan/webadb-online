@@ -8056,6 +8056,32 @@ button.danger:hover {
   border-top: 1px solid var(--border);
   background: var(--bg-elev);
 }
+/* Drag handle on the top edge of the selected-line detail drawer. */
+.logcat-detail-resizer {
+  position: relative;
+  height: 11px;
+  margin: -8px -12px 4px;
+  cursor: row-resize;
+  touch-action: none;
+  flex: 0 0 auto;
+}
+.logcat-detail-resizer::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  width: 38px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--border);
+  transform: translateX(-50%);
+  transition: background 120ms ease;
+}
+.logcat-detail-resizer:hover::after,
+.logcat-detail-resizer:active::after {
+  background: var(--accent);
+}
+
 .logcat-detail-head {
   display: flex;
   align-items: center;

@@ -181,8 +181,8 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
     const [remountKey, setRemountKey] = useState(0);
     const [status, setStatus] = useState<"starting" | "running" | "stopped">("starting");
     const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => {
-      if (typeof window === "undefined") return true;
-      return localStorage.getItem("webadb.shell.sidebarOpen") !== "0";
+      if (typeof window === "undefined") return false;
+      return localStorage.getItem("webadb.shell.sidebarOpen") === "1";
     });
 
     useEffect(() => {

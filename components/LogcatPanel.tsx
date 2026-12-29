@@ -1548,8 +1548,81 @@ function LogDetail({
   onFilterTid?: () => void;
 }) {
   const { t } = useI18n();
+  const detailRef = useRef<HTMLElement>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startHeight: number;
+    maxHeight: number;
+  } | null>(null);
+  const [detailHeight, setDetailHeight] = useState<number | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const v = Number(localStorage.getItem("webadb.logcat.detailHeight"));
+      return Number.isFinite(v) && v >= 70 && v <= 900 ? v : null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    if (detailHeight == null) return;
+    try {
+      localStorage.setItem("webadb.logcat.detailHeight", String(Math.round(detailHeight)));
+    } catch { /* ignore */ }
+  }, [detailHeight]);
+
+  function onResizeStart(e: ReactPointerEvent<HTMLDivElement>): void {
+    const el = detailRef.current;
+    if (!el) return;
+    const containerH = el.parentElement?.clientHeight ?? window.innerHeight;
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      startHeight: el.getBoundingClientRect().height,
+      maxHeight: Math.max(120, Math.round(containerH * 0.7)),
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+
+  function onResizeMove(e: ReactPointerEvent<HTMLDivElement>): void {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const next = Math.round(
+      Math.min(d.maxHeight, Math.max(70, d.startHeight + d.startY - e.clientY)),
+    );
+    setDetailHeight(next);
+  }
+
+  function onResizeEnd(e: ReactPointerEvent<HTMLDivElement>): void {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch { /* ignore */ }
+  }
+
   return (
-    <section className="logcat-detail" aria-label={t("Selected log line")}>
+    <section
+      ref={detailRef}
+      className="logcat-detail"
+      aria-label={t("Selected log line")}
+      style={detailHeight != null ? { height: `${detailHeight}px`, maxHeight: "70%" } : undefined}
+    >
+      <div
+        className="logcat-detail-resizer"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label={t("Resize details panel")}
+        title={t("Resize details panel")}
+        onPointerDown={onResizeStart}
+        onPointerMove={onResizeMove}
+        onPointerUp={onResizeEnd}
+        onPointerCancel={onResizeEnd}
+      />
       <div className="logcat-detail-head">
         <span className={"logcat-level " + levelClass(line.level)}>{t(LEVEL_LABEL[line.level])}</span>
         <span className="logcat-detail-tag">{line.tag || "—"}</span>

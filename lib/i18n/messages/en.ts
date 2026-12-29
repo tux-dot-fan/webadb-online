@@ -10,6 +10,7 @@ export const en = [
   "Press Enter to add as a filter",
   "Resize column",
   "Resize filter panel",
+  "Resize details panel",
   "\"{0}\" has no command text — give it one or delete it.",
   "(est.)",
   "(no output)",

@@ -9,6 +9,7 @@ export const de: Record<string, string> = {
   "Press Enter to add as a filter": "Enter drücken, um als Filter hinzuzufügen",
   "Resize column": "Spaltenbreite ändern",
   "Resize filter panel": "Filterbereich in der Größe ändern",
+  "Resize details panel": "Detailbereich in der Größe ändern",
   "\"{0}\" has no command text — give it one or delete it.": "„{0}“ hat keinen Befehlstext – fügen Sie einen hinzu oder löschen Sie den Eintrag.",
   "(est.)": "(geschätzt)",
   "(no output)": "(keine Ausgabe)",

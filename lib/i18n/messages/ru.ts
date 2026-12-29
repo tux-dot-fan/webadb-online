@@ -9,6 +9,7 @@ export const ru: Record<string, string> = {
   "Press Enter to add as a filter": "Нажмите Enter, чтобы добавить как фильтр",
   "Resize column": "Изменить ширину столбца",
   "Resize filter panel": "Изменить ширину панели фильтров",
+  "Resize details panel": "Изменить размер панели сведений",
   "\"{0}\" has no command text — give it one or delete it.": "У «{0}» нет текста команды — укажите его или удалите.",
   "(est.)": "(оценка)",
   "(no output)": "(нет вывода)",

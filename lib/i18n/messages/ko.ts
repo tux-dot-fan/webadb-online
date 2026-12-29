@@ -9,6 +9,7 @@ export const ko: Record<string, string> = {
   "Press Enter to add as a filter": "Enter 키를 눌러 필터로 추가",
   "Resize column": "열 너비 조정",
   "Resize filter panel": "필터 패널 너비 조정",
+  "Resize details panel": "세부 정보 패널 크기 조절",
   "\"{0}\" has no command text — give it one or delete it.": "\"{0}\"의 명령 내용이 없습니다 — 명령을 입력하거나 삭제하세요.",
   "(est.)": "(예상)",
   "(no output)": "(출력 없음)",
