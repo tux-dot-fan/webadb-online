@@ -66,6 +66,8 @@ export interface ShellPanelHandle {
   focus(): void;
   /** Show or hide the terminal sidebar without losing the PTY. */
   toggleSidebar(): void;
+  /** Open the terminal colour-scheme picker dialog. */
+  openColorSchemePicker(): void;
 }
 
 interface Props {
@@ -223,6 +225,7 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
     // right-click: copy the selection, paste into the shell, and the
     // window-level extras (font size, theme, restart).
     const [termMenu, setTermMenu] = useState<{ x: number; y: number } | null>(null);
+    const [schemePickerOpen, setSchemePickerOpen] = useState(false);
     const [fontSize, setFontSize] = useState(TERMINAL_BASE_FONT_SIZE);
     const [colorScheme, setColorScheme] = useState<TerminalSchemeId>(() =>
       loadTerminalScheme(),
@@ -247,6 +250,18 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
       setColorScheme(id);
       saveTerminalScheme(id);
     }, []);
+
+    useEffect(() => {
+      if (!schemePickerOpen) return;
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          setSchemePickerOpen(false);
+        }
+      };
+      document.addEventListener("keydown", onKey, true);
+      return () => document.removeEventListener("keydown", onKey, true);
+    }, [schemePickerOpen]);
 
     // Applying a font size to the live terminal needs the handle, which
     // only exists after the PTY has been opened — so re-apply whenever
@@ -299,6 +314,9 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
       },
       toggleSidebar() {
         setSidebarOpen((open) => !open);
+      },
+      openColorSchemePicker() {
+        setSchemePickerOpen(true);
       },
     }), []);
 
@@ -571,14 +589,6 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
           onSelect: () => applyTheme("dark"),
         },
         { separator: true },
-        { heading: t("Color Scheme") },
-        ...TERMINAL_SCHEMES.map((scheme) => ({
-          icon: "🎨",
-          label: scheme.id === "default" ? t("Default") : scheme.label,
-          checked: colorScheme === scheme.id,
-          onSelect: () => applyColorScheme(scheme.id),
-        })),
-        { separator: true },
         {
           icon: sidebarOpen ? "◧" : "◨",
           label: sidebarOpen ? t("Hide sidebar") : t("Show sidebar"),
@@ -655,6 +665,70 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
             items={buildTerminalMenu()}
             onClose={() => setTermMenu(null)}
           />
+        )}
+
+        {schemePickerOpen && typeof document !== "undefined" && createPortal(
+          <div
+            className="modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("Color Scheme")}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSchemePickerOpen(false);
+            }}
+          >
+            <div className="modal-window scheme-picker-window" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-titlebar">
+                <span className="modal-title-icon" aria-hidden="true">🎨</span>
+                <span className="modal-title">{t("Color Scheme")}</span>
+                <button
+                  type="button"
+                  className="window-ctrl window-ctrl-close modal-close"
+                  onClick={() => setSchemePickerOpen(false)}
+                  aria-label={t("Close")}
+                />
+              </div>
+              <div className="scheme-picker-body">
+                {TERMINAL_SCHEMES.map((scheme) => {
+                  const active = colorScheme === scheme.id;
+                  return (
+                    <button
+                      key={scheme.id}
+                      type="button"
+                      className={"scheme-option" + (active ? " active" : "")}
+                      aria-pressed={active}
+                      onClick={() => {
+                        applyColorScheme(scheme.id);
+                        setSchemePickerOpen(false);
+                      }}
+                    >
+                      <span
+                        className="scheme-preview"
+                        style={{
+                          background: scheme.background ?? "var(--bg)",
+                          color: scheme.theme?.foreground ?? "var(--text)",
+                        }}
+                      >
+                        <span className="scheme-preview-glyph">&gt;_</span>
+                        {scheme.theme && (
+                          <span className="scheme-dots" aria-hidden="true">
+                            {(["red", "green", "yellow", "blue", "magenta", "cyan"] as const).map((key) => (
+                              <i key={key} style={{ background: scheme.theme?.[key] }} />
+                            ))}
+                          </span>
+                        )}
+                      </span>
+                      <span className="scheme-option-name">
+                        {scheme.id === "default" ? t("Default") : scheme.label}
+                      </span>
+                      {active && <span className="scheme-option-check" aria-hidden="true">✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>,
+          document.body,
         )}
       </section>
     );

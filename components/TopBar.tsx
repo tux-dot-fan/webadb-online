@@ -51,6 +51,8 @@ interface TopBarProps {
     onClose: () => void;
     /** Shell-only: show/hide the terminal sidebar from the mirrored chrome. */
     onToggleSidebar?: () => void;
+    /** Shell-only: open the terminal colour-scheme picker. */
+    onOpenColorScheme?: () => void;
   };
   /** Called when the user picks "Open Settings" from the menu. */
   onOpenSettings: () => void;
@@ -435,6 +437,23 @@ export function TopBar({
                   <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
                     <rect x="3" y="4" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
                     <path d="M9 4v16" fill="none" stroke="currentColor" strokeWidth="1.7" />
+                  </svg>
+                </button>
+              )}
+              {windowControls.onOpenColorScheme && (
+                <button
+                  type="button"
+                  className="topbar-ctrl topbar-ctrl-sidebar"
+                  onClick={windowControls.onOpenColorScheme}
+                  title={t("Color Scheme")}
+                  aria-label={t("Color Scheme")}
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                    <path d="M12 3a9 9 0 1 0 0 18c1.15 0 1.8-.95 1.8-1.85 0-.5-.2-.9-.5-1.25-.3-.33-.5-.72-.5-1.2 0-1 .82-1.8 1.8-1.8H16a5 5 0 0 0 5-5c0-4.1-4-6.9-9-6.9Z" />
+                    <circle cx="7.5" cy="11.5" r="1" fill="currentColor" stroke="none" />
+                    <circle cx="10" cy="7.5" r="1" fill="currentColor" stroke="none" />
+                    <circle cx="14.5" cy="7.5" r="1" fill="currentColor" stroke="none" />
+                    <circle cx="17" cy="11" r="1" fill="currentColor" stroke="none" />
                   </svg>
                 </button>
               )}
