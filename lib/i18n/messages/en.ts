@@ -7,6 +7,7 @@
 // Run `npx tsx scripts/i18n-keys.ts --check` to verify that every
 // locale has an entry for every key.
 export const en = [
+  "Press Enter to add as a filter",
   "\"{0}\" has no command text — give it one or delete it.",
   "(est.)",
   "(no output)",

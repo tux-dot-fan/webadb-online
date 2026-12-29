@@ -6,6 +6,7 @@
  * `lib/i18n/i18n.test.ts` fails the build when a key is missing here.
  */
 export const ja: Record<string, string> = {
+  "Press Enter to add as a filter": "Enter キーで入力中の語をフィルターとして追加",
   "USB cable": "USB ケーブル",
   "Browser doesn't expose navigator.clipboard.readText": "ブラウザーが navigator.clipboard.readText を提供していません",
   "Device doesn't support Shell V2 protocol": "端末は Shell V2 プロトコルをサポートしていません",

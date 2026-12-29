@@ -6,6 +6,7 @@
  * `lib/i18n/i18n.test.ts` fails the build when a key is missing here.
  */
 export const zhCN: Record<string, string> = {
+  "Press Enter to add as a filter": "按回车把当前输入添加为过滤条件",
   "USB cable": "USB 数据线",
   "Browser doesn't expose navigator.clipboard.readText": "浏览器未提供 navigator.clipboard.readText",
   "Device doesn't support Shell V2 protocol": "设备不支持 Shell V2 协议",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getAdbClient, type AdbSession } from "@/lib/adb-client";
 import { useI18n } from "@/lib/i18n/provider";
 
@@ -183,17 +183,19 @@ function shortTime(time: string): string {
 
 interface TextPart { text: string; hit: boolean; }
 
-function splitHighlight(text: string, query: string, regexMode: boolean): TextPart[] {
-  const q = query.trim();
-  if (!q) return [{ text, hit: false }];
-  let re: RegExp | null = null;
-  if (regexMode) {
-    try { re = new RegExp(q, "gi"); } catch { re = null; }
+function splitHighlight(text: string, queries: string[], regexMode: boolean): TextPart[] {
+  const active = queries.filter((q) => q.length > 0);
+  if (active.length === 0) return [{ text, hit: false }];
+  const patterns: string[] = [];
+  for (const q of active) {
+    if (regexMode) {
+      try { new RegExp(q, "gi"); patterns.push(`(?:${q})`); } catch { /* skip invalid */ }
+    } else {
+      patterns.push(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    }
   }
-  if (!re) {
-    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    re = new RegExp(escaped, "gi");
-  }
+  if (patterns.length === 0) return [{ text, hit: false }];
+  const re = new RegExp(patterns.join("|"), "gi");
   const parts: TextPart[] = [];
   let last = 0;
   let count = 0;
@@ -209,15 +211,39 @@ function splitHighlight(text: string, query: string, regexMode: boolean): TextPa
   return parts.length ? parts : [{ text, hit: false }];
 }
 
+function compileQueries(queries: string[], regexMode: boolean): Array<RegExp | string> {
+  const out: Array<RegExp | string> = [];
+  for (const q of queries) {
+    if (!q) continue;
+    if (regexMode) {
+      try { out.push(new RegExp(q, "i")); } catch { out.push(q.toLowerCase()); }
+    } else {
+      out.push(q.toLowerCase());
+    }
+  }
+  return out;
+}
+
+function matchesQueries(plain: string, matchers: Array<RegExp | string>): boolean {
+  for (const m of matchers) {
+    if (typeof m === "string") {
+      if (!plain.toLowerCase().includes(m)) return false;
+    } else if (!m.test(plain)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function MessageText({
-  line, query, regexMode,
-}: { line: LogLine; query: string; regexMode: boolean }): ReactNode {
-  if (!query.trim()) {
+  line, queries, regexMode,
+}: { line: LogLine; queries: string[]; regexMode: boolean }): ReactNode {
+  if (queries.length === 0) {
     const spans = parseAnsi(line.message);
     return spans.map((s, i) => <span key={i} style={s.style}>{s.text}</span>);
   }
   const text = stripAnsi(line.message);
-  return splitHighlight(text, query, regexMode).map((p, i) =>
+  return splitHighlight(text, queries, regexMode).map((p, i) =>
     p.hit ? <span key={i} className="logcat-hl">{p.text}</span> : <span key={i}>{p.text}</span>,
   );
 }
@@ -274,6 +300,7 @@ export function LogcatPanel({ session }: Props) {
   const [historyLines, setHistoryLines] = useState(2000);
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [textFilter, setTextFilter] = useState("");
+  const [textFilters, setTextFilters] = useState<string[]>([]);
   const [regexMode, setRegexMode] = useState(false);
   const [wrap, setWrap] = useState(false);
   const [follow, setFollow] = useState(true);
@@ -301,14 +328,28 @@ export function LogcatPanel({ session }: Props) {
   const pausedRef = useRef(false);
   const bufferSizeRef = useRef<BufferSize>(8000);
   const atBottomRef = useRef(true);
+  const followRef = useRef(true);
+  const lastPinRef = useRef(0);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // -- effects --------------------------------------------------------------
+
+  useEffect(() => { followRef.current = follow; }, [follow]);
+
+  function pinToBottom(): void {
+    const el = outRef.current;
+    if (!el) return;
+    lastPinRef.current = performance.now();
+    el.scrollTop = el.scrollHeight;
+  }
 
   useEffect(() => {
     const el = outRef.current;
     if (!el) return;
     const onScroll = () => {
+      // Ignore scroll events produced by our own pin-to-bottom; when the list
+      // grows while pinned the browser can emit one and it used to drop Follow.
+      if (performance.now() - lastPinRef.current < 120) return;
       const at = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
       atBottomRef.current = at;
       setAtBottom(at);
@@ -317,11 +358,18 @@ export function LogcatPanel({ session }: Props) {
     return () => el.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Keep the tail pinned only when Follow is on AND the user is at the bottom.
-  useEffect(() => {
-    if (follow && atBottomRef.current && outRef.current) {
-      outRef.current.scrollTop = outRef.current.scrollHeight;
-    }
+  // Keep the tail pinned while Follow is on and the user has not scrolled away.
+  // Runs after layout (so scrollHeight includes the new rows) and re-pins on the
+  // next frame as a safety net for late layout (wrapped text, fonts, detail panel).
+  useLayoutEffect(() => {
+    if (!followRef.current || pausedRef.current || !atBottomRef.current) return;
+    const el = outRef.current;
+    if (!el) return;
+    pinToBottom();
+    const id = requestAnimationFrame(() => {
+      if (followRef.current && atBottomRef.current && !pausedRef.current) pinToBottom();
+    });
+    return () => cancelAnimationFrame(id);
   });
 
   useEffect(() => {
@@ -639,15 +687,18 @@ export function LogcatPanel({ session }: Props) {
 
   function resetFilters(): void {
     setFilters(EMPTY_FILTERS);
+    setTextFilters([]);
+    setTextFilter("");
   }
 
   function toggleFollow(): void {
     const next = !follow;
     setFollow(next);
+    followRef.current = next;
     if (next) {
       atBottomRef.current = true;
       setAtBottom(true);
-      if (outRef.current) outRef.current.scrollTop = outRef.current.scrollHeight;
+      pinToBottom();
     }
   }
 
@@ -658,9 +709,10 @@ export function LogcatPanel({ session }: Props) {
       flushPending();
     }
     setFollow(true);
+    followRef.current = true;
     atBottomRef.current = true;
     setAtBottom(true);
-    if (outRef.current) outRef.current.scrollTop = outRef.current.scrollHeight;
+    pinToBottom();
   }
 
   function toggleFilter(key: "tags" | "pids" | "tids" | "pkgs", value: string): void {
@@ -684,29 +736,23 @@ export function LogcatPanel({ session }: Props) {
 
   // -- derived values -------------------------------------------------------
 
+  const textQueries = useMemo(() => {
+    const typed = textFilter.trim();
+    return [...textFilters, ...(typed ? [typed] : [])];
+  }, [textFilters, textFilter]);
+
   const visibleLines = useMemo(() => {
-    const q = textFilter.trim();
-    let re: RegExp | null = null;
-    if (q) {
-      try { re = regexMode ? new RegExp(q, "i") : null; } catch { re = null; }
-    }
-    const qLower = q.toLowerCase();
+    const matchers = compileQueries(textQueries, regexMode);
     return linesRef.current.filter((line) => {
       if (filters.tags.length > 0 && !filters.tags.includes(line.tag)) return false;
       if (filters.pids.length > 0 && !filters.pids.includes(line.pid)) return false;
       if (filters.tids.length > 0 && !filters.tids.includes(line.tid)) return false;
       if (filters.pkgs.length > 0 && !filters.pkgs.includes(line.pkg)) return false;
       if (filters.levels.length > 0 && !filters.levels.includes(line.level)) return false;
-      if (q) {
-        if (re) {
-          if (!re.test(line.plain)) return false;
-        } else if (!line.plain.toLowerCase().includes(qLower)) {
-          return false;
-        }
-      }
+      if (!matchesQueries(line.plain, matchers)) return false;
       return true;
     });
-  }, [rev, filters, textFilter, regexMode]);
+  }, [rev, filters, textQueries, regexMode]);
 
   const chipUniverse = useMemo(() => {
     return deriveUniverse(linesRef.current);
@@ -773,6 +819,13 @@ export function LogcatPanel({ session }: Props) {
     activeChips.push({
       key: `pkg-${value}`, label: value,
       clear: () => setFilters((f) => ({ ...f, pkgs: f.pkgs.filter((v) => v !== value) })),
+    });
+  }
+  for (const term of textFilters) {
+    activeChips.push({
+      key: `text-${term}`,
+      label: `text: ${term}`,
+      clear: () => setTextFilters((list) => list.filter((item) => item !== term)),
     });
   }
   for (const level of filters.levels) {
@@ -955,12 +1008,23 @@ export function LogcatPanel({ session }: Props) {
               value={textFilter}
               onChange={(e) => setTextFilter(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Escape") {
+                if (e.key === "Enter") {
+                  const term = textFilter.trim();
+                  if (term) {
+                    setTextFilters((list) => (list.includes(term) ? list : [...list, term]));
+                    setTextFilter("");
+                  }
+                  e.preventDefault();
+                } else if (e.key === "Backspace" && !textFilter && textFilters.length > 0) {
+                  setTextFilters((list) => list.slice(0, -1));
+                } else if (e.key === "Escape") {
                   if (textFilter) setTextFilter("");
+                  else if (textFilters.length > 0) setTextFilters([]);
                   else e.currentTarget.blur();
                 }
               }}
               placeholder={regexMode ? t("Regex search…") : t("Search logs…")}
+              title={t("Press Enter to add as a filter")}
               aria-label={t("Search logs")}
               spellCheck={false}
             />
@@ -1132,10 +1196,10 @@ export function LogcatPanel({ session }: Props) {
                 <div className="logcat-empty">
                   <strong>{t("No lines match the current filter.")}</strong>
                   <span>{t("{0} hidden by filters.", { 0: linesRef.current.length })}</span>
-                  {(activeFilterCount > 0 || textFilter) && (
+                  {(activeFilterCount > 0 || textQueries.length > 0) && (
                     <button
                       type="button"
-                      onClick={() => { resetFilters(); setTextFilter(""); }}
+                      onClick={() => resetFilters()}
                     >
                       {t("Reset filters")}
                     </button>
@@ -1148,7 +1212,7 @@ export function LogcatPanel({ session }: Props) {
                   key={line.id}
                   line={line}
                   selected={selectedId === line.id}
-                  query={textFilter}
+                  queries={textQueries}
                   regexMode={regexMode}
                   onClick={() => setSelectedId((prev) => (prev === line.id ? null : line.id))}
                 />
@@ -1257,11 +1321,11 @@ function Facet({
 // Row
 
 function LogRow({
-  line, selected, query, regexMode, onClick,
+  line, selected, queries, regexMode, onClick,
 }: {
   line: LogLine;
   selected: boolean;
-  query: string;
+  queries: string[];
   regexMode: boolean;
   onClick: () => void;
 }) {
@@ -1287,7 +1351,7 @@ function LogRow({
       <span className="logcat-level">{t(LEVEL_LABEL[line.level])}</span>
       <span className="logcat-tag" title={line.tag || undefined}>{line.tag || "—"}</span>
       <span className="logcat-msg">
-        <MessageText line={line} query={query} regexMode={regexMode} />
+        <MessageText line={line} queries={queries} regexMode={regexMode} />
       </span>
     </div>
   );
