@@ -1,11 +1,16 @@
 "use client";
 
 /**
- * Per-core CPU frequency ceiling dialog for the System Monitor app.
+ * Per-core CPU frequency dialog for the System Monitor app.
  *
- * Reads each core's scaling_max_freq ceiling and frequency table, and
- * lets the user pin a lower ceiling per core (writing sysfs, which needs
- * root / root mode). Selecting the hardware max clears the cap.
+ * Two locking modes per core:
+ *   - Max limit: lowers scaling_max_freq; the governor may still scale
+ *     below the ceiling.
+ *   - Pin frequency: sets scaling_min_freq = scaling_max_freq so the
+ *     core is forced to stay at exactly that frequency.
+ *
+ * Writing sysfs needs root / root mode. Unlock restores the hardware
+ * min/max; Restore all unlocks every limited core.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -18,19 +23,49 @@ interface Props {
   onClose(): void;
 }
 
+type LockMode = "cap" | "pin";
+
+interface Draft {
+  mode: LockMode;
+  khz: number;
+}
+
 function fmtMhz(khz: number): string {
   return `${Math.round(khz / 1000)} MHz`;
+}
+
+function isPinned(row: CpuFreqLimit): boolean {
+  if (row.minKhz !== row.capKhz) return false;
+  return row.capKhz < row.maxKhz || row.minKhz > row.hwMinKhz;
+}
+
+function isLocked(row: CpuFreqLimit): boolean {
+  return isPinned(row) || row.capKhz < row.maxKhz;
+}
+
+function draftFromRow(row: CpuFreqLimit): Draft {
+  return {
+    mode: isPinned(row) ? "pin" : "cap",
+    khz: row.capKhz,
+  };
 }
 
 export function CpuFreqCapDialog({ adb, onClose }: Props) {
   const { t } = useI18n();
   const [limits, setLimits] = useState<CpuFreqLimit[] | null>(null);
+  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyCore, setBusyCore] = useState<number | "all" | null>(null);
   const [root, setRoot] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const syncDrafts = useCallback((rows: CpuFreqLimit[]) => {
+    const next: Record<number, Draft> = {};
+    for (const row of rows) next[row.core] = draftFromRow(row);
+    setDrafts(next);
+  }, []);
 
   const load = useCallback(
     async (initial: boolean) => {
@@ -43,6 +78,7 @@ export function CpuFreqCapDialog({ adb, onClose }: Props) {
           adb.isRootShell(),
         ]);
         setLimits(rows);
+        syncDrafts(rows);
         setRoot(isRoot);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -51,7 +87,7 @@ export function CpuFreqCapDialog({ adb, onClose }: Props) {
         setRefreshing(false);
       }
     },
-    [adb],
+    [adb, syncDrafts],
   );
 
   useEffect(() => {
@@ -66,22 +102,47 @@ export function CpuFreqCapDialog({ adb, onClose }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [busyCore, onClose]);
 
-  const applyLimit = async (core: number, khz: number) => {
-    setBusyCore(core);
+  const reloadOne = async (core: number) => {
+    const rows = await adb.getCpuFreqLimits();
+    setLimits(rows);
+    const row = rows.find((r) => r.core === core);
+    if (row) {
+      setDrafts((prev) => ({ ...prev, [core]: draftFromRow(row) }));
+    }
+  };
+
+  const applyDraft = async (row: CpuFreqLimit) => {
+    const draft = drafts[row.core] ?? draftFromRow(row);
+    setBusyCore(row.core);
     setError(null);
     setNotice(null);
     try {
-      await adb.setCpuMaxFrequency(core, khz);
-      const rows = await adb.getCpuFreqLimits();
-      setLimits(rows);
-      const row = rows.find((r) => r.core === core);
-      if (row) {
-        setNotice(
-          row.capKhz < row.maxKhz
-            ? `CPU${core} · ${fmtMhz(row.capKhz)}`
-            : `CPU${core} · ${fmtMhz(row.maxKhz)}`,
-        );
+      if (draft.mode === "pin") {
+        await adb.pinCpuFrequency(row.core, draft.khz);
+      } else {
+        await adb.setCpuMaxFrequency(row.core, draft.khz);
       }
+      await reloadOne(row.core);
+      setNotice(
+        draft.mode === "pin"
+          ? `CPU${row.core} · ${t("Pinned")} ${fmtMhz(draft.khz)}`
+          : `CPU${row.core} · ${t("Max limit")} ${fmtMhz(draft.khz)}`,
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusyCore(null);
+    }
+  };
+
+  const unlockOne = async (row: CpuFreqLimit) => {
+    setBusyCore(row.core);
+    setError(null);
+    setNotice(null);
+    try {
+      await adb.unlockCpuFrequency(row.core);
+      await reloadOne(row.core);
+      setNotice(`CPU${row.core} · ${t("Unlocked")}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -91,16 +152,18 @@ export function CpuFreqCapDialog({ adb, onClose }: Props) {
 
   const restoreAll = async () => {
     if (!limits) return;
-    const locked = limits.filter((r) => r.capKhz < r.maxKhz);
+    const locked = limits.filter(isLocked);
     if (locked.length === 0) return;
     setBusyCore("all");
     setError(null);
     setNotice(null);
     try {
       for (const row of locked) {
-        await adb.setCpuMaxFrequency(row.core, row.maxKhz);
+        await adb.unlockCpuFrequency(row.core);
       }
-      setLimits(await adb.getCpuFreqLimits());
+      const rows = await adb.getCpuFreqLimits();
+      setLimits(rows);
+      syncDrafts(rows);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -108,7 +171,7 @@ export function CpuFreqCapDialog({ adb, onClose }: Props) {
     }
   };
 
-  const lockedCount = limits?.filter((r) => r.capKhz < r.maxKhz).length ?? 0;
+  const lockedCount = limits?.filter(isLocked).length ?? 0;
   const busy = busyCore !== null;
 
   return createPortal(
@@ -142,7 +205,7 @@ export function CpuFreqCapDialog({ adb, onClose }: Props) {
 
         <div className="modal-body cpucap-body">
           <p className="cpucap-hint">
-            {t("Select a maximum frequency for each core. Root access is required (enable root mode in the top bar).")}
+            {t("Limit each core with Max limit (the governor may still scale below it) or Pin frequency (the core stays at that frequency). Root access is required — enable root mode in the top bar.")}
           </p>
           {root === false && (
             <div className="cpucap-note cpucap-note-warn">
@@ -159,51 +222,120 @@ export function CpuFreqCapDialog({ adb, onClose }: Props) {
           ) : (
             <div className="cpucap-list">
               {limits.map((row) => {
-                const locked = row.capKhz < row.maxKhz;
+                const draft = drafts[row.core] ?? draftFromRow(row);
+                const pinned = isPinned(row);
+                const locked = isLocked(row);
                 const rowBusy = busyCore === row.core || busyCore === "all";
+                const currentMode: LockMode = pinned ? "pin" : "cap";
+                const dirty =
+                  draft.mode !== currentMode || draft.khz !== row.capKhz;
+                const statusLabel = pinned
+                  ? t("Pinned")
+                  : row.capKhz < row.maxKhz
+                    ? t("Max limited")
+                    : t("Unlocked");
                 return (
                   <div
                     key={row.core}
-                    className={"cpucap-row" + (locked ? " is-locked" : "")}
+                    className={"cpucap-row cpucap-card" + (locked ? " is-locked" : "")}
                   >
-                    <div className="cpucap-core">
+                    <div className="cpucap-card-head">
                       <span className="cpucap-core-name">CPU{row.core}</span>
-                      {locked && (
-                        <span className="cpucap-lock" title={t("Locked")}>
-                          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <rect x="5" y="11" width="14" height="9" rx="2" />
-                            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-                          </svg>
+                      <span
+                        className={
+                          "cpucap-status" +
+                          (pinned ? " is-pin" : locked ? " is-cap" : "")
+                        }
+                        title={locked ? t("Locked") : t("Unlocked")}
+                      >
+                        {statusLabel}
+                      </span>
+                      <span className="cpucap-card-spacer" />
+                      <span className="cpucap-meta">
+                        <span>
+                          {t("Current")}: {fmtMhz(row.curKhz)}
                         </span>
-                      )}
-                    </div>
-                    <div className="cpucap-meta">
-                      <span>
-                        {t("Current")}: {fmtMhz(row.curKhz)}
-                      </span>
-                      <span>
-                        {t("Max")}: {fmtMhz(row.maxKhz)}
+                        <span>
+                          {t("Max")}: {fmtMhz(row.maxKhz)}
+                        </span>
                       </span>
                     </div>
-                    <select
-                      className="cpucap-select"
-                      value={row.capKhz}
-                      disabled={busy}
-                      aria-label={`CPU${row.core} ${t("Max")}`}
-                      onChange={(e) => {
-                        const next = Number(e.target.value);
-                        if (Number.isFinite(next)) void applyLimit(row.core, next);
-                      }}
-                    >
-                      {[...row.availableKhz].reverse().map((khz) => (
-                        <option key={khz} value={khz}>
-                          {fmtMhz(khz)}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="cpucap-row-busy" aria-hidden="true">
-                      {rowBusy ? "…" : ""}
-                    </span>
+
+                    <div className="cpucap-controls">
+                      <div
+                        className="cpucap-mode"
+                        role="group"
+                        aria-label={`CPU${row.core} ${t("Mode")}`}
+                      >
+                        <button
+                          type="button"
+                          className={"cpucap-mode-btn" + (draft.mode === "cap" ? " active" : "")}
+                          aria-pressed={draft.mode === "cap"}
+                          disabled={busy}
+                          onClick={() =>
+                            setDrafts((prev) => ({
+                              ...prev,
+                              [row.core]: { ...draft, mode: "cap" },
+                            }))
+                          }
+                          title={t("Max limit")}
+                        >
+                          {t("Max limit")}
+                        </button>
+                        <button
+                          type="button"
+                          className={"cpucap-mode-btn" + (draft.mode === "pin" ? " active" : "")}
+                          aria-pressed={draft.mode === "pin"}
+                          disabled={busy}
+                          onClick={() =>
+                            setDrafts((prev) => ({
+                              ...prev,
+                              [row.core]: { ...draft, mode: "pin" },
+                            }))
+                          }
+                          title={t("Pin frequency")}
+                        >
+                          {t("Pin frequency")}
+                        </button>
+                      </div>
+                      <select
+                        className="cpucap-select"
+                        value={draft.khz}
+                        disabled={busy}
+                        aria-label={`CPU${row.core} ${t("Max")}`}
+                        onChange={(e) => {
+                          const next = Number(e.target.value);
+                          if (!Number.isFinite(next)) return;
+                          setDrafts((prev) => ({
+                            ...prev,
+                            [row.core]: { ...draft, khz: next },
+                          }));
+                        }}
+                      >
+                        {row.availableKhz.map((khz) => (
+                          <option key={khz} value={khz}>
+                            {fmtMhz(khz)}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="primary tiny cpucap-apply"
+                        disabled={busy || !dirty}
+                        onClick={() => void applyDraft(row)}
+                      >
+                        {rowBusy ? "…" : t("Apply")}
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost tiny"
+                        disabled={busy || !locked}
+                        onClick={() => void unlockOne(row)}
+                        title={t("Unlock")}
+                      >
+                        {t("Unlock")}
+                      </button>
+                    </div>
                   </div>
                 );
               })}

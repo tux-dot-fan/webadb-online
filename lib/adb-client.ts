@@ -870,9 +870,11 @@ export class AdbClient {
         "cur=$(cat $d/scaling_cur_freq 2>/dev/null || cat $d/cpuinfo_cur_freq 2>/dev/null); " +
         "max=$(cat $d/cpuinfo_max_freq 2>/dev/null); " +
         "cap=$(cat $d/scaling_max_freq 2>/dev/null); " +
+        "min=$(cat $d/scaling_min_freq 2>/dev/null); " +
+        "hwmin=$(cat $d/cpuinfo_min_freq 2>/dev/null); " +
         "avail=$(cat $d/scaling_available_frequencies 2>/dev/null || cat $d/scaling_available_freqs 2>/dev/null); " +
         "[ -z \"$avail\" ] && avail=$(awk '{print $1}' $d/stats/time_in_state 2>/dev/null | tr '\\n' ' '); " +
-        'if [ -n "$cap" ] && [ -n "$max" ]; then echo "F $c $cur $max $cap $avail"; fi; done; exit 0',
+        'if [ -n "$cap" ] && [ -n "$max" ]; then echo "F $c $cur $max $cap $min $hwmin $avail"; fi; done; exit 0',
     ]);
     return parseCpuFreqLimits(out);
   }
@@ -883,6 +885,24 @@ export class AdbClient {
    * Writes sysfs directly, so this needs root (or root mode). Restore a
    * core's full speed by passing its cpuinfo_max_freq value.
    */
+  private async readCpuMinMax(core: number): Promise<{ min: number; max: number }> {
+    const s = this.requireSession();
+    const d = `/sys/devices/system/cpu/cpu${core}/cpufreq`;
+    const out = await spawnText(s.adb, [
+      `cat ${d}/scaling_min_freq 2>/dev/null; echo; cat ${d}/scaling_max_freq 2>/dev/null`,
+    ]);
+    const parts = out.trim().split(/\s+/).map(Number);
+    return {
+      min: Number.isFinite(parts[0]) ? parts[0] : 0,
+      max: Number.isFinite(parts[1]) ? parts[1] : 0,
+    };
+  }
+
+  /**
+   * Lock a core's maximum frequency (scaling_max_freq), leaving the
+   * governor free to scale below it. Also restores scaling_min_freq to
+   * its hardware floor so switching out of pinned mode works.
+   */
   async setCpuMaxFrequency(core: number, khz: number): Promise<void> {
     if (!Number.isInteger(core) || core < 0 || core > 128) {
       throw new Error(`Invalid CPU core: ${core}`);
@@ -892,13 +912,80 @@ export class AdbClient {
       throw new Error(`Invalid CPU frequency: ${khz}`);
     }
     const s = this.requireSession();
-    const path = `/sys/devices/system/cpu/cpu${core}/cpufreq/scaling_max_freq`;
-    await spawnText(s.adb, [`echo ${target} > ${path}`]);
-    const readBack = await spawnText(s.adb, [`cat ${path} 2>/dev/null`]);
-    const got = Number(readBack.trim());
-    if (Number.isFinite(got) && got !== target) {
+    const d = `/sys/devices/system/cpu/cpu${core}/cpufreq`;
+    await spawnText(s.adb, [
+      `d=${d}; t=${target}; hwmin=$(cat $d/cpuinfo_min_freq 2>/dev/null); ` +
+        `if [ -n "$hwmin" ] && [ "$hwmin" -gt 0 ] && [ "$hwmin" -le "$t" ]; then ` +
+        `echo "$hwmin" > $d/scaling_min_freq 2>/dev/null || true; fi; ` +
+        `echo "$t" > $d/scaling_max_freq; cat $d/scaling_max_freq`,
+    ]);
+    const got = await this.readCpuMinMax(core);
+    if (got.max !== target) {
       throw new Error(
-        `Kernel kept scaling_max_freq at ${got} kHz instead of ${target} kHz`,
+        `Kernel kept scaling_max_freq at ${got.max} kHz instead of ${target} kHz`,
+      );
+    }
+  }
+
+  /**
+   * Pin a core to one frequency: both scaling_min_freq and
+   * scaling_max_freq are set to the target so the governor cannot move
+   * it. The write order depends on whether we are raising or lowering.
+   */
+  async pinCpuFrequency(core: number, khz: number): Promise<void> {
+    if (!Number.isInteger(core) || core < 0 || core > 128) {
+      throw new Error(`Invalid CPU core: ${core}`);
+    }
+    const target = Math.round(khz);
+    if (!Number.isFinite(target) || target <= 0) {
+      throw new Error(`Invalid CPU frequency: ${khz}`);
+    }
+    const s = this.requireSession();
+    const d = `/sys/devices/system/cpu/cpu${core}/cpufreq`;
+    await spawnText(s.adb, [
+      `d=${d}; t=${target}; mn=$(cat $d/scaling_min_freq 2>/dev/null); ` +
+        `if [ -n "$mn" ] && [ "$t" -lt "$mn" ]; then ` +
+        `echo "$t" > $d/scaling_min_freq; echo "$t" > $d/scaling_max_freq; ` +
+        `else echo "$t" > $d/scaling_max_freq; echo "$t" > $d/scaling_min_freq; fi`,
+    ]);
+    const got = await this.readCpuMinMax(core);
+    if (got.min !== target || got.max !== target) {
+      throw new Error(
+        `Kernel kept CPU${core} at ${got.min}–${got.max} kHz instead of ${target} kHz`,
+      );
+    }
+  }
+
+  /** Remove both limits: restore hardware max then hardware min. */
+  async unlockCpuFrequency(core: number): Promise<void> {
+    if (!Number.isInteger(core) || core < 0 || core > 128) {
+      throw new Error(`Invalid CPU core: ${core}`);
+    }
+    const s = this.requireSession();
+    const d = `/sys/devices/system/cpu/cpu${core}/cpufreq`;
+    await spawnText(s.adb, [
+      `d=${d}; hwmax=$(cat $d/cpuinfo_max_freq 2>/dev/null); ` +
+        `hwmin=$(cat $d/cpuinfo_min_freq 2>/dev/null); ` +
+        `[ -n "$hwmax" ] && echo "$hwmax" > $d/scaling_max_freq; ` +
+        `[ -n "$hwmin" ] && echo "$hwmin" > $d/scaling_min_freq; exit 0`,
+    ]);
+    const got = await this.readCpuMinMax(core);
+    const hw = await spawnText(s.adb, [
+      `d=${d}; echo "$(cat $d/cpuinfo_max_freq 2>/dev/null) $(cat $d/cpuinfo_min_freq 2>/dev/null)"`,
+    ]);
+    const [hwMax, hwMin] = hw.trim().split(/\s+/).map(Number);
+    if (
+      Number.isFinite(hwMax) &&
+      hwMax > 0 &&
+      got.max !== hwMax
+    ) {
+      throw new Error(
+        `Kernel kept scaling_max_freq at ${got.max} kHz instead of ${hwMax} kHz`,
+      );
+    }
+    if (Number.isFinite(hwMin) && hwMin > 0 && got.min !== hwMin) {
+      throw new Error(
+        `Kernel kept scaling_min_freq at ${got.min} kHz instead of ${hwMin} kHz`,
       );
     }
   }
@@ -4075,6 +4162,10 @@ export interface CpuFreqLimit {
   maxKhz: number;
   /** Current scaling_max_freq ceiling. */
   capKhz: number;
+  /** Current scaling_min_freq floor. */
+  minKhz: number;
+  /** Hardware minimum from cpuinfo_min_freq. */
+  hwMinKhz: number;
   /** Sorted selectable frequencies from the kernel (includes max/cap). */
   availableKhz: number[];
 }
@@ -4090,6 +4181,8 @@ export function parseCpuFreqLimits(out: string): CpuFreqLimit[] {
     const cur = Number(parts[2]);
     const max = Number(parts[3]);
     const cap = Number(parts[4]);
+    const min = Number(parts[5]);
+    const hwmin = Number(parts[6]);
     if (
       !Number.isInteger(core) ||
       core < 0 ||
@@ -4101,7 +4194,7 @@ export function parseCpuFreqLimits(out: string): CpuFreqLimit[] {
       continue;
     }
     const available = parts
-      .slice(5)
+      .slice(7)
       .map(Number)
       .filter((v) => Number.isFinite(v) && v > 0);
     available.push(max, cap);
@@ -4111,6 +4204,8 @@ export function parseCpuFreqLimits(out: string): CpuFreqLimit[] {
       curKhz: Number.isFinite(cur) && cur > 0 ? cur : 0,
       maxKhz: max,
       capKhz: cap,
+      minKhz: Number.isFinite(min) && min > 0 ? min : cap,
+      hwMinKhz: Number.isFinite(hwmin) && hwmin > 0 ? hwmin : min,
       availableKhz,
     });
   }
