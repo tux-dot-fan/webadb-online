@@ -902,4 +902,10 @@ export const ja: Record<string, string> = {
   "More": "その他",
   "Lock": "ロック",
   "Unlock": "ロック解除",
+  "CPU frequency limits": "CPU 周波数上限",
+  "Select a maximum frequency for each core. Root access is required (enable root mode in the top bar).": "各コアの上限周波数を選択してください。root 権限が必要です（トップバーで root モードを有効にしてください）。",
+  "Restore all": "すべて元に戻す",
+  "Current": "現在",
+  "Max": "最大",
+  "Locked": "ロック中",
 };

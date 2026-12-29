@@ -765,4 +765,10 @@ export const ko: Record<string, string> = {
   "More": "더보기",
   "Lock": "잠금",
   "Unlock": "잠금 해제",
+  "CPU frequency limits": "CPU 주파수 제한",
+  "Select a maximum frequency for each core. Root access is required (enable root mode in the top bar).": "코어별 최대 주파수를 선택하세요. 루트 권한이 필요합니다(상단 표시줄에서 루트 모드 활성화).",
+  "Restore all": "모두 복원",
+  "Current": "현재",
+  "Max": "최대",
+  "Locked": "잠김",
 };

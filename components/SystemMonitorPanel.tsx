@@ -45,6 +45,7 @@ import {
 } from "@/lib/adb-client";
 import { ChartLegend, StackedAreaChart, coreColor } from "@/components/ResourceChart";
 import { ChargingControlDialog } from "@/components/ChargingControlDialog";
+import { CpuFreqCapDialog } from "@/components/CpuFreqCapDialog";
 import type { ChargingProbe } from "@/lib/charging-control";
 import { useI18n } from "@/lib/i18n/provider";
 import { Trans } from "@/lib/i18n/trans";
@@ -556,6 +557,7 @@ export function SystemMonitorPanel({ session }: Props) {
   /** Charging-control probe; also drives the power card's toggle label. */
   const [chargingProbe, setChargingProbe] = useState<ChargingProbe | null>(null);
   const [chargingOpen, setChargingOpen] = useState(false);
+  const [cpuCapOpen, setCpuCapOpen] = useState(false);
   /** Total network bytes since collection started. */
   const [netTotals, setNetTotals] = useState({ rxBytes: 0, txBytes: 0 });
 
@@ -1114,6 +1116,7 @@ export function SystemMonitorPanel({ session }: Props) {
           onToggleMetric={toggleShow}
           onToggleMemDetails={toggleMemDetails}
           onOpenCharging={() => setChargingOpen(true)}
+          onOpenCpuCaps={() => setCpuCapOpen(true)}
         />
       )}
       {exportOpen && (
@@ -1129,6 +1132,12 @@ export function SystemMonitorPanel({ session }: Props) {
           battery={batteryNow}
           onClose={() => setChargingOpen(false)}
           onProbe={setChargingProbe}
+        />
+      )}
+      {cpuCapOpen && (
+        <CpuFreqCapDialog
+          adb={getAdbClient()}
+          onClose={() => setCpuCapOpen(false)}
         />
       )}
       {collectOpen && (
@@ -1226,6 +1235,7 @@ interface GeneralTabProps {
   onToggleMetric: (key: MetricKey, on: boolean) => void;
   onToggleMemDetails: (on: boolean) => void;
   onOpenCharging: () => void;
+  onOpenCpuCaps: () => void;
 }
 
 /** GNOME's memory colours: apps blue, cache green, free grey. */
@@ -1317,6 +1327,7 @@ function GeneralTab({
   onToggleMetric,
   onToggleMemDetails,
   onOpenCharging,
+  onOpenCpuCaps,
 }: GeneralTabProps) {
   const { t } = useI18n();
   const [cpuMode, setCpuMode] = useState<"all" | "total">("all");
@@ -1795,6 +1806,16 @@ function GeneralTab({
             cpuFreqAvg !== null && !cpuFreqError ? (
               <span className="muted">{Math.round(cpuFreqAvg)} MHz avg</span>
             ) : undefined
+          }
+          action={
+            <button
+              type="button"
+              className="ghost tiny"
+              onClick={onOpenCpuCaps}
+              title={t("CPU frequency limits")}
+            >
+              🔒 {t("Lock")}
+            </button>
           }
         >
           {cpuFreqError ? (

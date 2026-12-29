@@ -765,4 +765,10 @@ export const ptBR: Record<string, string> = {
   "More": "Mais",
   "Lock": "Bloquear",
   "Unlock": "Desbloquear",
+  "CPU frequency limits": "Limites de frequência da CPU",
+  "Select a maximum frequency for each core. Root access is required (enable root mode in the top bar).": "Escolha uma frequência máxima para cada núcleo. É necessário acesso root (ative o modo root na barra superior).",
+  "Restore all": "Restaurar tudo",
+  "Current": "Atual",
+  "Max": "Máx.",
+  "Locked": "Bloqueado",
 };

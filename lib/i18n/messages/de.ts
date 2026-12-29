@@ -765,4 +765,10 @@ export const de: Record<string, string> = {
   "More": "Mehr",
   "Lock": "Sperren",
   "Unlock": "Entsperren",
+  "CPU frequency limits": "CPU-Frequenzlimits",
+  "Select a maximum frequency for each core. Root access is required (enable root mode in the top bar).": "Maximale Frequenz für jeden Kern auswählen. Root-Zugriff erforderlich (Root-Modus in der oberen Leiste aktivieren).",
+  "Restore all": "Alles zurücksetzen",
+  "Current": "Aktuell",
+  "Max": "Max.",
+  "Locked": "Gesperrt",
 };

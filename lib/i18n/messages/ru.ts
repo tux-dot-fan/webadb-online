@@ -765,4 +765,10 @@ export const ru: Record<string, string> = {
   "More": "Ещё",
   "Lock": "Заблокировать",
   "Unlock": "Разблокировать",
+  "CPU frequency limits": "Ограничения частоты CPU",
+  "Select a maximum frequency for each core. Root access is required (enable root mode in the top bar).": "Выберите максимальную частоту для каждого ядра. Требуются права root (включите режим root на верхней панели).",
+  "Restore all": "Восстановить все",
+  "Current": "Текущая",
+  "Max": "Макс.",
+  "Locked": "Заблокировано",
 };

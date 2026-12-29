@@ -888,4 +888,10 @@ export const zhCN: Record<string, string> = {
   "More": "更多",
   "Lock": "锁定",
   "Unlock": "解锁",
+  "CPU frequency limits": "CPU 频率上限",
+  "Select a maximum frequency for each core. Root access is required (enable root mode in the top bar).": "为每个核心选择最高频率。需要 root 权限（在顶栏开启 root 模式）。",
+  "Restore all": "全部恢复",
+  "Current": "当前",
+  "Max": "最高",
+  "Locked": "已锁定",
 };

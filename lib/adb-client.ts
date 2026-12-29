@@ -854,6 +854,56 @@ export class AdbClient {
   }
 
   /**
+   * Per-core frequency ceilings plus the selectable frequency table.
+   *
+   * `scaling_max_freq` is the ceiling the kernel will honour right now;
+   * once it is lower than the hardware maximum the core is capped (the
+   * UI shows this as locked). Reading is unprivileged on the devices
+   * that expose these nodes.
+   */
+  async getCpuFreqLimits(): Promise<CpuFreqLimit[]> {
+    const s = this.requireSession();
+    const out = await spawnText(s.adb, [
+      "for d in /sys/devices/system/cpu/cpu*/cpufreq; do " +
+        "[ -d \"$d\" ] || continue; " +
+        "c=${d%/cpufreq}; c=${c##*/cpu}; " +
+        "cur=$(cat $d/scaling_cur_freq 2>/dev/null || cat $d/cpuinfo_cur_freq 2>/dev/null); " +
+        "max=$(cat $d/cpuinfo_max_freq 2>/dev/null); " +
+        "cap=$(cat $d/scaling_max_freq 2>/dev/null); " +
+        "avail=$(cat $d/scaling_available_frequencies 2>/dev/null || cat $d/scaling_available_freqs 2>/dev/null); " +
+        "[ -z \"$avail\" ] && avail=$(awk '{print $1}' $d/stats/time_in_state 2>/dev/null | tr '\\n' ' '); " +
+        'if [ -n "$cap" ] && [ -n "$max" ]; then echo "F $c $cur $max $cap $avail"; fi; done; exit 0',
+    ]);
+    return parseCpuFreqLimits(out);
+  }
+
+  /**
+   * Set one core's scaling_max_freq ceiling (in kHz).
+   *
+   * Writes sysfs directly, so this needs root (or root mode). Restore a
+   * core's full speed by passing its cpuinfo_max_freq value.
+   */
+  async setCpuMaxFrequency(core: number, khz: number): Promise<void> {
+    if (!Number.isInteger(core) || core < 0 || core > 128) {
+      throw new Error(`Invalid CPU core: ${core}`);
+    }
+    const target = Math.round(khz);
+    if (!Number.isFinite(target) || target <= 0) {
+      throw new Error(`Invalid CPU frequency: ${khz}`);
+    }
+    const s = this.requireSession();
+    const path = `/sys/devices/system/cpu/cpu${core}/cpufreq/scaling_max_freq`;
+    await spawnText(s.adb, [`echo ${target} > ${path}`]);
+    const readBack = await spawnText(s.adb, [`cat ${path} 2>/dev/null`]);
+    const got = Number(readBack.trim());
+    if (Number.isFinite(got) && got !== target) {
+      throw new Error(
+        `Kernel kept scaling_max_freq at ${got} kHz instead of ${target} kHz`,
+      );
+    }
+  }
+
+  /**
    * Read every thermal zone the kernel exposes.
    *
    * There is no fixed schema: the zone *names* are whatever the board
@@ -4015,6 +4065,57 @@ export interface CpuFreq {
   core: number;
   khz: number;
   maxKhz: number | null;
+}
+
+/** A core's current cap and the frequencies it accepts, all in kHz. */
+export interface CpuFreqLimit {
+  core: number;
+  curKhz: number;
+  /** Hardware ceiling from cpuinfo_max_freq. */
+  maxKhz: number;
+  /** Current scaling_max_freq ceiling. */
+  capKhz: number;
+  /** Sorted selectable frequencies from the kernel (includes max/cap). */
+  availableKhz: number[];
+}
+
+/** Parse the `F <core> <cur> <max> <cap> <freq...>` lines. */
+export function parseCpuFreqLimits(out: string): CpuFreqLimit[] {
+  const rows: CpuFreqLimit[] = [];
+  for (const raw of out.split("\n")) {
+    const line = raw.trim();
+    if (!line.startsWith("F ")) continue;
+    const parts = line.split(/\s+/);
+    const core = Number(parts[1]);
+    const cur = Number(parts[2]);
+    const max = Number(parts[3]);
+    const cap = Number(parts[4]);
+    if (
+      !Number.isInteger(core) ||
+      core < 0 ||
+      !Number.isFinite(max) ||
+      max <= 0 ||
+      !Number.isFinite(cap) ||
+      cap <= 0
+    ) {
+      continue;
+    }
+    const available = parts
+      .slice(5)
+      .map(Number)
+      .filter((v) => Number.isFinite(v) && v > 0);
+    available.push(max, cap);
+    const availableKhz = [...new Set(available)].sort((a, b) => a - b);
+    rows.push({
+      core,
+      curKhz: Number.isFinite(cur) && cur > 0 ? cur : 0,
+      maxKhz: max,
+      capKhz: cap,
+      availableKhz,
+    });
+  }
+  rows.sort((a, b) => a.core - b.core);
+  return rows;
 }
 
 /** Where this device publishes the GPU's load and clock. */
