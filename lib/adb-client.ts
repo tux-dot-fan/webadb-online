@@ -208,9 +208,15 @@ export async function pushFileToDevice(
   return sent;
 }
 
+/** On-device app catalog helper; served from public/ and pushed over ADB. */
+const APP_INDEX_HELPER_URL = "/app-index/webadb-appindex-v1.dex";
+const APP_INDEX_HELPER_PATH = "/data/local/tmp/webadb-appindex-v1.dex";
+
 export class AdbClient {
   private manager: AdbDaemonWebUsbDeviceManager | null = null;
   private session: AdbSession | null = null;
+  /** Lazily-pushed on-device AppIndex dex (labels/versions/icons). */
+  private appIndexReady: Promise<void> | null = null;
   private listeners = new Set<(s: ConnectionState) => void>();
   private state: ConnectionState = { kind: "disconnected" };
   /**
@@ -340,6 +346,7 @@ export class AdbClient {
       return true;
     } catch {
       this.session = null;
+      this.appIndexReady = null;
       this.setState({ kind: "disconnected" });
       return false;
     }
@@ -375,6 +382,7 @@ export class AdbClient {
       await this.connectToDevice(device);
     } catch (err) {
       this.session = null;
+      this.appIndexReady = null;
       this.setState({ kind: "disconnected" });
       // Keep the "nothing was picked" case distinguishable — the tool
       // renders a checklist for it instead of a raw error line.
@@ -420,6 +428,7 @@ export class AdbClient {
     const s = this.session;
     if (!s) return;
     this.session = null;
+      this.appIndexReady = null;
     // The counters belonged to that device.
     this.powerPrev = null;
     try {
@@ -583,6 +592,78 @@ export class AdbClient {
    * we already use. On older devices where aapt2 isn't on PATH, callers
    * should fall back to just showing the package name.
    */
+  /**
+   * Push the tiny AppIndex dex once per connection and run it as shell.
+   * Returns stdout; callers catch and fall back to aapt2/unzip.
+   */
+  private async runAppIndex(args: string[]): Promise<string> {
+    const s = this.requireSession();
+    if (!this.appIndexReady) {
+      this.appIndexReady = (async () => {
+        const check = await spawnText(s.adb, [
+          "sh",
+          "-c",
+          `[ -f ${APP_INDEX_HELPER_PATH} ] && echo yes || echo no`,
+        ]);
+        if (check.trim() === "yes") return;
+        const response = await fetch(APP_INDEX_HELPER_URL);
+        if (!response.ok || !response.body) {
+          throw new Error(`AppIndex helper download failed (${response.status})`);
+        }
+        await s.adb.sync.write({
+          filename: APP_INDEX_HELPER_PATH,
+          file: response.body as unknown as Parameters<typeof s.adb.sync.write>[0]["file"],
+        });
+      })().catch((e) => {
+        this.appIndexReady = null;
+        throw e;
+      });
+    }
+    await this.appIndexReady;
+    const cmd =
+      `CLASSPATH=${APP_INDEX_HELPER_PATH} app_process / com.webadb.AppIndex ` +
+      args.map((a) => escapeArg(a)).join(" ");
+    return spawnText(s.adb, ["sh", "-c", cmd]);
+  }
+
+  /**
+   * Labels/versions for every installed package via PackageManager in a
+   * one-shot app_process helper. Returns an empty map on failure so the
+   * App Manager can fall back to aapt2.
+   */
+  async getInstalledAppMeta(): Promise<Record<string, PackageMeta>> {
+    try {
+      const out = await this.runAppIndex(["meta"]);
+      return parseAppIndexMeta(out);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.warn("[AppIndex] meta failed", err);
+      return {};
+    }
+  }
+
+  /**
+   * Resolve the launcher icon (adaptive icons included) through the
+   * on-device PackageManager helper. Returns null when the helper is
+   * unavailable so callers can fall back to APK unzip extraction.
+   */
+  async getPackageIconFromAppIndex(packageName: string): Promise<Uint8Array | null> {
+    if (!/^[A-Za-z0-9_.]+$/.test(packageName)) return null;
+    try {
+      const out = await this.runAppIndex(["icon", packageName]);
+      for (const line of out.split("\n")) {
+        const trimmed = line.trim();
+        if (trimmed.length < 16 || !/^[A-Za-z0-9+/=]+$/.test(trimmed)) continue;
+        const bytes = base64ToBytes(trimmed);
+        if (bytes && isRasterImage(bytes)) return bytes;
+      }
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.warn(`[AppIndex] icon failed for ${packageName}`, err);
+    }
+    return null;
+  }
+
   /**
    * Extract the app's launcher icon as raw image bytes (PNG / WebP).
    *
@@ -2589,6 +2670,7 @@ export class AdbClient {
         settled = true;
         navigator.usb.removeEventListener("disconnect", onUsbDisconnect);
         this.session = null;
+      this.appIndexReady = null;
         this.setState({ kind: "disconnected" });
         resolve();
       };
@@ -3086,6 +3168,59 @@ export interface PackageDetails {
  * line), so we just take the first `application-label:` and the smallest
  * `application-icon-*` resource (smallest density is the most portable).
  */
+/** Decode a base64 string into bytes (helper output is ASCII). */
+function base64ToBytes(b64: string): Uint8Array | null {
+  try {
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  } catch {
+    return null;
+  }
+}
+
+function base64ToUtf8(b64: string): string | null {
+  const bytes = base64ToBytes(b64);
+  if (!bytes) return null;
+  try {
+    return new TextDecoder("utf-8").decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Parse `M\tb64(pkg)\tb64(label)\tb64(versionName)\tversionCode\tminSdk\ttargetSdk\tdebug`.
+ * The helper writes one line per installed application.
+ */
+export function parseAppIndexMeta(out: string): Record<string, PackageMeta> {
+  const result: Record<string, PackageMeta> = {};
+  for (const raw of out.split("\n")) {
+    const line = raw.trim();
+    if (!line.startsWith("M\t")) continue;
+    const p = line.split("\t");
+    if (p.length < 8) continue;
+    const pkg = base64ToUtf8(p[1]);
+    if (!pkg) continue;
+    const label = base64ToUtf8(p[2]) ?? "";
+    const versionName = base64ToUtf8(p[3]);
+    const versionCode = Number.parseInt(p[4], 10);
+    const minSdk = Number.parseInt(p[5], 10);
+    const targetSdk = Number.parseInt(p[6], 10);
+    result[pkg] = {
+      label: label || pkg,
+      versionName: versionName || null,
+      versionCode: Number.isFinite(versionCode) && versionCode > 0 ? versionCode : null,
+      minSdk: Number.isFinite(minSdk) && minSdk > 0 ? minSdk : null,
+      targetSdk: Number.isFinite(targetSdk) && targetSdk > 0 ? targetSdk : null,
+      iconCandidates: [],
+      debuggable: p[7] === "1",
+    };
+  }
+  return result;
+}
+
 function parseAaptBadging(text: string): PackageMeta | null {
   let label: string | null = null;
   /** Every `application-icon-<dpi>: '<res>'` entry, in encounter order. */

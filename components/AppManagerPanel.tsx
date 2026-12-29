@@ -143,24 +143,28 @@ function acquireIconSlot(): Promise<() => void> {
   });
 }
 
-function fetchIcon(apkPath: string): Promise<Uint8Array | null> {
-  let p = iconFetchCache.get(apkPath);
+function fetchIcon(packageName: string, apkPath: string): Promise<Uint8Array | null> {
+  const key = `${packageName}|${apkPath}`;
+  let p = iconFetchCache.get(key);
   if (!p) {
     p = acquireIconSlot()
       .then(async (release) => {
         try {
+          // Preferred: PackageManager helper — resolves adaptive icons too.
+          const viaHelper = await getAdbClient().getPackageIconFromAppIndex(packageName);
+          if (viaHelper) return viaHelper;
           return await getAdbClient().getPackageIcon(apkPath);
         } catch (err) {
           // Keep the failure visible in DevTools: missing `unzip`,
           // adaptive-only XML icons, or a bad APK path all look alike here.
           // eslint-disable-next-line no-console
-          console.warn(`[AppIcon] failed for ${apkPath}`, err);
+          console.warn(`[AppIcon] failed for ${packageName} (${apkPath})`, err);
           return null;
         } finally {
           release();
         }
       });
-    iconFetchCache.set(apkPath, p);
+    iconFetchCache.set(key, p);
   }
   return p;
 }
@@ -171,11 +175,13 @@ function fetchIcon(apkPath: string): Promise<Uint8Array | null> {
  * The IntersectionObserver + promise cache keep a 200-app list lazy.
  */
 function AppIcon({
+  packageName,
   apkPath,
   colour,
   letter,
   large = false,
 }: {
+  packageName: string;
   apkPath: string;
   colour: string;
   letter: string;
@@ -210,7 +216,7 @@ function AppIcon({
     if (!visible) return;
     let cancelled = false;
     let url: string | null = null;
-    fetchIcon(apkPath)
+    fetchIcon(packageName, apkPath)
       .then((bytes) => {
         if (cancelled || !bytes) return;
         // Copy into a fresh ArrayBuffer so BlobPart gets a concrete
@@ -229,7 +235,7 @@ function AppIcon({
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [visible, apkPath]);
+  }, [visible, packageName, apkPath]);
 
   return (
     <span
@@ -283,9 +289,15 @@ export function AppManagerPanel({ session: _session }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const list = await getAdbClient().listInstalledPackages();
+      const client = getAdbClient();
+      const [list, helperMeta] = await Promise.all([
+        client.listInstalledPackages(),
+        client.getInstalledAppMeta(),
+      ]);
       setApps(list);
-      setRowMeta({});
+      // Labels/versions/icons come from the on-device PackageManager helper
+      // in one shot; aapt2 is only a fallback for packages it missed.
+      setRowMeta(helperMeta);
       setRowSize({});
       setRowDetails({});
     } catch (e) {
@@ -621,7 +633,7 @@ export function AppManagerPanel({ session: _session }: Props) {
                   setCtxMenu({ pkg: r.pkg.packageName, x: e.clientX, y: e.clientY });
                 }}
               >
-                <AppIcon apkPath={r.pkg.apkPath} colour={colour} letter={letter} />
+                <AppIcon packageName={r.pkg.packageName} apkPath={r.pkg.apkPath} colour={colour} letter={letter} />
                 <span className="apps-row-text">
                   <span className="apps-row-label">{label}</span>
                   <span className="apps-row-pkg">{r.pkg.packageName}</span>
@@ -782,6 +794,7 @@ function AppDetail({
     <div className="apps-detail">
       <header className="apps-detail-header">
         <AppIcon
+          packageName={row.pkg.packageName}
           apkPath={row.pkg.apkPath}
           colour={colour}
           letter={letter}
