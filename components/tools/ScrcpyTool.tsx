@@ -13,7 +13,7 @@
  * consumed as WebCodecs video + Opus audio.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   getAdbClient,
@@ -1862,6 +1862,100 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
     </>
   ) : null;
 
+  const screenRunningControls =
+    status === "running" && !isGame ? (
+      <div className="tk-scrcpy-toolbar">
+        <div className="tk-scrcpy-group" role="group" aria-label={m.displaySettings}>
+          {pip.supported && (
+            <IconBtn
+              label={pip.active ? m.exitPip : m.pip}
+              onClick={() => void pip.toggle()}
+              active={pip.active}
+            >
+              {ICON.pip}
+            </IconBtn>
+          )}
+          <IconBtn
+            label={isFill ? m.exitFill : m.fillBrowser}
+            onClick={() => void toggleFill()}
+            active={isFill}
+          >
+            {ICON.fill}
+          </IconBtn>
+          <IconBtn
+            label={isFull ? m.exitFullscreen : m.fullscreen}
+            onClick={() => void toggleFullscreen()}
+            active={isFull}
+          >
+            {ICON.fullscreen}
+          </IconBtn>
+        </div>
+
+        <div className="tk-scrcpy-group" role="group" aria-label={m.phoneControl}>
+          <IconBtn
+            label={screenOn ? m.screenOff : m.screenOn}
+            title={screenOn ? m.screenOffHint : m.screenOnHint}
+            onClick={toggleScreenPower}
+          >
+            {ICON.screen}
+          </IconBtn>
+          {isControl && (
+            <>
+              <IconBtn label={m.back} onClick={sendBack}>{ICON.back}</IconBtn>
+              <IconBtn label={m.home} onClick={sendHome}>{ICON.home}</IconBtn>
+              <IconBtn label={m.recents} onClick={sendRecents}>{ICON.recents}</IconBtn>
+              <IconBtn label={m.rotate} onClick={rotate}>{ICON.rotate}</IconBtn>
+            </>
+          )}
+        </div>
+
+        <div className="tk-scrcpy-group tk-scrcpy-audio" role="group" aria-label={m.soundSettings}>
+          <IconBtn
+            label={muted ? m.unmute : m.mute}
+            onClick={toggleMute}
+            active={muted}
+          >
+            {muted ? ICON.mute : ICON.sound}
+          </IconBtn>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={Math.round(volume * 100)}
+            onChange={(e) => changeVolume(Number(e.target.value) / 100)}
+            aria-label={m.volume}
+            title={`${m.volume} ${Math.round(volume * 100)}%`}
+          />
+        </div>
+
+        <div className="tk-scrcpy-group" role="group" aria-label={m.keyboardPassthrough}>
+          <IconBtn
+            label={m.keyboardPassthrough}
+            title={m.keyboardPassthroughHint}
+            onClick={() => {
+              setKeyboardPassthrough((on) => {
+                const next = !on;
+                if (next) setKeyMapOn(false);
+                setKeyMapCapturing(false);
+                return next;
+              });
+            }}
+            active={keyboardPassthrough}
+          >
+            {ICON.keyboard}
+          </IconBtn>
+        </div>
+
+        {stageSize && (
+          <span className="tk-scrcpy-note tk-scrcpy-stage-size">
+            {stageSize.width}×{stageSize.height}
+          </span>
+        )}
+        {errorControls}
+      </div>
+    ) : null;
+
   return (
     <section className={`tk-panel tk-scrcpy tk-scrcpy-${mode}`} lang={locale}>
       <div className="tk-scrcpy-head">
@@ -1985,7 +2079,7 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
           </>
         )}
         {status === "starting" && <span className="tk-scrcpy-note">{m.starting}</span>}
-        {!isGame && runningControls}
+        {!isGame && screenRunningControls}
       </div>
 
       {error && (
@@ -2906,5 +3000,104 @@ export function ScrcpyTool({ mode, locale, messages }: ScrcpyToolProps) {
         </div>
       )}
     </section>
+  );
+}
+
+
+const ICON: Record<
+  "pip" | "fill" | "fullscreen" | "screen" | "back" | "home" | "recents" | "rotate" | "sound" | "mute" | "keyboard",
+  ReactNode
+> = {
+  pip: (
+    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2.5" y="4" width="15" height="12" rx="2" />
+      <rect x="10.5" y="10" width="5" height="3.5" rx="1" fill="currentColor" stroke="none" />
+    </svg>
+  ),
+  fill: (
+    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M8 3v5H3M12 3v5h5M8 17v-5H3M12 17v-5h5" />
+    </svg>
+  ),
+  fullscreen: (
+    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" />
+    </svg>
+  ),
+  screen: (
+    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="5" y="2.5" width="10" height="15" rx="2" />
+      <path d="M3.5 3.5l13 13" />
+    </svg>
+  ),
+  back: (
+    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11 4L5 10l6 6M5 10h11" />
+    </svg>
+  ),
+  home: (
+    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 10l7-6 7 6M5 9v7h4v-4h2v4h4V9" />
+    </svg>
+  ),
+  recents: (
+    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="6" width="11" height="11" rx="1.5" />
+      <path d="M6.5 6V4.5A1.5 1.5 0 018 3h7.5A1.5 1.5 0 0117 4.5V12a1.5 1.5 0 01-1.5 1.5H14" />
+    </svg>
+  ),
+  rotate: (
+    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15.5 8A6 6 0 105 14" />
+      <path d="M15.8 3.5V8h-4.5" />
+    </svg>
+  ),
+  sound: (
+    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 8h3l4-3v10l-4-3H3z" />
+      <path d="M13 7.5a3.5 3.5 0 010 5M15 5a6.5 6.5 0 010 10" />
+    </svg>
+  ),
+  mute: (
+    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 8h3l4-3v10l-4-3H3z" />
+      <path d="M13 7l4 6M17 7l-4 6" />
+    </svg>
+  ),
+  keyboard: (
+    <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2" y="5" width="16" height="10" rx="2" />
+      <path d="M5 8h1M8 8h1M11 8h1M14 8h1M5 11h1M8 11h4M14 11h1" />
+    </svg>
+  ),
+};
+
+function IconBtn({
+  label,
+  title,
+  onClick,
+  active,
+  disabled,
+  children,
+}: {
+  label: string;
+  title?: string;
+  onClick: () => void;
+  active?: boolean;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={"tk-tool-icon" + (active ? " is-active" : "")}
+      aria-label={label}
+      title={title ?? label}
+      aria-pressed={active === undefined ? undefined : active}
+      onClick={onClick}
+      disabled={disabled}
+    >
+      {children}
+    </button>
   );
 }

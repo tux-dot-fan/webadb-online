@@ -8,6 +8,8 @@
 // locale has an entry for every key.
 export const en = [
   "Press Enter to add as a filter",
+  "Resize column",
+  "Resize filter panel",
   "\"{0}\" has no command text — give it one or delete it.",
   "(est.)",
   "(no output)",

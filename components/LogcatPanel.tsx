@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { getAdbClient, type AdbSession } from "@/lib/adb-client";
 import { useI18n } from "@/lib/i18n/provider";
 
@@ -312,6 +312,28 @@ export function LogcatPanel({ session }: Props) {
     try { return localStorage.getItem("webadb.logcat.filtersOpen") !== "0"; } catch { return true; }
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sideWidth, setSideWidth] = useState<number>(() => {
+    if (typeof window === "undefined") return 190;
+    try {
+      const v = Number(localStorage.getItem("webadb.logcat.sideWidth"));
+      return Number.isFinite(v) && v >= 130 && v <= 600 ? v : 190;
+    } catch { return 190; }
+  });
+  const [colWidths, setColWidths] = useState<{ time: number; level: number; tag: number }>(() => {
+    const def = { time: 84, level: 54, tag: 116 };
+    if (typeof window === "undefined") return def;
+    try {
+      const raw = JSON.parse(localStorage.getItem("webadb.logcat.colWidths") ?? "null");
+      if (raw && typeof raw === "object") {
+        return {
+          time: Math.min(240, Math.max(48, Number(raw.time) || def.time)),
+          level: Math.min(160, Math.max(40, Number(raw.level) || def.level)),
+          tag: Math.min(420, Math.max(48, Number(raw.tag) || def.tag)),
+        };
+      }
+      return def;
+    } catch { return def; }
+  });
   const [atBottom, setAtBottom] = useState(true);
   const [rev, forceRender] = useState(0);
 
@@ -383,6 +405,14 @@ export function LogcatPanel({ session }: Props) {
   useEffect(() => {
     try { localStorage.setItem("webadb.logcat.filtersOpen", filtersOpen ? "1" : "0"); } catch { /* ignore */ }
   }, [filtersOpen]);
+
+  useEffect(() => {
+    try { localStorage.setItem("webadb.logcat.sideWidth", String(Math.round(sideWidth))); } catch { /* ignore */ }
+  }, [sideWidth]);
+
+  useEffect(() => {
+    try { localStorage.setItem("webadb.logcat.colWidths", JSON.stringify(colWidths)); } catch { /* ignore */ }
+  }, [colWidths]);
 
   useEffect(() => {
     if (!info) return;
@@ -689,6 +719,53 @@ export function LogcatPanel({ session }: Props) {
     setFilters(EMPTY_FILTERS);
     setTextFilters([]);
     setTextFilter("");
+  }
+
+  function startSideResize(e: ReactPointerEvent<HTMLDivElement>): void {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = sideWidth;
+    const body = outRef.current?.closest(".logcat-body") as HTMLElement | null;
+    const maxW = Math.max(220, (body?.clientWidth ?? 900) - 260);
+    const onMove = (ev: PointerEvent) => {
+      const next = Math.min(maxW, Math.max(130, startW + ev.clientX - startX));
+      setSideWidth(next);
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
+
+  function startColResize(e: ReactPointerEvent<HTMLSpanElement>, key: "time" | "level" | "tag"): void {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startW = colWidths[key];
+    const limits = { time: [48, 240], level: [40, 160], tag: [48, 420] } as const;
+    const [min, max] = limits[key];
+    const onMove = (ev: PointerEvent) => {
+      const next = Math.min(max, Math.max(min, startW + ev.clientX - startX));
+      setColWidths((prev) => ({ ...prev, [key]: next }));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+    };
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
   }
 
   function toggleFollow(): void {
@@ -1089,7 +1166,7 @@ export function LogcatPanel({ session }: Props) {
       </div>
 
       <div className="logcat-body panel-fill">
-        <aside className={"logcat-side" + (filtersOpen ? "" : " is-hidden")} aria-label={t("Log filters")}>
+        <aside className={"logcat-side" + (filtersOpen ? "" : " is-hidden")} aria-label={t("Log filters")} style={filtersOpen ? { width: `${sideWidth}px` } : undefined}>
           <div className="logcat-side-head">
             <span>{t("Filters")}</span>
             {activeFilterCount > 0 && (
@@ -1141,6 +1218,22 @@ export function LogcatPanel({ session }: Props) {
             )}
           </div>
         </aside>
+        {filtersOpen && (
+          <div
+            className="logcat-splitter"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={t("Resize filter panel")}
+            title={t("Drag to resize · double-click to reset")}
+            onPointerDown={startSideResize}
+            onDoubleClick={() => setSideWidth(190)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft") { e.preventDefault(); setSideWidth((w) => Math.max(130, w - 10)); }
+              if (e.key === "ArrowRight") { e.preventDefault(); setSideWidth((w) => Math.min(600, w + 10)); }
+            }}
+            tabIndex={0}
+          />
+        )}
 
         <div className="logcat-main">
           <div className="logcat-active-row">
@@ -1172,11 +1265,46 @@ export function LogcatPanel({ session }: Props) {
               className={"logcat-list" + (wrap ? " wrap" : "")}
               role="list"
               aria-label={t("Log lines")}
+              style={{
+                ["--lc-w-time" as string]: `${colWidths.time}px`,
+                ["--lc-w-level" as string]: `${colWidths.level}px`,
+                ["--lc-w-tag" as string]: `${colWidths.tag}px`,
+              }}
             >
               <div className="logcat-list-head" role="presentation">
-                <span>{t("Time")}</span>
-                <span>{t("Level")}</span>
-                <span>{t("Tag")}</span>
+                <span className="logcat-hcell">
+                  {t("Time")}
+                  <span
+                    className="logcat-col-resizer"
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label={t("Resize column")}
+                    onPointerDown={(e) => startColResize(e, "time")}
+                    onDoubleClick={() => setColWidths((prev) => ({ ...prev, time: 84 }))}
+                  />
+                </span>
+                <span className="logcat-hcell">
+                  {t("Level")}
+                  <span
+                    className="logcat-col-resizer"
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label={t("Resize column")}
+                    onPointerDown={(e) => startColResize(e, "level")}
+                    onDoubleClick={() => setColWidths((prev) => ({ ...prev, level: 54 }))}
+                  />
+                </span>
+                <span className="logcat-hcell">
+                  {t("Tag")}
+                  <span
+                    className="logcat-col-resizer"
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label={t("Resize column")}
+                    onPointerDown={(e) => startColResize(e, "tag")}
+                    onDoubleClick={() => setColWidths((prev) => ({ ...prev, tag: 116 }))}
+                  />
+                </span>
                 <span>{t("Message")}</span>
               </div>
 

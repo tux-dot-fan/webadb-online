@@ -3185,6 +3185,90 @@
   min-height: 36px;
 }
 
+.tk-scrcpy-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.tk-scrcpy-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--tk-border);
+  border-radius: 11px;
+  background: var(--tk-surface-solid);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.tk-tool-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tk-text-dim);
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.tk-tool-icon:hover {
+  background: var(--tk-hover, rgba(127, 127, 127, 0.12));
+  color: var(--tk-text);
+}
+
+.tk-tool-icon:focus-visible {
+  outline: 2px solid var(--tk-accent);
+  outline-offset: 1px;
+}
+
+.tk-tool-icon.is-active {
+  background: var(--tk-accent-soft, color-mix(in srgb, var(--tk-accent) 16%, transparent));
+  color: var(--tk-accent);
+}
+
+.tk-tool-icon:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tk-scrcpy-audio {
+  padding-right: 10px;
+  gap: 6px;
+}
+
+.tk-scrcpy-audio input[type="range"] {
+  width: 84px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--tk-accent);
+  cursor: pointer;
+}
+
+.tk-scrcpy-stage-size {
+  margin-left: auto;
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  color: var(--tk-text-faint);
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .tk-scrcpy-stage-size {
+    margin-left: 0;
+  }
+  .tk-scrcpy-audio input[type="range"] {
+    width: 64px;
+  }
+}
+
 .tk-scrcpy-note {
   font-size: 12px;
   color: var(--tk-text-dim);
