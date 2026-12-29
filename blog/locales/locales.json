@@ -23,5 +23,20 @@
     "id": "ru",
     "label": "Russian",
     "native": "Русский"
+  },
+  {
+    "id": "es",
+    "label": "Spanish",
+    "native": "Español"
+  },
+  {
+    "id": "pt-BR",
+    "label": "Portuguese (Brazil)",
+    "native": "Português (Brasil)"
+  },
+  {
+    "id": "de",
+    "label": "German",
+    "native": "Deutsch"
   }
 ]

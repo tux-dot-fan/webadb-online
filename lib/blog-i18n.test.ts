@@ -54,6 +54,9 @@ const LOCALES = [
   { id: "ja", label: "Japanese", native: "日本語" },
   { id: "ko", label: "Korean", native: "한국어" },
   { id: "ru", label: "Russian", native: "Русский" },
+  { id: "es", label: "Spanish", native: "Español" },
+  { id: "pt-BR", label: "Portuguese (Brazil)", native: "Português (Brasil)" },
+  { id: "de", label: "German", native: "Deutsch" },
 ];
 
 const DICT: Record<string, Record<string, string>> = {
@@ -86,6 +89,24 @@ const DICT: Record<string, Record<string, string>> = {
     Archives: "Архив",
     Language: "Язык",
     "Uninstall preinstalled apps": "Удалить предустановленные приложения",
+  },
+  es: {
+    Home: "Inicio",
+    Archives: "Archivos",
+    Language: "Idioma",
+    "Uninstall preinstalled apps": "Desinstalar apps preinstaladas",
+  },
+  "pt-BR": {
+    Home: "Início",
+    Archives: "Arquivos",
+    Language: "Idioma",
+    "Uninstall preinstalled apps": "Desinstalar apps pré-instalados",
+  },
+  de: {
+    Home: "Start",
+    Archives: "Archiv",
+    Language: "Sprache",
+    "Uninstall preinstalled apps": "Vorinstallierte Apps deinstallieren",
   },
 };
 

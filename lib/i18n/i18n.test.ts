@@ -169,7 +169,12 @@ ok(LOCALES.length >= 2, `at least two locales ship (${LOCALES.length})`);
 ok(isLocale("en"), '"en" is a known locale');
 ok(isLocale("zh-CN"), '"zh-CN" is a known locale');
 ok(isLocale("ja"), '"ja" is a known locale');
-ok(!isLocale("de"), '"de" is not a known locale');
+ok(isLocale("ko"), '"ko" is a known locale');
+ok(isLocale("ru"), '"ru" is a known locale');
+ok(isLocale("es"), '"es" is a known locale');
+ok(isLocale("pt-BR"), '"pt-BR" is a known locale');
+ok(isLocale("de"), '"de" is a known locale');
+ok(!isLocale("fr"), '"fr" is not a known locale');
 ok(!isLocale(42), "a non-string is not a locale");
 
 // The language switcher shows the native name, so it must be present.

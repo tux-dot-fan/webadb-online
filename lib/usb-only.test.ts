@@ -54,7 +54,7 @@ ok(
 const USB_KEY =
   "A {0} is required. Plug your phone into the computer and tap Connect above — webadb talks to your phone over USB only, there is no wireless connection.";
 ok(hero.includes(USB_KEY), "the landing page states the USB requirement");
-for (const loc of ["en", "zh-CN", "ja", "ko", "ru"]) {
+for (const loc of ["en", "zh-CN", "ja", "ko", "ru", "es", "pt-BR", "de"]) {
   const table = readFileSync(join(root, "lib", "i18n", "messages", `${loc}.ts`), "utf-8");
   ok(table.includes(USB_KEY), `the ${loc} table has the USB requirement`);
 }

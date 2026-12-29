@@ -16,6 +16,9 @@ import { zhCN } from "./zh-CN";
 import { ja } from "./ja";
 import { ko } from "./ko";
 import { ru } from "./ru";
+import { es } from "./es";
+import { ptBR } from "./pt-BR";
+import { de } from "./de";
 import type {
   BatteryMessages,
   CrashMessages,
@@ -32,6 +35,9 @@ export const TOOL_MESSAGES: Record<Locale, ToolsMessages> = {
   ja,
   ko,
   ru,
+  es,
+  "pt-BR": ptBR,
+  de,
 };
 
 /** The catalogue for a locale. */

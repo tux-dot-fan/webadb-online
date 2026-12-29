@@ -24,6 +24,9 @@ export const LOCALES = [
   { id: "ja", label: "Japanese", native: "日本語" },
   { id: "ko", label: "Korean", native: "한국어" },
   { id: "ru", label: "Russian", native: "Русский" },
+  { id: "es", label: "Spanish", native: "Español" },
+  { id: "pt-BR", label: "Portuguese (Brazil)", native: "Português (Brasil)" },
+  { id: "de", label: "German", native: "Deutsch" },
 ] as const;
 
 export type Locale = (typeof LOCALES)[number]["id"];
@@ -116,6 +119,9 @@ export function localeOgCode(locale: Locale): string {
     case "ja": return "ja_JP";
     case "ko": return "ko_KR";
     case "ru": return "ru_RU";
+    case "es": return "es_ES";
+    case "pt-BR": return "pt_BR";
+    case "de": return "de_DE";
     default: return "en_US";
   }
 }

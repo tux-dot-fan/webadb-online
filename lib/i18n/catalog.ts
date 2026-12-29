@@ -3,6 +3,9 @@ import { zhCN } from "@/lib/i18n/messages/zh-CN";
 import { ja } from "@/lib/i18n/messages/ja";
 import { ko } from "@/lib/i18n/messages/ko";
 import { ru } from "@/lib/i18n/messages/ru";
+import { es } from "@/lib/i18n/messages/es";
+import { ptBR } from "@/lib/i18n/messages/pt-BR";
+import { de } from "@/lib/i18n/messages/de";
 import type { Locale } from "@/lib/i18n/locales";
 
 /**
@@ -22,6 +25,9 @@ export const CATALOGS: Record<Locale, Record<string, string>> = {
   ja,
   ko,
   ru,
+  es,
+  "pt-BR": ptBR,
+  de,
 };
 
 /**

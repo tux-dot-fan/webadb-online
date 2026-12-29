@@ -16,6 +16,9 @@ import { NOTES as zhCN } from "@/lib/tools/notes/zh-CN";
 import { NOTES as ja } from "@/lib/tools/notes/ja";
 import { NOTES as ko } from "@/lib/tools/notes/ko";
 import { NOTES as ru } from "@/lib/tools/notes/ru";
+import { NOTES as es } from "@/lib/tools/notes/es";
+import { NOTES as ptBR } from "@/lib/tools/notes/pt-BR";
+import { NOTES as de } from "@/lib/tools/notes/de";
 import type { Locale } from "@/lib/i18n/locales";
 
 export const NOTES: Record<Locale, Record<string, string>> = {
@@ -24,6 +27,9 @@ export const NOTES: Record<Locale, Record<string, string>> = {
   ja,
   ko,
   ru,
+  es,
+  "pt-BR": ptBR,
+  de,
 };
 
 /** The note for a package in the given locale, or an empty string. */

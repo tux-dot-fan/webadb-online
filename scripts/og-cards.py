@@ -262,7 +262,7 @@ def read_catalogue(locale: str) -> tuple[dict, dict]:
 def main() -> int:
     os.makedirs(OUT, exist_ok=True)
     total = 0
-    for locale in ("en", "zh-CN", "ja", "ko", "ru"):
+    for locale in ("en", "zh-CN", "ja", "ko", "ru", "es", "pt-BR", "de"):
         names, summaries = read_catalogue(locale)
         for tool_id, mark in MARKS.items():
             name = names.get(tool_id)

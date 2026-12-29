@@ -517,7 +517,12 @@ for (const locale of LOCALES) {
   // The `command` fields are skipped entirely: they hold shell
   // commands, which are the same in every language by definition.
   const offenders: string[] = [];
+  // Spanish, Portuguese and German are written in Latin script, so a
+  // "stray English word" heuristic cannot apply to them.
+  const latinScript =
+    locale.id === "es" || locale.id === "pt-BR" || locale.id === "de";
   for (const [path, text] of entries) {
+    if (latinScript) continue;
     // Shell commands are the same in every language, and a placeholder
     // is an example value ("Pixel 6 Pro"), not a sentence. Neither is
     // prose that can be contaminated.
