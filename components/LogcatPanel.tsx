@@ -28,19 +28,20 @@ interface LogLine {
 type Level = LogLine["level"];
 
 interface Filters {
-  tag: string | null;
-  pid: string | null;
-  tid: string | null;
-  pkg: string | null;
-  /** Selected severities; empty means all. Multiple can be active at once. */
+  /** Selected values per facet; empty means no restriction. Multi-select. */
+  tags: string[];
+  pids: string[];
+  tids: string[];
+  pkgs: string[];
+  /** Selected severities; empty means all. Multi-select. */
   levels: Level[];
 }
 
 const EMPTY_FILTERS: Filters = {
-  tag: null,
-  pid: null,
-  tid: null,
-  pkg: null,
+  tags: [],
+  pids: [],
+  tids: [],
+  pkgs: [],
   levels: [],
 };
 
@@ -480,8 +481,9 @@ export function LogcatPanel({ session }: Props) {
     forceRender((n) => n + 1);
   }
 
-  async function start(): Promise<void> {
+  async function start(target: Mode = mode): Promise<void> {
     if (running || starting) return;
+    setMode(target);
     setError(null);
     setInfo(null);
     setSettingsOpen(false);
@@ -492,8 +494,8 @@ export function LogcatPanel({ session }: Props) {
     const extraArgs: string[] = [];
     // Live means "from now on": without -T the device replays its whole ring
     // buffer first, which looks like it is digging up old logs.
-    if (mode === "live") extraArgs.push("-T", "1");
-    if (mode === "history") extraArgs.push("-d", "-T", String(Math.max(1, historyLines)));
+    if (target === "live") extraArgs.push("-T", "1");
+    if (target === "history") extraArgs.push("-d", "-T", String(Math.max(1, historyLines)));
 
     try {
       const proc = await client.startLogcat([
@@ -534,7 +536,7 @@ export function LogcatPanel({ session }: Props) {
             setPaused(false);
             flushPending();
           }
-          if (mode === "history") {
+          if (target === "history") {
             setInfo(t("Captured {0} line(s) from device history.", { 0: linesRef.current.length }));
           }
         }
@@ -661,10 +663,12 @@ export function LogcatPanel({ session }: Props) {
     if (outRef.current) outRef.current.scrollTop = outRef.current.scrollHeight;
   }
 
-  function toggleFilter(key: "tag" | "pid" | "tid" | "pkg", value: string): void {
+  function toggleFilter(key: "tags" | "pids" | "tids" | "pkgs", value: string): void {
     setFilters((prev) => ({
       ...prev,
-      [key]: prev[key] === value ? null : value,
+      [key]: prev[key].includes(value)
+        ? prev[key].filter((item) => item !== value)
+        : [...prev[key], value],
     }));
   }
 
@@ -688,10 +692,10 @@ export function LogcatPanel({ session }: Props) {
     }
     const qLower = q.toLowerCase();
     return linesRef.current.filter((line) => {
-      if (filters.tag && line.tag !== filters.tag) return false;
-      if (filters.pid && line.pid !== filters.pid) return false;
-      if (filters.tid && line.tid !== filters.tid) return false;
-      if (filters.pkg && line.pkg !== filters.pkg) return false;
+      if (filters.tags.length > 0 && !filters.tags.includes(line.tag)) return false;
+      if (filters.pids.length > 0 && !filters.pids.includes(line.pid)) return false;
+      if (filters.tids.length > 0 && !filters.tids.includes(line.tid)) return false;
+      if (filters.pkgs.length > 0 && !filters.pkgs.includes(line.pkg)) return false;
       if (filters.levels.length > 0 && !filters.levels.includes(line.level)) return false;
       if (q) {
         if (re) {
@@ -718,10 +722,10 @@ export function LogcatPanel({ session }: Props) {
   }, [selectedId, selectedLine]);
 
   const activeFilterCount =
-    (filters.tag ? 1 : 0) +
-    (filters.pid ? 1 : 0) +
-    (filters.tid ? 1 : 0) +
-    (filters.pkg ? 1 : 0) +
+    (filters.tags.length > 0 ? 1 : 0) +
+    (filters.pids.length > 0 ? 1 : 0) +
+    (filters.tids.length > 0 ? 1 : 0) +
+    (filters.pkgs.length > 0 ? 1 : 0) +
     (filters.levels.length > 0 ? 1 : 0);
 
   const statusLabel = error
@@ -746,32 +750,29 @@ export function LogcatPanel({ session }: Props) {
         : "is-live"
       : "is-idle";
 
-  const startLabel =
-    mode === "history" ? t("Load history") : t("Start live");
-
   const activeChips: Array<{ key: string; label: string; clear: () => void }> = [];
-  if (filters.tag) {
+  for (const value of filters.tags) {
     activeChips.push({
-      key: "tag", label: `tag: ${filters.tag}`,
-      clear: () => setFilters((f) => ({ ...f, tag: null })),
+      key: `tag-${value}`, label: `tag: ${value}`,
+      clear: () => setFilters((f) => ({ ...f, tags: f.tags.filter((v) => v !== value) })),
     });
   }
-  if (filters.pid) {
+  for (const value of filters.pids) {
     activeChips.push({
-      key: "pid", label: `pid: ${filters.pid}`,
-      clear: () => setFilters((f) => ({ ...f, pid: null })),
+      key: `pid-${value}`, label: `pid: ${value}`,
+      clear: () => setFilters((f) => ({ ...f, pids: f.pids.filter((v) => v !== value) })),
     });
   }
-  if (filters.tid) {
+  for (const value of filters.tids) {
     activeChips.push({
-      key: "tid", label: `tid: ${filters.tid}`,
-      clear: () => setFilters((f) => ({ ...f, tid: null })),
+      key: `tid-${value}`, label: `tid: ${value}`,
+      clear: () => setFilters((f) => ({ ...f, tids: f.tids.filter((v) => v !== value) })),
     });
   }
-  if (filters.pkg) {
+  for (const value of filters.pkgs) {
     activeChips.push({
-      key: "pkg", label: filters.pkg,
-      clear: () => setFilters((f) => ({ ...f, pkg: null })),
+      key: `pkg-${value}`, label: value,
+      clear: () => setFilters((f) => ({ ...f, pkgs: f.pkgs.filter((v) => v !== value) })),
     });
   }
   for (const level of filters.levels) {
@@ -811,7 +812,7 @@ export function LogcatPanel({ session }: Props) {
                 key={m}
                 type="button"
                 className={"seg" + (mode === m ? " active" : "")}
-                onClick={() => !running && !starting && setMode(m)}
+                onClick={() => void start(m)}
                 disabled={running || starting}
                 title={
                   m === "live"
@@ -826,7 +827,7 @@ export function LogcatPanel({ session }: Props) {
             ))}
           </div>
 
-          {running ? (
+          {running && (
             <>
               <button type="button" onClick={togglePause}>
                 {paused ? t("▶ Resume") : t("⏸ Pause")}
@@ -835,15 +836,6 @@ export function LogcatPanel({ session }: Props) {
                 {t("■ Stop")}
               </button>
             </>
-          ) : (
-            <button
-              type="button"
-              className="primary"
-              onClick={() => void start()}
-              disabled={starting}
-            >
-              {starting ? t("Starting…") : startLabel}
-            </button>
           )}
 
           <button
@@ -1074,10 +1066,10 @@ export function LogcatPanel({ session }: Props) {
 
             {chipUniverse.total > 0 && (
               <>
-                <Facet title={t("Tags")} items={chipUniverse.tags} selected={filters.tag} onSelect={(v) => toggleFilter("tag", v)} />
-                <Facet title={t("Packages")} items={chipUniverse.pkgs} selected={filters.pkg} onSelect={(v) => toggleFilter("pkg", v)} />
-                <Facet title={t("Processes")} items={chipUniverse.pids} selected={filters.pid} prefix="pid" onSelect={(v) => toggleFilter("pid", v)} />
-                <Facet title={t("Threads")} items={chipUniverse.tids} selected={filters.tid} prefix="tid" onSelect={(v) => toggleFilter("tid", v)} />
+                <Facet title={t("Tags")} items={chipUniverse.tags} selected={filters.tags} onSelect={(v) => toggleFilter("tags", v)} />
+                <Facet title={t("Packages")} items={chipUniverse.pkgs} selected={filters.pkgs} onSelect={(v) => toggleFilter("pkgs", v)} />
+                <Facet title={t("Processes")} items={chipUniverse.pids} selected={filters.pids} prefix="pid" onSelect={(v) => toggleFilter("pids", v)} />
+                <Facet title={t("Threads")} items={chipUniverse.tids} selected={filters.tids} prefix="tid" onSelect={(v) => toggleFilter("tids", v)} />
               </>
             )}
             {chipUniverse.total === 0 && (
@@ -1127,7 +1119,7 @@ export function LogcatPanel({ session }: Props) {
               {linesRef.current.length === 0 && !running && !starting && (
                 <div className="logcat-empty">
                   <strong>{t("No log lines yet.")}</strong>
-                  <span>{t("Choose a capture mode and press Start.")}</span>
+                  <span>{t("Click Live or History above to start.")}</span>
                 </div>
               )}
               {linesRef.current.length === 0 && (running || starting) && (
@@ -1184,10 +1176,10 @@ export function LogcatPanel({ session }: Props) {
               onCopyRaw={() => void copyLineRaw(selectedLine)}
               onCopyMessage={() => void copyLineMessage(selectedLine)}
               onSave={() => saveLine(selectedLine)}
-              onFilterTag={selectedLine.tag ? () => toggleFilter("tag", selectedLine.tag) : undefined}
-              onFilterPkg={selectedLine.pkg ? () => toggleFilter("pkg", selectedLine.pkg) : undefined}
-              onFilterPid={selectedLine.pid ? () => toggleFilter("pid", selectedLine.pid) : undefined}
-              onFilterTid={selectedLine.tid ? () => toggleFilter("tid", selectedLine.tid) : undefined}
+              onFilterTag={selectedLine.tag ? () => toggleFilter("tags", selectedLine.tag) : undefined}
+              onFilterPkg={selectedLine.pkg ? () => toggleFilter("pkgs", selectedLine.pkg) : undefined}
+              onFilterPid={selectedLine.pid ? () => toggleFilter("pids", selectedLine.pid) : undefined}
+              onFilterTid={selectedLine.tid ? () => toggleFilter("tids", selectedLine.tid) : undefined}
             />
           )}
         </div>
@@ -1223,12 +1215,13 @@ function Facet({
 }: {
   title: string;
   items: FacetItem[];
-  selected: string | null;
+  selected: string[];
   prefix?: string;
   onSelect: (value: string) => void;
 }) {
-  const list = selected && !items.some((it) => it.value === selected)
-    ? [{ value: selected, count: 0 }, ...items]
+  const missing = selected.filter((value) => !items.some((it) => it.value === value));
+  const list = missing.length > 0
+    ? [...missing.map((value) => ({ value, count: 0 })), ...items]
     : items;
   if (list.length === 0) return null;
   return (
@@ -1236,7 +1229,7 @@ function Facet({
       <div className="logcat-facet-title">{title}</div>
       <div className="logcat-facet-list">
         {list.map((it) => {
-          const active = selected === it.value;
+          const active = selected.includes(it.value);
           return (
             <button
               key={it.value}
@@ -1244,6 +1237,7 @@ function Facet({
               className={"logcat-facet-item" + (active ? " active" : "")}
               onClick={() => onSelect(it.value)}
               aria-pressed={active}
+              aria-multiselectable="true"
               title={it.value}
             >
               <span className="logcat-facet-name">
