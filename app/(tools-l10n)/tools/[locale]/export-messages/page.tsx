@@ -6,10 +6,11 @@ import {
   exportToolMetadata,
 } from "@/components/tools/ExportToolPage";
 import { messagesFor } from "@/lib/tools/messages";
+import { TOOL_LOCALES } from "@/lib/tools/registry";
 import type { Locale } from "@/lib/i18n/locales";
 
 /** The locales this tree is built for. */
-const LOCALES: Locale[] = ["zh-CN", "ja"];
+const LOCALES: Locale[] = TOOL_LOCALES.filter((l) => l !== "en");
 
 export const dynamicParams = false;
 

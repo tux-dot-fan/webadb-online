@@ -119,6 +119,46 @@ const LATIN_ALLOWLIST = [
   "ID",
   "Google",
   "Play",
+  "Maps",
+  "DPI",
+  "WM",
+  "MOBA",
+  "fps",
+  "Mbps",
+  "ms",
+  "Honor",
+  "of",
+  "Kings",
+  "PUBG",
+  "Mobile",
+  "Genshin",
+  "RPG",
+  "Enter",
+  "DRM",
+  "scrcpy",
+  "PNG",
+  "RSA",
+  "FPS",
+  "TFT",
+  "QWERTY",
+  "ASDFGH",
+  "ZXCVB",
+  "Tab",
+  "Caps",
+  "Ctrl",
+  "Shift",
+  "Alt",
+  "Space",
+  "WASD",
+  "LMB",
+  "RMB",
+  "MMB",
+  "Xbox",
+  "PlayStation",
+  "Switch",
+  "Golden",
+  "Spatula",
+  "Honkai",
   // Longer tokens first: the check removes each allowlisted word from
   // the string in order, so "resetprop" has to go before "prop" or the
   // shorter word eats half of it.
@@ -345,12 +385,25 @@ for (const locale of LOCALES) {
         )
       : all;
 
-  // Hangul never belongs in the Chinese or Japanese files.
-  const hangul = entries.filter(([, text]) => /[\uac00-\ud7af]/.test(text));
-  ok(
-    hangul.length === 0,
-    `${locale.id} has no Korean text${hangul.length ? ` (${hangul[0][0]})` : ""}`,
-  );
+  // Hangul never belongs in the Chinese, Japanese or Russian files; Korean
+  // is the one locale where it is the expected script.
+  if (locale.id !== "ko") {
+    const hangul = entries.filter(([, text]) => /[\uac00-\ud7af]/.test(text));
+    ok(
+      hangul.length === 0,
+      `${locale.id} has no Korean text${hangul.length ? ` (${hangul[0][0]})` : ""}`,
+    );
+  }
+
+  // Cyrillic never belongs in the other translated files; Russian is where
+  // it is expected.
+  if (locale.id !== "ru") {
+    const cyrillic = entries.filter(([, text]) => /[\u0400-\u04ff]/.test(text));
+    ok(
+      cyrillic.length === 0,
+      `${locale.id} has no Russian text${cyrillic.length ? ` (${cyrillic[0][0]})` : ""}`,
+    );
+  }
 
   // A replacement character means the text was once corrupted.
   const broken = entries.filter(([, text]) => text.includes("\ufffd"));
@@ -470,6 +523,8 @@ for (const locale of LOCALES) {
     // prose that can be contaminated.
     if (path.endsWith(".command")) continue;
     if (path.endsWith(".placeholder")) continue;
+    // The example package id ("com.example.game") is a value, not prose.
+    if (path.endsWith(".gameAppPlaceholder")) continue;
     let probe = text;
     // Whole words only. A plain substring removal would take "ro" out
     // of "root" and leave "ot" behind, which then looked like a stray

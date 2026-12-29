@@ -81,7 +81,7 @@ export const TOOLS_INDEX_PATH = "/tools/";
  * Mirrors the app's locale registry (`lib/i18n/locales.ts`); the
  * registry test asserts the two never drift.
  */
-export const TOOL_LOCALES = ["en", "zh-CN", "ja"] as const;
+export const TOOL_LOCALES = ["en", "zh-CN", "ja", "ko", "ru"] as const;
 
 export type ToolLocale = (typeof TOOL_LOCALES)[number];
 

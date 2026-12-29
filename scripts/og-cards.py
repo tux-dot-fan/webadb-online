@@ -73,7 +73,12 @@ MARKS = {
 
 def has_cjk(text: str) -> bool:
     return any(
-        "㐀" <= ch <= "鿿" or "぀" <= ch <= "ヿ" or "＀" <= ch <= "￯"
+        "㐀" <= ch <= "鿿"
+        or "぀" <= ch <= "ヿ"
+        or "＀" <= ch <= "￯"
+        or "가" <= ch <= "힯"
+        or "ᄀ" <= ch <= "ᇿ"
+        or "Ѐ" <= ch <= "ӿ"
         for ch in text
     )
 
@@ -238,13 +243,13 @@ def read_catalogue(locale: str) -> tuple[dict, dict]:
 
     names: dict[str, str] = {}
     summaries: dict[str, str] = {}
-    block = re.search(r"tools: \{(.*?)\n    \},\n", source, re.S)
+    block = re.search(r'"?tools"?: \{(.*?)\n    \},\n', source, re.S)
     if not block:
         raise SystemExit(f"{path}: no tools block")
     text = block.group(1)
     for entry in re.finditer(
-        r'"([a-z0-9-]+)": \{\s*name: "((?:[^"\\]|\\.)*)",\s*summary:\s*'
-        r'"((?:[^"\\]|\\.)*)",\s*short:',
+        r'"([a-z0-9-]+)": \{\s*"?name"?:\s*"((?:[^"\\]|\\.)*)",\s*"?summary"?:\s*'
+        r'"((?:[^"\\]|\\.)*)",\s*"?short"?:',
         text,
         re.S,
     ):
@@ -257,7 +262,7 @@ def read_catalogue(locale: str) -> tuple[dict, dict]:
 def main() -> int:
     os.makedirs(OUT, exist_ok=True)
     total = 0
-    for locale in ("en", "zh-CN", "ja"):
+    for locale in ("en", "zh-CN", "ja", "ko", "ru"):
         names, summaries = read_catalogue(locale)
         for tool_id, mark in MARKS.items():
             name = names.get(tool_id)

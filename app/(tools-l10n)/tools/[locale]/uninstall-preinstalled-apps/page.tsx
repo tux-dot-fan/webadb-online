@@ -8,10 +8,11 @@ import {
 import { messagesFor } from "@/lib/tools/messages";
 import type { PackageTier } from "@/lib/tools/catalog";
 import type { ToolsMessages } from "@/lib/tools/messages";
+import { TOOL_LOCALES } from "@/lib/tools/registry";
 import type { Locale } from "@/lib/i18n/locales";
 
 /** The locales this tree is built for. */
-const LOCALES: Locale[] = ["zh-CN", "ja"];
+const LOCALES: Locale[] = TOOL_LOCALES.filter((l) => l !== "en");
 
 export const dynamicParams = false;
 

@@ -6,9 +6,10 @@ import {
   databaseViewerMetadata,
 } from "@/components/tools/DatabaseViewerPage";
 import { messagesFor } from "@/lib/tools/messages";
+import { TOOL_LOCALES } from "@/lib/tools/registry";
 import type { Locale } from "@/lib/i18n/locales";
 
-const LOCALES: Locale[] = ["zh-CN", "ja"];
+const LOCALES: Locale[] = TOOL_LOCALES.filter((l) => l !== "en");
 
 export const dynamicParams = false;
 

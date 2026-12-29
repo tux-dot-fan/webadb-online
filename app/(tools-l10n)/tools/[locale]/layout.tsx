@@ -7,7 +7,7 @@ import { ToolsShell } from "@/components/tools/ToolsShell";
 import { ToolsPageViewTracker } from "@/components/tools/ToolsPageViewTracker";
 import { ToolsFooter } from "@/components/tools/ToolsFooter";
 import { messagesFor } from "@/lib/tools/messages";
-import { localizedIndexPath } from "@/lib/tools/registry";
+import { localizedIndexPath, TOOL_LOCALES } from "@/lib/tools/registry";
 import type { Locale } from "@/lib/i18n/locales";
 import "@/app/tools.css";
 import "@/app/consent.css";
@@ -70,7 +70,9 @@ export default async function ToolsLocaleLayout({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  const lang = (locale === "zh-CN" || locale === "ja" ? locale : "en") as Locale;
+  const lang = ((TOOL_LOCALES as readonly string[]).includes(locale) && locale !== "en"
+    ? locale
+    : "en") as Locale;
   const messages = messagesFor(lang);
   return (
     <html lang={locale} data-locale={locale}>

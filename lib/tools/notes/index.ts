@@ -14,12 +14,16 @@
 import { NOTES as en } from "@/lib/tools/notes/en";
 import { NOTES as zhCN } from "@/lib/tools/notes/zh-CN";
 import { NOTES as ja } from "@/lib/tools/notes/ja";
+import { NOTES as ko } from "@/lib/tools/notes/ko";
+import { NOTES as ru } from "@/lib/tools/notes/ru";
 import type { Locale } from "@/lib/i18n/locales";
 
 export const NOTES: Record<Locale, Record<string, string>> = {
   en,
   "zh-CN": zhCN,
   ja,
+  ko,
+  ru,
 };
 
 /** The note for a package in the given locale, or an empty string. */

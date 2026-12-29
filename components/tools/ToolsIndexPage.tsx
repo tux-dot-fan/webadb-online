@@ -17,8 +17,10 @@ import {
   TOOL_CATEGORY_ORDER,
   localizedIndexPath,
   localizedToolPath,
+  TOOL_LOCALES,
 } from "@/lib/tools/registry";
 import type { Locale } from "@/lib/i18n/locales";
+import { localeOgCode } from "@/lib/i18n/locales";
 
 const SITE_URL = "https://webadb.online";
 
@@ -27,7 +29,7 @@ export function toolsIndexMetadata(
   messages: ToolsMessages,
 ): Metadata {
   const canonical = localizedIndexPath(locale);
-  const others = (["en", "zh-CN", "ja"] as const).filter((l) => l !== locale);
+  const others = TOOL_LOCALES.filter((l) => l !== locale);
   return {
     // `absolute` so the title never picks up the layout's
     // "%s · WebADB Tools" template a second time.
@@ -50,7 +52,7 @@ export function toolsIndexMetadata(
       images: [
         { url: "/og-image.png", width: 1200, height: 630, alt: "WebADB Tools" },
       ],
-      locale: locale === "en" ? "en_US" : locale === "ja" ? "ja_JP" : "zh_CN",
+      locale: localeOgCode(locale),
     },
     twitter: {
       card: "summary_large_image",

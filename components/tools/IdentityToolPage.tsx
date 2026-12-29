@@ -23,8 +23,11 @@ import {
 import { IdentityEditor } from "@/components/tools/IdentityEditor";
 import { interpolate, type ToolsMessages } from "@/lib/tools/messages";
 import { howToJsonLd } from "@/lib/tools/howto";
-import { TOOLS } from "@/lib/tools/registry";
+import { TOOLS,
+  TOOL_LOCALES,
+} from "@/lib/tools/registry";
 import type { Locale } from "@/lib/i18n/locales";
+import { localeOgCode } from "@/lib/i18n/locales";
 import { RelatedTools } from "@/components/tools/RelatedTools";
 
 const SITE_URL = "https://webadb.online";
@@ -53,7 +56,7 @@ export function identityToolMetadata(
 ): Metadata {
   const tool = TOOLS.find((t) => t.id === TOOL_ID) ?? TOOLS[0];
   const canonical = localePath(locale, tool.id);
-  const others = (["en", "zh-CN", "ja"] as const).filter((l) => l !== locale);
+  const others = TOOL_LOCALES.filter((l) => l !== locale);
 
   return {
     title: { absolute: `${messages.identity.metaTitle} · WebADB Tools` },
@@ -83,7 +86,7 @@ export function identityToolMetadata(
           alt: messages.identity.metaTitle,
         },
       ],
-      locale: locale === "en" ? "en_US" : locale === "ja" ? "ja_JP" : "zh_CN",
+      locale: localeOgCode(locale),
     },
     twitter: {
       card: "summary_large_image",

@@ -22,6 +22,8 @@ export const LOCALES = [
   { id: "en", label: "English", native: "English" },
   { id: "zh-CN", label: "Chinese (Simplified)", native: "简体中文" },
   { id: "ja", label: "Japanese", native: "日本語" },
+  { id: "ko", label: "Korean", native: "한국어" },
+  { id: "ru", label: "Russian", native: "Русский" },
 ] as const;
 
 export type Locale = (typeof LOCALES)[number]["id"];
@@ -105,4 +107,15 @@ export function applyLocale(locale: Locale, persist = true): void {
 /** The native (endonym) name of a locale, for the language switcher. */
 export function localeNativeName(locale: Locale): string {
   return LOCALES.find((l) => l.id === locale)?.native ?? locale;
+}
+
+/** Open Graph locale code ("en_US" style) for a site locale. */
+export function localeOgCode(locale: Locale): string {
+  switch (locale) {
+    case "zh-CN": return "zh_CN";
+    case "ja": return "ja_JP";
+    case "ko": return "ko_KR";
+    case "ru": return "ru_RU";
+    default: return "en_US";
+  }
 }

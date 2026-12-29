@@ -52,6 +52,8 @@ const LOCALES = [
   { id: "en", label: "English", native: "English" },
   { id: "zh-CN", label: "Chinese (Simplified)", native: "简体中文" },
   { id: "ja", label: "Japanese", native: "日本語" },
+  { id: "ko", label: "Korean", native: "한국어" },
+  { id: "ru", label: "Russian", native: "Русский" },
 ];
 
 const DICT: Record<string, Record<string, string>> = {
@@ -72,6 +74,18 @@ const DICT: Record<string, Record<string, string>> = {
     Archives: "アーカイブ",
     Language: "言語",
     "Uninstall preinstalled apps": "プリインストールアプリを除去",
+  },
+  ko: {
+    Home: "홈",
+    Archives: "아카이브",
+    Language: "언어",
+    "Uninstall preinstalled apps": "사전 설치된 앱 제거",
+  },
+  ru: {
+    Home: "Главная",
+    Archives: "Архив",
+    Language: "Язык",
+    "Uninstall preinstalled apps": "Удалить предустановленные приложения",
   },
 };
 
