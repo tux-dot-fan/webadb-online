@@ -6836,8 +6836,8 @@ button.danger:hover {
   gap: 2px;
   padding: 2px;
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: color-mix(in srgb, var(--bg-elev) 80%, transparent);
+  border: 1px solid var(--border);
 }
 .screencast-icon-btn {
   display: inline-flex;
@@ -6849,13 +6849,13 @@ button.danger:hover {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--text-dim);
   cursor: pointer;
   transition: background 120ms ease, color 120ms ease;
 }
 .screencast-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
+  background: var(--bg-elev);
+  color: var(--text);
 }
 .screencast-icon-btn[aria-pressed="true"] {
   background: var(--accent);
@@ -9380,15 +9380,68 @@ button.danger:hover {
   flex-shrink: 0;
   cursor: help;
 }
-.screencast-overflow-btn {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.06);
-  flex-shrink: 0;
-}
 .screencast-drawer-backdrop {
   position: fixed;
   inset: 0;
   z-index: 9500;
+}
+/* Theme-aware colours: the titlebar/topbar and drawer follow light/dark
+ * mode, unlike the dark legacy toolbar they came from. */
+.screencast-titlebar-mount .screencast-btn-pick,
+.screencast-titlebar-mount .screencast-btn-mode,
+.screencast-drawer .screencast-btn-pick,
+.screencast-drawer .screencast-btn-mode {
+  background: var(--bg-elev);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.screencast-titlebar-mount .screencast-btn-pick:hover:not(:disabled),
+.screencast-titlebar-mount .screencast-btn-mode:hover:not(:disabled),
+.screencast-drawer .screencast-btn-pick:hover:not(:disabled),
+.screencast-drawer .screencast-btn-mode:hover:not(:disabled) {
+  background: var(--bg-elev-2);
+  color: var(--text);
+}
+.screencast-titlebar-mount .screencast-quality,
+.screencast-drawer .screencast-quality {
+  color: var(--text-dim);
+}
+.screencast-titlebar-mount .screencast-quality select,
+.screencast-drawer .screencast-quality select {
+  background: var(--bg-elev);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.screencast-titlebar-mount .screencast-quality select:hover,
+.screencast-drawer .screencast-quality select:hover {
+  background: var(--bg-elev-2);
+}
+.screencast-titlebar-mount .screencast-quality select option,
+.screencast-drawer .screencast-quality select option {
+  background: var(--bg-elev);
+  color: var(--text);
+}
+.screencast-titlebar-mount .screencast-stats,
+.screencast-drawer .screencast-stats {
+  color: var(--text-dim);
+  background: var(--bg-elev);
+}
+.screencast-titlebar-mount .screencast-error,
+.screencast-drawer .screencast-error {
+  color: #dc2626;
+}
+.screencast-overflow-btn {
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.screencast-overflow-btn:hover {
+  color: var(--text);
+  background: var(--bg-elev-2);
+}
+.screencast-error-badge {
+  background: color-mix(in srgb, #dc2626 16%, transparent);
+  color: #dc2626;
 }
 .screencast-drawer {
   position: fixed;
