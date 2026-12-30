@@ -39,6 +39,7 @@ import { useRootMode } from "@/lib/use-root-mode";
 import { SplitHandle, useSplitWidth } from "@/components/SplitHandle";
 import { ContextMenu, type ContextMenuItem } from "@/components/ContextMenu";
 import { ShellEditorDialog } from "@/components/ShellEditorDialog";
+import { AiCommandDialog } from "@/components/AiCommandDialog";
 import { BenchmarksSection } from "@/components/BenchmarksSection";
 import {
   DEFAULT_COMMANDS, loadSavedCommands, newCommandId, saveSavedCommands,
@@ -68,6 +69,8 @@ export interface ShellPanelHandle {
   toggleSidebar(): void;
   /** Open the terminal colour-scheme picker dialog. */
   openColorSchemePicker(): void;
+  /** Open the natural-language AI command dialog. */
+  openAiDialog(): void;
 }
 
 interface Props {
@@ -226,6 +229,7 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
     // window-level extras (font size, theme, restart).
     const [termMenu, setTermMenu] = useState<{ x: number; y: number } | null>(null);
     const [schemePickerOpen, setSchemePickerOpen] = useState(false);
+    const [aiOpen, setAiOpen] = useState(false);
     const [fontSize, setFontSize] = useState(TERMINAL_BASE_FONT_SIZE);
     const [colorScheme, setColorScheme] = useState<TerminalSchemeId>(() =>
       loadTerminalScheme(),
@@ -317,6 +321,9 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
       },
       openColorSchemePicker() {
         setSchemePickerOpen(true);
+      },
+      openAiDialog() {
+        setAiOpen(true);
       },
     }), []);
 
@@ -541,6 +548,12 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
           onSelect: () => void pasteClipboard(),
         },
         {
+          icon: "✨",
+          label: t("Ask AI…"),
+          hint: "⌘/Ctrl+Shift+K",
+          onSelect: () => setAiOpen(true),
+        },
+        {
           icon: "⨯",
           label: "Select All",
           onSelect: () => {
@@ -611,7 +624,19 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
     }
 
     return (
-      <section className="panel shell-panel">
+      <section
+        className="panel shell-panel"
+        onKeyDown={(e) => {
+          if (
+            (e.metaKey || e.ctrlKey) &&
+            e.shiftKey &&
+            e.key.toLowerCase() === "k"
+          ) {
+            e.preventDefault();
+            setAiOpen(true);
+          }
+        }}
+      >
         {/*
           We intentionally do NOT render the previous shell-panel-head
           (StatusBadge + « Hide / » Sidebar toggle). The connection
@@ -729,6 +754,20 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
             </div>
           </div>,
           document.body,
+        )}
+        {aiOpen && (
+          <AiCommandDialog
+            onClose={() => setAiOpen(false)}
+            onRun={(cmd) => {
+              const writer = writerRef.current;
+              if (writer) {
+                const text = cmd.replace(/\r?\n/g, "\r") + "\r";
+                writer.write(new TextEncoder().encode(text)).catch(() => {});
+              }
+              setAiOpen(false);
+              termRef.current?.focus();
+            }}
+          />
         )}
       </section>
     );

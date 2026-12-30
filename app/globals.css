@@ -9733,3 +9733,129 @@ button.danger:hover {
   font-family: var(--mono);
   font-size: 10.5px;
 }
+/* ── Terminal AI command dialog ────────────────────────────────────────── */
+.ai-cmd-window {
+  width: min(660px, calc(100vw - 32px));
+  max-height: min(88vh, 780px);
+  display: flex;
+  flex-direction: column;
+}
+.ai-cmd-body {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  min-height: 0;
+}
+.ai-cmd-label {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.ai-cmd-prompt {
+  width: 100%;
+  resize: vertical;
+  min-height: 58px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 11px;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  outline: none;
+}
+.ai-cmd-prompt:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.ai-cmd-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ai-cmd-actions-spacer {
+  flex: 1 1 auto;
+}
+.ai-cmd-settings-toggle.active {
+  background: var(--bg-elev-2);
+}
+.ai-cmd-settings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px 10px;
+  padding: 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+}
+.ai-cmd-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.ai-cmd-field:first-child,
+.ai-cmd-field:nth-child(2),
+.ai-cmd-field:nth-child(4) {
+  grid-column: 1 / -1;
+}
+.ai-cmd-field select,
+.ai-cmd-field input {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.ai-cmd-field select:focus,
+.ai-cmd-field input:focus {
+  border-color: var(--accent);
+}
+.ai-cmd-settings .ai-cmd-hint {
+  grid-column: 1 / -1;
+}
+.ai-cmd-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+.ai-cmd-error {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--danger, #c01c28) 45%, transparent);
+  background: color-mix(in srgb, var(--danger, #c01c28) 10%, transparent);
+  color: var(--danger, #c01c28);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.ai-cmd-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ai-cmd-result-head {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.ai-cmd-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ai-cmd-foot .ai-cmd-hint {
+  flex: 1 1 200px;
+  min-width: 0;
+}

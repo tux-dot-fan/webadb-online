@@ -1251,6 +1251,24 @@ function DesktopWindow({
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
+              shellRef.current?.openAiDialog();
+            }}
+            title={t("AI command (⌘/Ctrl+Shift+K)")}
+            aria-label={t("AI command")}
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3.5 13.8 8l4.5 1.8-4.5 1.8L12 16l-1.8-4.4L5.7 9.8 10.2 8 12 3.5Z" />
+              <path d="M18.5 14.5 19.4 17l2.5.9-2.5.9-.9 2.5-.9-2.5-2.5-.9 2.5-.9.9-2.5Z" />
+            </svg>
+          </button>
+        )}
+        {isShell && (
+          <button
+            type="button"
+            className="window-title-action"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
               shellRef.current?.openColorSchemePicker();
             }}
             title={t("Color Scheme")}
