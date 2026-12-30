@@ -10557,3 +10557,35 @@ button.danger:hover {
   flex-shrink: 0;
   font-size: 11px;
 }
+.account-send-code {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.account-send-code:hover:not(:disabled) {
+  background: var(--bg-elev-2);
+}
+.account-send-code:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.account-dialog select,
+.admin-page select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px 10px;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  width: 100%;
+}
+.admin-page select:focus {
+  border-color: var(--accent);
+}

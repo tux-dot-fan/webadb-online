@@ -861,4 +861,9 @@ export const es: Record<string, string> = {
   "optional": "opcional",
   "or": "o",
   "Sign out": "Cerrar sesión",
+  "Could not send verification code.": "No se pudo enviar el código de verificación.",
+  "Resend code": "Reenviar código",
+  "Resend in {0}s": "Reenviar en {0}s",
+  "Send code": "Enviar código",
+  "Verification code": "Código de verificación",
 };

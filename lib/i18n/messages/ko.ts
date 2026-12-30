@@ -861,4 +861,9 @@ export const ko: Record<string, string> = {
   "optional": "선택",
   "or": "또는",
   "Sign out": "로그아웃",
+  "Could not send verification code.": "인증 코드를 보낼 수 없습니다.",
+  "Resend code": "코드 다시 보내기",
+  "Resend in {0}s": "{0}초 후 재전송",
+  "Send code": "코드 보내기",
+  "Verification code": "인증 코드",
 };

@@ -861,4 +861,9 @@ export const ptBR: Record<string, string> = {
   "optional": "opcional",
   "or": "ou",
   "Sign out": "Sair",
+  "Could not send verification code.": "Não foi possível enviar o código de verificação.",
+  "Resend code": "Reenviar código",
+  "Resend in {0}s": "Reenviar em {0}s",
+  "Send code": "Enviar código",
+  "Verification code": "Código de verificação",
 };

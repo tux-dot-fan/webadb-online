@@ -861,4 +861,9 @@ export const ru: Record<string, string> = {
   "optional": "необязательно",
   "or": "или",
   "Sign out": "Выйти",
+  "Could not send verification code.": "Не удалось отправить код подтверждения.",
+  "Resend code": "Отправить код повторно",
+  "Resend in {0}s": "Повторно через {0} с",
+  "Send code": "Отправить код",
+  "Verification code": "Код подтверждения",
 };

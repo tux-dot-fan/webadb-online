@@ -50,6 +50,10 @@ export function AccountMenu() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const [sendingCode, setSendingCode] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [googleClientId, setGoogleClientId] = useState("");
@@ -82,9 +86,45 @@ export function AccountMenu() {
     return () => document.removeEventListener("mousedown", onDown);
   }, [menuOpen]);
 
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldown((v) => (v <= 1 ? 0 : v - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldown]);
+
+  const sendCode = async () => {
+    if (sendingCode || cooldown > 0) return;
+    setSendingCode(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/auth/send-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; resendAfter?: number };
+      if (!res.ok || !data.ok) {
+        setError(data.error || t("Could not send verification code."));
+        return;
+      }
+      setCodeSent(true);
+      setCode("");
+      setCooldown(Number(data.resendAfter) || 60);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSendingCode(false);
+    }
+  };
+
   const openDialog = (nextMode: "login" | "register" = "login") => {
     setMode(nextMode);
     setError(null);
+    setCode("");
+    setCodeSent(false);
+    setCooldown(0);
     setOpen(true);
   };
 
@@ -163,7 +203,7 @@ export function AccountMenu() {
         body: JSON.stringify({
           email: email.trim(),
           password,
-          ...(mode === "register" ? { name: name.trim() } : {}),
+          ...(mode === "register" ? { name: name.trim(), code: code.trim() } : {}),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { user?: AccountUser; error?: string };
@@ -174,6 +214,8 @@ export function AccountMenu() {
       setUser(data.user);
       setOpen(false);
       setPassword("");
+      setCode("");
+      setCodeSent(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -250,7 +292,7 @@ export function AccountMenu() {
                     role="tab"
                     aria-selected={mode === "login"}
                     className={mode === "login" ? "account-tab active" : "account-tab"}
-                    onClick={() => { setMode("login"); setError(null); }}
+                    onClick={() => { setMode("login"); setError(null); setCode(""); setCodeSent(false); }}
                   >
                     {t("Sign in")}
                   </button>
@@ -259,7 +301,7 @@ export function AccountMenu() {
                     role="tab"
                     aria-selected={mode === "register"}
                     className={mode === "register" ? "account-tab active" : "account-tab"}
-                    onClick={() => { setMode("register"); setError(null); }}
+                    onClick={() => { setMode("register"); setError(null); setCode(""); setCodeSent(false); }}
                   >
                     {t("Register")}
                   </button>
@@ -289,7 +331,13 @@ export function AccountMenu() {
                   <input
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (mode === "register") {
+                        setCodeSent(false);
+                        setCode("");
+                      }
+                    }}
                     autoComplete="email"
                     placeholder="you@example.com"
                   />
@@ -308,9 +356,49 @@ export function AccountMenu() {
                   />
                 </label>
 
+                {mode === "register" && (
+                  <>
+                    <button
+                      type="button"
+                      className="account-send-code"
+                      disabled={sendingCode || cooldown > 0 || !email.trim() || !password}
+                      onClick={() => void sendCode()}
+                    >
+                      {sendingCode
+                        ? t("Sending…")
+                        : cooldown > 0
+                          ? t("Resend in {0}s", { 0: cooldown })
+                          : codeSent
+                            ? t("Resend code")
+                            : t("Send code")}
+                    </button>
+                    {codeSent && (
+                      <label className="ai-cmd-field">
+                        <span>{t("Verification code")}</span>
+                        <input
+                          value={code}
+                          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          placeholder="6-digit code"
+                          maxLength={6}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") void submitEmail();
+                          }}
+                        />
+                      </label>
+                    )}
+                  </>
+                )}
+
                 {error && <div className="ai-cmd-error" role="alert">{error}</div>}
 
-                <button type="button" className="primary account-submit" disabled={busy || !email.trim() || !password} onClick={() => void submitEmail()}>
+                <button
+                  type="button"
+                  className="primary account-submit"
+                  disabled={busy || !email.trim() || !password || (mode === "register" && (!codeSent || code.trim().length !== 6))}
+                  onClick={() => void submitEmail()}
+                >
                   {busy ? t("Please wait…") : mode === "register" ? t("Create account") : t("Sign in")}
                 </button>
               </div>

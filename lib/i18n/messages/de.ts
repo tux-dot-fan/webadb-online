@@ -861,4 +861,9 @@ export const de: Record<string, string> = {
   "optional": "optional",
   "or": "oder",
   "Sign out": "Abmelden",
+  "Could not send verification code.": "Bestätigungscode konnte nicht gesendet werden.",
+  "Resend code": "Code erneut senden",
+  "Resend in {0}s": "Erneut senden in {0}s",
+  "Send code": "Code senden",
+  "Verification code": "Bestätigungscode",
 };

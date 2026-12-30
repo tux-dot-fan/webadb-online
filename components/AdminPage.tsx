@@ -22,6 +22,19 @@ interface AdminConfig {
   checkoutUrl: string;
   topupSecret: string;
   googleClientId: string;
+  emailProvider: string;
+  sesSecretId: string;
+  sesSecretKey: string;
+  sesRegion: string;
+  sesEndpoint: string;
+  sesFromEmail: string;
+  sesFromName: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpUser: string;
+  smtpPass: string;
+  smtpFrom: string;
+  smtpFromName: string;
 }
 
 const EMPTY_CONFIG: AdminConfig = {
@@ -36,6 +49,19 @@ const EMPTY_CONFIG: AdminConfig = {
   checkoutUrl: "",
   topupSecret: "",
   googleClientId: "",
+  emailProvider: "",
+  sesSecretId: "",
+  sesSecretKey: "",
+  sesRegion: "ap-guangzhou",
+  sesEndpoint: "https://ses.tencentcloudapi.com",
+  sesFromEmail: "",
+  sesFromName: "WebADB",
+  smtpHost: "smtp.exmail.qq.com",
+  smtpPort: 465,
+  smtpUser: "",
+  smtpPass: "",
+  smtpFrom: "",
+  smtpFromName: "WebADB",
 };
 
 interface BackendStatus {
@@ -381,6 +407,90 @@ export function AdminPage() {
         <p className="ai-cmd-hint">
           Authorized JavaScript origin: <code>{typeof window !== "undefined" ? window.location.origin : "https://webadb.online"}</code>
         </p>
+      </div>
+
+      <div className="admin-section">
+        <h4>Email delivery (registration codes)</h4>
+        <label className="ai-cmd-field">
+          <span>Provider</span>
+          <select
+            value={config.emailProvider}
+            onChange={(e) => setConfig({ ...config, emailProvider: e.target.value })}
+          >
+            <option value="">Auto-detect</option>
+            <option value="tencent-ses">Tencent Cloud SES (recommended)</option>
+            <option value="smtp">Tencent Exmail / QQ Mail SMTP</option>
+          </select>
+        </label>
+        {config.emailProvider !== "smtp" && (
+          <>
+            <label className="ai-cmd-field">
+              <span>Tencent SES SecretId</span>
+              <input value={config.sesSecretId} spellCheck={false} onChange={(e) => setConfig({ ...config, sesSecretId: e.target.value })} />
+            </label>
+            <label className="ai-cmd-field">
+              <span>Tencent SES SecretKey</span>
+              <input type="password" value={config.sesSecretKey} autoComplete="new-password" onChange={(e) => setConfig({ ...config, sesSecretKey: e.target.value })} />
+            </label>
+            <div className="admin-grid">
+              <label className="ai-cmd-field">
+                <span>Region</span>
+                <input value={config.sesRegion} onChange={(e) => setConfig({ ...config, sesRegion: e.target.value })} />
+              </label>
+              <label className="ai-cmd-field">
+                <span>Endpoint</span>
+                <input value={config.sesEndpoint} onChange={(e) => setConfig({ ...config, sesEndpoint: e.target.value })} />
+              </label>
+            </div>
+            <div className="admin-grid">
+              <label className="ai-cmd-field">
+                <span>Sender email</span>
+                <input value={config.sesFromEmail} placeholder="noreply@yourdomain.com" onChange={(e) => setConfig({ ...config, sesFromEmail: e.target.value })} />
+              </label>
+              <label className="ai-cmd-field">
+                <span>Sender name</span>
+                <input value={config.sesFromName} onChange={(e) => setConfig({ ...config, sesFromName: e.target.value })} />
+              </label>
+            </div>
+          </>
+        )}
+        {config.emailProvider !== "tencent-ses" && (
+          <>
+            <div className="admin-grid">
+              <label className="ai-cmd-field">
+                <span>SMTP host</span>
+                <input value={config.smtpHost} placeholder="smtp.exmail.qq.com" onChange={(e) => setConfig({ ...config, smtpHost: e.target.value })} />
+              </label>
+              <label className="ai-cmd-field">
+                <span>SMTP port</span>
+                <input type="number" value={config.smtpPort} onChange={(e) => setConfig({ ...config, smtpPort: Number(e.target.value) || 465 })} />
+              </label>
+            </div>
+            <div className="admin-grid">
+              <label className="ai-cmd-field">
+                <span>SMTP user</span>
+                <input value={config.smtpUser} placeholder="noreply@yourdomain.com" onChange={(e) => setConfig({ ...config, smtpUser: e.target.value })} />
+              </label>
+              <label className="ai-cmd-field">
+                <span>SMTP authorization code</span>
+                <input type="password" value={config.smtpPass} autoComplete="new-password" onChange={(e) => setConfig({ ...config, smtpPass: e.target.value })} />
+              </label>
+            </div>
+            <div className="admin-grid">
+              <label className="ai-cmd-field">
+                <span>From email</span>
+                <input value={config.smtpFrom} placeholder="noreply@yourdomain.com" onChange={(e) => setConfig({ ...config, smtpFrom: e.target.value })} />
+              </label>
+              <label className="ai-cmd-field">
+                <span>From name</span>
+                <input value={config.smtpFromName} onChange={(e) => setConfig({ ...config, smtpFromName: e.target.value })} />
+              </label>
+            </div>
+            <p className="ai-cmd-hint">
+              Use port 465 (implicit TLS). For Tencent Exmail use the SMTP authorization code, not your login password.
+            </p>
+          </>
+        )}
       </div>
 
       <div className="admin-section">

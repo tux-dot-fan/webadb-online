@@ -997,4 +997,9 @@ export const ja: Record<string, string> = {
   "optional": "任意",
   "or": "または",
   "Sign out": "サインアウト",
+  "Could not send verification code.": "確認コードを送信できませんでした。",
+  "Resend code": "コードを再送信",
+  "Resend in {0}s": "{0}秒後に再送信",
+  "Send code": "コードを送信",
+  "Verification code": "確認コード",
 };

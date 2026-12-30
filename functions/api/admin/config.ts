@@ -29,6 +29,19 @@ async function readConfig(env: any): Promise<any> {
     stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET || "",
     checkoutUrl: "",
     topupSecret: env.AGENT_TOPUP_SECRET || "",
+    emailProvider: "",
+    sesSecretId: "",
+    sesSecretKey: "",
+    sesRegion: "ap-guangzhou",
+    sesEndpoint: "https://ses.tencentcloudapi.com",
+    sesFromEmail: "",
+    sesFromName: "WebADB",
+    smtpHost: "smtp.exmail.qq.com",
+    smtpPort: 465,
+    smtpUser: "",
+    smtpPass: "",
+    smtpFrom: "",
+    smtpFromName: "WebADB",
   };
   try {
     const raw = await env.AGENT_KV.get("admin:config");
@@ -40,8 +53,10 @@ async function readConfig(env: any): Promise<any> {
 const STRING_KEYS = [
   "upstreamUrl", "upstreamApiKey", "model", "stripeSecretKey", "stripePriceId",
   "stripeWebhookSecret", "checkoutUrl", "topupSecret", "googleClientId",
+  "emailProvider", "sesSecretId", "sesSecretKey", "sesRegion", "sesEndpoint",
+  "sesFromEmail", "sesFromName", "smtpHost", "smtpUser", "smtpPass", "smtpFrom", "smtpFromName",
 ];
-const NUMBER_KEYS = ["freeCredits", "creditsPerPurchase"];
+const NUMBER_KEYS = ["freeCredits", "creditsPerPurchase", "smtpPort"];
 
 export const onRequestGet = async (context: any): Promise<Response> => {
   const { request, env } = context;

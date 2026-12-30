@@ -983,4 +983,9 @@ export const zhCN: Record<string, string> = {
   "optional": "可选",
   "or": "或",
   "Sign out": "退出登录",
+  "Could not send verification code.": "验证码发送失败。",
+  "Resend code": "重新发送验证码",
+  "Resend in {0}s": "{0} 秒后重发",
+  "Send code": "发送验证码",
+  "Verification code": "验证码",
 };
