@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
+import android.os.Looper;
 import android.util.Base64;
 
 import java.io.ByteArrayOutputStream;
@@ -54,10 +55,6 @@ public final class AppIndex {
             return this;
         }
 
-        @Override
-        public Context createPackageContext(String packageName, int flags) {
-            return this;
-        }
     }
 
     private static Context createShellContext() throws Exception {
@@ -142,11 +139,11 @@ public final class AppIndex {
         }
     }
 
-    private static void printIcon(PackageManager pm, String pkg) {
+    private static String renderIconBase64(PackageManager pm, String pkg) {
         try {
             ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
             Drawable drawable = pm.getApplicationIcon(ai);
-            if (drawable == null) return;
+            if (drawable == null) return null;
             int size = 96;
             Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bitmap);
@@ -155,18 +152,40 @@ public final class AppIndex {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
             bitmap.recycle();
-            System.out.println(Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP));
-        } catch (Throwable ignored) {
+            return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+        } catch (Throwable t) {
+            System.err.println("AppIndex icon error for " + pkg + ": " + t);
+            return null;
+        }
+    }
+
+    private static void printIcons(PackageManager pm, String[] pkgs) {
+        for (String pkg : pkgs) {
+            String png = renderIconBase64(pm, pkg);
+            if (png != null) {
+                System.out.println("I\t" + b64(pkg) + "\t" + png);
+            }
         }
     }
 
     public static void main(String[] args) {
         try {
+            // ActivityThread/Resources construct Handlers on this thread.
+            if (Looper.myLooper() == null) Looper.prepareMainLooper();
             Context context = createShellContext();
             PackageManager pm = context.getPackageManager();
             String mode = args.length > 0 ? args[0] : "meta";
             if ("icon".equals(mode)) {
-                if (args.length > 1) printIcon(pm, args[1]);
+                if (args.length > 1) {
+                    String png = renderIconBase64(pm, args[1]);
+                    if (png != null) System.out.println(png);
+                }
+            } else if ("icons".equals(mode)) {
+                if (args.length > 1) {
+                    String[] pkgs = new String[args.length - 1];
+                    System.arraycopy(args, 1, pkgs, 0, pkgs.length);
+                    printIcons(pm, pkgs);
+                }
             } else {
                 printMeta(pm);
             }

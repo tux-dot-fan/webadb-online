@@ -143,6 +143,53 @@ function acquireIconSlot(): Promise<() => void> {
   });
 }
 
+// Icons resolved by the on-device PackageManager helper are requested in
+// short bursts: visible rows mount together, and one helper invocation can
+// return all of them. A per-row app_process call would add ~0.5–1s each.
+const helperIconCache = new Map<string, Uint8Array | null>();
+const helperIconWaiters = new Map<
+  string,
+  Array<(bytes: Uint8Array | null) => void>
+>();
+let helperIconTimer: ReturnType<typeof setTimeout> | null = null;
+const HELPER_ICON_BATCH = 24;
+
+function fetchHelperIcon(packageName: string): Promise<Uint8Array | null> {
+  if (helperIconCache.has(packageName)) {
+    return Promise.resolve(helperIconCache.get(packageName) ?? null);
+  }
+  return new Promise((resolve) => {
+    const list = helperIconWaiters.get(packageName) ?? [];
+    list.push(resolve);
+    helperIconWaiters.set(packageName, list);
+    if (helperIconTimer !== null) return;
+    helperIconTimer = setTimeout(() => {
+      helperIconTimer = null;
+      void flushHelperIcons();
+    }, 30);
+  });
+}
+
+async function flushHelperIcons() {
+  const all = [...helperIconWaiters.entries()];
+  helperIconWaiters.clear();
+  for (let offset = 0; offset < all.length; offset += HELPER_ICON_BATCH) {
+    const chunk = all.slice(offset, offset + HELPER_ICON_BATCH);
+    const names = chunk.map(([pkg]) => pkg);
+    let results: Record<string, Uint8Array> = {};
+    try {
+      results = await getAdbClient().getPackageIconsFromAppIndex(names);
+    } catch {
+      results = {};
+    }
+    for (const [pkg, waiters] of chunk) {
+      const bytes = results[pkg] ?? null;
+      helperIconCache.set(pkg, bytes);
+      for (const resolve of waiters) resolve(bytes);
+    }
+  }
+}
+
 function fetchIcon(packageName: string, apkPath: string): Promise<Uint8Array | null> {
   const key = `${packageName}|${apkPath}`;
   let p = iconFetchCache.get(key);
@@ -151,7 +198,7 @@ function fetchIcon(packageName: string, apkPath: string): Promise<Uint8Array | n
       .then(async (release) => {
         try {
           // Preferred: PackageManager helper — resolves adaptive icons too.
-          const viaHelper = await getAdbClient().getPackageIconFromAppIndex(packageName);
+          const viaHelper = await fetchHelperIcon(packageName);
           if (viaHelper) return viaHelper;
           return await getAdbClient().getPackageIcon(apkPath);
         } catch (err) {

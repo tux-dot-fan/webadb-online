@@ -12,6 +12,6 @@ Protocol:
 - `icon <package>` → one line of base64 PNG (empty when unavailable)
 
 Build with `./build.sh`; output is copied to
-`public/app-index/webadb-appindex-v1.dex`. Bump the `v1` filename (here and in
+`public/app-index/webadb-appindex-v2.dex`. Bump the `v1` filename (here and in
 `lib/adb-client.ts`) whenever the protocol or dex changes, because the helper is
-cached on the device at `/data/local/tmp/webadb-appindex-v1.dex`.
+cached on the device at `/data/local/tmp/webadb-appindex-v2.dex`.

@@ -209,8 +209,8 @@ export async function pushFileToDevice(
 }
 
 /** On-device app catalog helper; served from public/ and pushed over ADB. */
-const APP_INDEX_HELPER_URL = "/app-index/webadb-appindex-v1.dex";
-const APP_INDEX_HELPER_PATH = "/data/local/tmp/webadb-appindex-v1.dex";
+const APP_INDEX_HELPER_URL = "/app-index/webadb-appindex-v2.dex";
+const APP_INDEX_HELPER_PATH = "/data/local/tmp/webadb-appindex-v2.dex";
 
 export class AdbClient {
   private manager: AdbDaemonWebUsbDeviceManager | null = null;
@@ -643,25 +643,43 @@ export class AdbClient {
   }
 
   /**
-   * Resolve the launcher icon (adaptive icons included) through the
-   * on-device PackageManager helper. Returns null when the helper is
-   * unavailable so callers can fall back to APK unzip extraction.
+   * Resolve launcher icons (adaptive icons included) for a batch of
+   * packages in one app_process invocation. Batching matters: starting
+   * the helper costs ~0.5–1s per call, so fetching one icon per process
+   * makes a 30-row list appear empty for many seconds.
+   *
+   * Returns package → PNG bytes; packages with no icon are omitted so
+   * callers can fall back to APK unzip extraction.
    */
-  async getPackageIconFromAppIndex(packageName: string): Promise<Uint8Array | null> {
-    if (!/^[A-Za-z0-9_.]+$/.test(packageName)) return null;
+  async getPackageIconsFromAppIndex(
+    packageNames: string[],
+  ): Promise<Record<string, Uint8Array>> {
+    const valid = [...new Set(packageNames.filter((p) => /^[A-Za-z0-9_.]+$/.test(p)))];
+    const result: Record<string, Uint8Array> = {};
+    if (valid.length === 0) return result;
     try {
-      const out = await this.runAppIndex(["icon", packageName]);
-      for (const line of out.split("\n")) {
-        const trimmed = line.trim();
-        if (trimmed.length < 16 || !/^[A-Za-z0-9+/=]+$/.test(trimmed)) continue;
-        const bytes = base64ToBytes(trimmed);
-        if (bytes && isRasterImage(bytes)) return bytes;
+      const out = await this.runAppIndex(["icons", ...valid]);
+      for (const raw of out.split("\n")) {
+        const line = raw.trim();
+        if (!line.startsWith("I\t")) continue;
+        const p = line.split("\t");
+        if (p.length < 3) continue;
+        const pkg = base64ToUtf8(p[1]);
+        if (!pkg) continue;
+        const bytes = base64ToBytes(p[2]);
+        if (bytes && isRasterImage(bytes)) result[pkg] = bytes;
       }
     } catch (err) {
       // eslint-disable-next-line no-console
-      console.warn(`[AppIndex] icon failed for ${packageName}`, err);
+      console.warn("[AppIndex] icons failed", err);
     }
-    return null;
+    return result;
+  }
+
+  /** Single-package convenience wrapper around the batch helper. */
+  async getPackageIconFromAppIndex(packageName: string): Promise<Uint8Array | null> {
+    const res = await this.getPackageIconsFromAppIndex([packageName]);
+    return res[packageName] ?? null;
   }
 
   /**

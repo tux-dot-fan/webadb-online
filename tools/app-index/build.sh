@@ -10,5 +10,5 @@ rm -rf build && mkdir -p build
 javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -d build AppIndex.java
 "$D8" --min-api 24 --lib "$ANDROID_JAR" --output build build/com/webadb/*.class
 mkdir -p ../../public/app-index
-cp build/classes.dex ../../public/app-index/webadb-appindex-v1.dex
-echo "wrote public/app-index/webadb-appindex-v1.dex ($(wc -c < ../../public/app-index/webadb-appindex-v1.dex) bytes)"
+cp build/classes.dex ../../public/app-index/webadb-appindex-v2.dex
+echo "wrote public/app-index/webadb-appindex-v2.dex ($(wc -c < ../../public/app-index/webadb-appindex-v2.dex) bytes)"
