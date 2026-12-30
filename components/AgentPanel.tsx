@@ -15,6 +15,7 @@ import type { AppProps } from "@/lib/app-registry";
 import { ShellPanel, type ShellPanelHandle } from "@/components/ShellPanel";
 import { ScreencastPanel } from "@/components/ScreencastPanel";
 import { useI18n } from "@/lib/i18n/provider";
+import { agentApiUrl } from "@/lib/agent-api";
 import {
   CUSTOM_PROVIDER_PREFIX,
   DEFAULT_SHELL_AI_CONFIG,
@@ -85,7 +86,7 @@ export function AgentPanel({ session }: AppProps) {
   const refreshCredits = useCallback(async () => {
     if (!clientId || useOwnKey) return;
     try {
-      const res = await fetch(`/api/agent/credits?clientId=${encodeURIComponent(clientId)}`);
+      const res = await fetch(agentApiUrl(`/api/agent/credits?clientId=${encodeURIComponent(clientId)}`));
       if (!res.ok) {
         setCredits(null);
         return;
@@ -201,7 +202,7 @@ export function AgentPanel({ session }: AppProps) {
     setBuyLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/agent/checkout", {
+      const res = await fetch(agentApiUrl("/api/agent/checkout"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clientId }),

@@ -13,6 +13,7 @@ import {
   isCustomProviderId,
   type ShellAiConfig,
 } from "@/lib/shell-ai";
+import { agentApiUrl } from "@/lib/agent-api";
 
 export type AgentRole = "user" | "assistant" | "tool";
 
@@ -61,7 +62,7 @@ export class AgentError extends Error {
   }
 }
 
-const HOSTED_ENDPOINT = "/api/agent";
+const HOSTED_ENDPOINT = agentApiUrl("/api/agent");
 
 export function getAgentClientId(): string {
   if (typeof localStorage === "undefined") return "";
