@@ -93,7 +93,6 @@ export interface AppDefinition {
 
 import { ShellPanel }        from "@/components/ShellPanel";
 import { AgentPanel }        from "@/components/AgentPanel";
-import { AdminPanel }        from "@/components/AdminPanel";
 import { FileManagerPanel }  from "@/components/FileManagerPanel";
 import { AppManagerPanel }   from "@/components/AppManagerPanel";
 import { SystemMonitorPanel } from "@/components/SystemMonitorPanel";
@@ -142,27 +141,6 @@ export const REGISTERED_APPS: AppDefinition[] = [
     alwaysEnabled: true,
     isOverlay: true,
     description: "Search across apps, files, and shell commands (⌘K).",
-  },
-  {
-    id: "admin",
-    title: "Admin",
-    icon: (
-      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={{ display: "block" }}>
-        <rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#3b4252" />
-        <rect x="6" y="10.5" width="12" height="8.5" rx="2" fill="#eceff4" />
-        <path d="M8.5 10.5V8.2a3.5 3.5 0 0 1 7 0v2.3" fill="none" stroke="#eceff4" strokeWidth="1.8" strokeLinecap="round" />
-        <circle cx="12" cy="14.2" r="1.3" fill="#3b4252" />
-        <path d="M12 15.2v1.6" stroke="#3b4252" strokeWidth="1.4" strokeLinecap="round" />
-      </svg>
-    ),
-    Component: AdminPanel,
-    defaultSize: { width: 560, height: 720 },
-    showInDock: true,
-    launchOnStartup: false,
-    allowMultipleWindows: false,
-    requiresSession: false,
-    alwaysEnabled: true,
-    description: "Bind the hosted Agent model API key, credits and payment settings without the Cloudflare dashboard.",
   },
   {
     id: "agent",

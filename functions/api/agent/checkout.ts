@@ -1,10 +1,17 @@
-/**
- * POST /api/agent/checkout  { clientId }
- * Creates a Stripe Checkout session (or returns AGENT_CHECKOUT_URL).
- * Env: STRIPE_SECRET_KEY, STRIPE_PRICE_ID, AGENT_CHECKOUT_URL (fallback)
- */
+/** POST /api/agent/checkout { clientId } → Stripe Checkout session or external URL. */
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+
+async function loadConfig(env: any): Promise<any> {
+  const cfg: any = {};
+  if (env.AGENT_KV) {
+    try {
+      const raw = await env.AGENT_KV.get("admin:config");
+      if (raw) Object.assign(cfg, JSON.parse(raw));
+    } catch {}
+  }
+  return cfg;
+}
 
 export const onRequestPost = async (context: any): Promise<Response> => {
   const { request, env } = context;
@@ -16,21 +23,22 @@ export const onRequestPost = async (context: any): Promise<Response> => {
   }
   const clientId = typeof body.clientId === "string" ? body.clientId.trim() : "";
   if (!clientId) return json({ error: { code: "NO_CLIENT", message: "Missing clientId." } }, 400);
+  const cfg = await loadConfig(env);
 
-  if (env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID) {
+  if (cfg.stripeSecretKey && cfg.stripePriceId) {
     const origin = new URL(request.url).origin;
     const params = new URLSearchParams();
     params.set("mode", "payment");
     params.set("success_url", `${origin}/?agentCredits=success`);
     params.set("cancel_url", `${origin}/`);
-    params.set("line_items[0][price]", env.STRIPE_PRICE_ID);
+    params.set("line_items[0][price]", cfg.stripePriceId);
     params.set("line_items[0][quantity]", "1");
     params.set("client_reference_id", clientId);
     params.set("metadata[clientId]", clientId);
     const stripeRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+        Authorization: `Bearer ${cfg.stripeSecretKey}`,
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body: params.toString(),
@@ -45,13 +53,10 @@ export const onRequestPost = async (context: any): Promise<Response> => {
     return json({ url: data.url, provider: "stripe" });
   }
 
-  if (env.AGENT_CHECKOUT_URL) {
-    const url = new URL(env.AGENT_CHECKOUT_URL);
+  if (cfg.checkoutUrl) {
+    const url = new URL(cfg.checkoutUrl);
     url.searchParams.set("client_reference_id", clientId);
     return json({ url: url.toString(), provider: "external" });
   }
-  return json(
-    { error: { code: "NOT_CONFIGURED", message: "Payments are not configured yet." } },
-    503,
-  );
+  return json({ error: { code: "NOT_CONFIGURED", message: "Payments are not configured yet." } }, 503);
 };
