@@ -29,6 +29,7 @@ import { useRootMode } from "@/lib/use-root-mode";
 import { getAdbClient } from "@/lib/adb-client";
 import { useI18n } from "@/lib/i18n/provider";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { AccountMenu } from "@/components/AccountMenu";
 
 interface TopBarProps {
   /** When non-null, shown as the middle title (focused app). */
@@ -427,6 +428,7 @@ export function TopBar({
             className="topbar-window-actions"
             id="topbar-window-actions-slot"
           />
+          <AccountMenu />
           <LanguageSwitcher />
           {windowControls?.isMaximized && (
             <div className="topbar-window-controls" aria-label={t("Window controls")}>

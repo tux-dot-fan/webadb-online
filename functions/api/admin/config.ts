@@ -39,7 +39,7 @@ async function readConfig(env: any): Promise<any> {
 
 const STRING_KEYS = [
   "upstreamUrl", "upstreamApiKey", "model", "stripeSecretKey", "stripePriceId",
-  "stripeWebhookSecret", "checkoutUrl", "topupSecret",
+  "stripeWebhookSecret", "checkoutUrl", "topupSecret", "googleClientId",
 ];
 const NUMBER_KEYS = ["freeCredits", "creditsPerPurchase"];
 

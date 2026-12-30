@@ -21,6 +21,7 @@ interface AdminConfig {
   stripeWebhookSecret: string;
   checkoutUrl: string;
   topupSecret: string;
+  googleClientId: string;
 }
 
 const EMPTY_CONFIG: AdminConfig = {
@@ -34,6 +35,7 @@ const EMPTY_CONFIG: AdminConfig = {
   stripeWebhookSecret: "",
   checkoutUrl: "",
   topupSecret: "",
+  googleClientId: "",
 };
 
 interface BackendStatus {
@@ -76,6 +78,25 @@ export function AdminPage() {
   const [setupToken2, setSetupToken2] = useState("");
   const [topupClient, setTopupClient] = useState("");
   const [topupAmount, setTopupAmount] = useState("100");
+  const [userStats, setUserStats] = useState<{
+    totalUsers: number;
+    googleUsers: number;
+    emailUsers: number;
+    totalLogins: number;
+    active7d: number;
+    new7d: number;
+  } | null>(null);
+  const [users, setUsers] = useState<Array<{ id: string; email: string; name: string; provider: string; createdAt: string; lastLoginAt: string; loginCount: number }>>([]);
+
+  const fetchUserStats = async (authToken: string) => {
+    try {
+      const res = await fetch("/api/admin/stats", { headers: { Authorization: `Bearer ${authToken}` }, cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { stats?: typeof userStats; users?: typeof users };
+      if (data.stats) setUserStats(data.stats);
+      if (Array.isArray(data.users)) setUsers(data.users);
+    } catch {}
+  };
 
   const loadStatus = async (): Promise<BackendStatus> => {
     const res = await fetch("/api/admin/status", { cache: "no-store" });
@@ -109,6 +130,7 @@ export function AdminPage() {
       setAuthed(true);
       saveToken(authToken);
       setAuthError(null);
+      void fetchUserStats(authToken);
     } catch (e) {
       setError(`Backend is unreachable: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -346,6 +368,22 @@ export function AdminPage() {
       </div>
 
       <div className="admin-section">
+        <h4>Google login</h4>
+        <label className="ai-cmd-field">
+          <span>Google OAuth Client ID</span>
+          <input
+            value={config.googleClientId}
+            spellCheck={false}
+            placeholder="1234567890-xxxxxxxx.apps.googleusercontent.com"
+            onChange={(e) => setConfig({ ...config, googleClientId: e.target.value })}
+          />
+        </label>
+        <p className="ai-cmd-hint">
+          Authorized JavaScript origin: <code>{typeof window !== "undefined" ? window.location.origin : "https://webadb.online"}</code>
+        </p>
+      </div>
+
+      <div className="admin-section">
         <h4>Credits</h4>
         <div className="admin-grid">
           <label className="ai-cmd-field">
@@ -403,6 +441,43 @@ export function AdminPage() {
         >
           Sign out
         </button>
+      </div>
+
+      <div className="admin-section">
+        <h4>Users</h4>
+        {!userStats ? (
+          <p className="ai-cmd-hint">Loading user statistics…</p>
+        ) : (
+          <>
+            <div className="admin-grid admin-stats-grid">
+              <div className="admin-stat"><strong>{userStats.totalUsers}</strong><span>Total users</span></div>
+              <div className="admin-stat"><strong>{userStats.googleUsers}</strong><span>Google</span></div>
+              <div className="admin-stat"><strong>{userStats.emailUsers}</strong><span>Email</span></div>
+              <div className="admin-stat"><strong>{userStats.totalLogins}</strong><span>Total logins</span></div>
+              <div className="admin-stat"><strong>{userStats.active7d}</strong><span>Active 7 days</span></div>
+              <div className="admin-stat"><strong>{userStats.new7d}</strong><span>New 7 days</span></div>
+            </div>
+            <div className="admin-users">
+              {users.length === 0 ? (
+                <p className="ai-cmd-hint">No users yet.</p>
+              ) : (
+                users.map((u) => (
+                  <div key={u.id} className="admin-user-row">
+                    <div>
+                      <strong>{u.name || u.email || "—"}</strong>
+                      <span>{u.email}</span>
+                    </div>
+                    <div className="admin-user-meta">
+                      <span>{u.provider}</span>
+                      <span>{u.loginCount || 0} logins</span>
+                      <span>{u.createdAt ? u.createdAt.slice(0, 10) : ""}</span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       <div className="admin-section">
