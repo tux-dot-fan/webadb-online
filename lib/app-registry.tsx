@@ -143,34 +143,6 @@ export const REGISTERED_APPS: AppDefinition[] = [
     description: "Search across apps, files, and shell commands (⌘K).",
   },
   {
-    id: "agent",
-    title: "Agent",
-    icon: (
-      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={{ display: "block" }}>
-        <defs>
-          <linearGradient id="agent-icon-bg" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#5b8def" />
-            <stop offset="1" stopColor="#3867d6" />
-          </linearGradient>
-        </defs>
-        <rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="url(#agent-icon-bg)" />
-        <path d="M12 4.2v2.1" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
-        <circle cx="12" cy="3.9" r="1.1" fill="#fff" />
-        <rect x="5.5" y="6.6" width="13" height="10.2" rx="3.2" fill="#fff" fillOpacity="0.95" />
-        <circle cx="9.2" cy="11.1" r="1.35" fill="#274b9f" />
-        <circle cx="14.8" cy="11.1" r="1.35" fill="#274b9f" />
-        <path d="M9.4 14.1h5.2" stroke="#274b9f" strokeWidth="1.25" strokeLinecap="round" />
-        <path d="M5.5 10.3H4.2M18.5 10.3h1.3M8.7 17.1l-.7 1.6M15.3 17.1l.7 1.6" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
-      </svg>
-    ),
-    Component: AgentPanel,
-    defaultSize: { width: 1220, height: 760 },
-    showInDock: true,
-    launchOnStartup: false,
-    allowMultipleWindows: false,
-    description: "AI agent that can run shell commands, take screenshots, and watch the live device screen.",
-  },
-  {
     id: "shell",
     title: "Terminal",
     // gnome-terminal-style: dark rounded square with `>_` glyph.
@@ -412,6 +384,34 @@ export const REGISTERED_APPS: AppDefinition[] = [
     allowMultipleWindows: false,
     description:
       "Read and write the device clipboard. Two-way bridge with the browser's clipboard.",
+  },
+  {
+    id: "agent",
+    title: "Agent",
+    icon: (
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" style={{ display: "block" }}>
+        <defs>
+          <linearGradient id="agent-icon-bg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#5b8def" />
+            <stop offset="1" stopColor="#3867d6" />
+          </linearGradient>
+        </defs>
+        <rect x="1" y="1" width="22" height="22" rx="5.5" fill="url(#agent-icon-bg)" />
+        <path d="M12 3.3v1.9" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
+        <circle cx="12" cy="3" r="1.25" fill="#fff" />
+        <rect x="3.7" y="5.2" width="16.6" height="13" rx="4" fill="#fff" fillOpacity="0.96" />
+        <circle cx="8.2" cy="10.6" r="1.8" fill="#274b9f" />
+        <circle cx="15.8" cy="10.6" r="1.8" fill="#274b9f" />
+        <path d="M8.6 14.6h6.8" stroke="#274b9f" strokeWidth="1.55" strokeLinecap="round" />
+        <path d="M3.7 10.2H2.1M20.3 10.2h1.6M7.6 18.2l-.9 2M16.4 18.2l.9 2" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    ),
+    Component: AgentPanel,
+    defaultSize: { width: 1220, height: 760 },
+    showInDock: true,
+    launchOnStartup: false,
+    allowMultipleWindows: false,
+    description: "AI agent that can run shell commands, take screenshots, and watch the live device screen.",
   },
   {
     id: "settings",
