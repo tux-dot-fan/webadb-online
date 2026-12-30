@@ -95,12 +95,18 @@ export interface ShellPanelHandle {
   openColorSchemePicker(): void;
   /** Open the natural-language AI command dialog. */
   openAiDialog(): void;
+  /** Run a command in this shell and resolve with the captured output (Agent tool). */
+  executeCommand(command: string): Promise<string>;
+  /** Capture the current device screen as a PNG data URL (Agent tool). */
+  captureScreenshot(): Promise<string>;
 }
 
 interface Props {
   session: AdbSession;
   /** Shell command to run immediately after the PTY starts (e.g. "cd /sdcard"). */
   initialCommand?: string;
+  /** Embedded in the Agent app: no command sidebar. */
+  hideSidebar?: boolean;
 }
 
 // ── xterm handle (kept opaque to the rest of the file) ─────────────────────
@@ -197,7 +203,7 @@ export const ShellPanel = forwardRef<ShellPanelHandle, Props>(
 // Implementation detail: split out so we can keep `forwardRef`'s signature
 // without polluting the render with extra wrappers.
 const PanelInner = forwardRef<ShellPanelHandle, Props>(
-  function PanelInner({ session, initialCommand }, ref) {
+  function PanelInner({ session, initialCommand, hideSidebar }, ref) {
   const { t } = useI18n();
     const containerRef = useRef<HTMLDivElement>(null);
     const handleRef = useRef<TermHandle | null>(null);
@@ -349,6 +355,41 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
       },
       openAiDialog() {
         setAiOpen(true);
+      },
+      executeCommand(command: string) {
+        return new Promise<string>((resolve) => {
+          const writer = writerRef.current;
+          if (!writer) {
+            resolve("Error: the terminal is not running.");
+            return;
+          }
+          const prev = aiCaptureRef.current;
+          if (prev?.timer != null) window.clearTimeout(prev.timer);
+          aiCaptureRef.current = {
+            command,
+            chunks: [],
+            decoder: new TextDecoder(),
+            onOutput: resolve,
+            timer: null,
+          };
+          const text = command.replace(/\r?\n/g, "\r") + "\r";
+          writer.write(new TextEncoder().encode(text)).catch((e) => {
+            const capture = aiCaptureRef.current;
+            if (capture?.timer != null) window.clearTimeout(capture.timer);
+            aiCaptureRef.current = null;
+            resolve(`Error: could not write to the terminal: ${e instanceof Error ? e.message : String(e)}`);
+          });
+          termRef.current?.focus();
+        });
+      },
+      async captureScreenshot() {
+        const bytes = await getAdbClient().captureScreenshot();
+        let binary = "";
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+        }
+        return `data:image/png;base64,${btoa(binary)}`;
       },
     }), []);
 
@@ -699,10 +740,10 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
           the titlebar down.
         */}
         <div
-          className={`shell-panel-body${sidebarOpen ? "" : " sidebar-closed"}`}
-          style={sidebarOpen ? ({ "--shell-split-w": `${split.width}px` } as React.CSSProperties) : undefined}
+          className={`shell-panel-body${sidebarOpen && !hideSidebar ? "" : " sidebar-closed"}`}
+          style={sidebarOpen && !hideSidebar ? ({ "--shell-split-w": `${split.width}px` } as React.CSSProperties) : undefined}
         >
-          {sidebarOpen && (
+          {sidebarOpen && !hideSidebar && (
             <TerminalSidebar
               sidebarRef={sidebarRef}
               session={session}
@@ -721,7 +762,7 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
             className="xterm-container panel-fill"
             onContextMenu={openTerminalMenu}
           />
-          {sidebarOpen && (
+          {sidebarOpen && !hideSidebar && (
             <SplitHandle
               anchorRef={sidebarRef}
               onDragStart={split.onDragStart}

@@ -115,7 +115,7 @@ const SCRCPY_STEPS: ScrcpyProgressKind[] = [
   "playing",
 ];
 
-export function ScreencastPanel({ session }: AppProps) {
+export function ScreencastPanel({ session, embedded }: AppProps & { embedded?: boolean }) {
   const { t } = useI18n();
   const panelRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -830,6 +830,7 @@ export function ScreencastPanel({ session }: AppProps) {
     activeMode === "scrcpy" ? SCRCPY_STEPS : LEGACY_STEPS;
 
   const chrome = useWindowChrome();
+  const chromeEnabled = embedded ? null : chrome;
   const [titlebarTarget, setTitlebarTarget] = useState<HTMLElement | null>(null);
   const [compactToolbar, setCompactToolbar] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -848,16 +849,16 @@ export function ScreencastPanel({ session }: AppProps) {
   } | null>(null);
 
   useEffect(() => {
-    if (!chrome) {
+    if (!chromeEnabled) {
       setTitlebarTarget(null);
       return;
     }
     const id =
-      chrome.maximized && chrome.focused
+      chromeEnabled.maximized && chromeEnabled.focused
         ? "topbar-window-actions-slot"
-        : `window-titlebar-actions-${chrome.windowId}`;
+        : `window-titlebar-actions-${chromeEnabled.windowId}`;
     setTitlebarTarget(document.getElementById(id));
-  }, [chrome, chrome?.windowId, chrome?.focused, chrome?.maximized]);
+  }, [chromeEnabled, chromeEnabled?.windowId, chromeEnabled?.focused, chromeEnabled?.maximized]);
 
   useLayoutEffect(() => {
     const mount = titlebarMountRef.current;
@@ -1318,7 +1319,7 @@ export function ScreencastPanel({ session }: AppProps) {
       ref={panelRef}
       className={`screencast-panel${isImmersive ? " is-immersive" : ""}`}
     >
-      {chrome ? (
+      {chromeEnabled ? (
         titlebarTarget
           ? createPortal(titlebarMount, titlebarTarget)
           : null

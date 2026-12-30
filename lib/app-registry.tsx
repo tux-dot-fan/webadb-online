@@ -92,6 +92,7 @@ export interface AppDefinition {
 // ── Built-in registration ────────────────────────────────────────────────────
 
 import { ShellPanel }        from "@/components/ShellPanel";
+import { AgentPanel }        from "@/components/AgentPanel";
 import { FileManagerPanel }  from "@/components/FileManagerPanel";
 import { AppManagerPanel }   from "@/components/AppManagerPanel";
 import { SystemMonitorPanel } from "@/components/SystemMonitorPanel";
@@ -140,6 +141,34 @@ export const REGISTERED_APPS: AppDefinition[] = [
     alwaysEnabled: true,
     isOverlay: true,
     description: "Search across apps, files, and shell commands (⌘K).",
+  },
+  {
+    id: "agent",
+    title: "Agent",
+    icon: (
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={{ display: "block" }}>
+        <defs>
+          <linearGradient id="agent-icon-bg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#5b8def" />
+            <stop offset="1" stopColor="#3867d6" />
+          </linearGradient>
+        </defs>
+        <rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="url(#agent-icon-bg)" />
+        <path d="M12 4.2v2.1" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
+        <circle cx="12" cy="3.9" r="1.1" fill="#fff" />
+        <rect x="5.5" y="6.6" width="13" height="10.2" rx="3.2" fill="#fff" fillOpacity="0.95" />
+        <circle cx="9.2" cy="11.1" r="1.35" fill="#274b9f" />
+        <circle cx="14.8" cy="11.1" r="1.35" fill="#274b9f" />
+        <path d="M9.4 14.1h5.2" stroke="#274b9f" strokeWidth="1.25" strokeLinecap="round" />
+        <path d="M5.5 10.3H4.2M18.5 10.3h1.3M8.7 17.1l-.7 1.6M15.3 17.1l.7 1.6" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    ),
+    Component: AgentPanel,
+    defaultSize: { width: 1220, height: 760 },
+    showInDock: true,
+    launchOnStartup: false,
+    allowMultipleWindows: false,
+    description: "AI agent that can run shell commands, take screenshots, and watch the live device screen.",
   },
   {
     id: "shell",
