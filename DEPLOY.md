@@ -98,3 +98,30 @@ npx wrangler pages dev ./out
 
 This runs a local Pages emulator with `_headers` and `_redirects` applied —
 useful for testing header changes without redeploying.
+
+## Hosted Agent backend
+
+The Agent app's default hosted model and credits live in Cloudflare Pages Functions under `functions/api/agent*.ts` (deployed automatically with the Pages site). Configure these in **Cloudflare Pages → Settings → Variables and Secrets / Bindings**:
+
+| Name | Kind | Purpose |
+| --- | --- | --- |
+| `AGENT_KV` | KV namespace binding | stores `credits:<clientId>` |
+| `AGENT_UPSTREAM_URL` | secret | OpenAI-compatible `/chat/completions` URL (must support tools + vision) |
+| `AGENT_UPSTREAM_API_KEY` | secret | upstream model key |
+| `AGENT_MODEL` | plain var | model name, e.g. `gpt-4o-mini` / `gemini-2.5-flash` |
+| `AGENT_FREE_CREDITS` | plain var | default `3` |
+| `STRIPE_SECRET_KEY` | secret | Stripe checkout session creation |
+| `STRIPE_PRICE_ID` | plain var | Stripe Price ID for one credit pack |
+| `STRIPE_WEBHOOK_SECRET` | secret | Stripe webhook signature verification |
+| `AGENT_CREDITS_PER_PURCHASE` | plain var | credits added after a paid checkout, default `100` |
+| `AGENT_TOPUP_SECRET` | secret | optional manual top-up endpoint `POST /api/agent/topup` |
+
+Stripe webhook URL: `https://webadb.online/api/agent/webhook` (event `checkout.session.completed`).
+Without Stripe, set `AGENT_CHECKOUT_URL` to an external payment link; credits then need manual `/api/agent/topup`.
+
+Endpoints:
+- `POST /api/agent` — hosted model proxy; header `X-Agent-Client-Id`; body `{charge, messages, tools}`; returns upstream response + `X-Agent-Credits`.
+- `GET /api/agent/credits?clientId=...` — current balance.
+- `POST /api/agent/checkout` — `{clientId}` → `{url}`.
+- `POST /api/agent/webhook` — Stripe.
+- `POST /api/agent/topup` — `{clientId, credits}` + `X-Topup-Secret`.
