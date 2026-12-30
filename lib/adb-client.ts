@@ -463,12 +463,14 @@ export class AdbClient {
       out = await spawnText(s.adb, [
         "sh",
         "-c",
-        "echo UID=$(id -u 2>/dev/null); " +
-          "echo DBG=$(getprop ro.debuggable 2>/dev/null); " +
-          "echo TYPE=$(getprop ro.build.type 2>/dev/null); " +
-          // Existence only — running `su -c id` would put a permission
-          // prompt on the phone just to answer a menu question.
-          "echo SU=$(command -v su 2>/dev/null)",
+        escapeArg(
+          "echo UID=$(id -u 2>/dev/null); " +
+            "echo DBG=$(getprop ro.debuggable 2>/dev/null); " +
+            "echo TYPE=$(getprop ro.build.type 2>/dev/null); " +
+            // Existence only — running `su -c id` would put a permission
+            // prompt on the phone just to answer a menu question.
+            "echo SU=$(command -v su 2>/dev/null)",
+        ),
       ]);
     } catch {
       return {
@@ -603,7 +605,7 @@ export class AdbClient {
         const check = await spawnText(s.adb, [
           "sh",
           "-c",
-          `[ -f ${APP_INDEX_HELPER_PATH} ] && echo yes || echo no`,
+          escapeArg(`[ -f ${APP_INDEX_HELPER_PATH} ] && echo yes || echo no`),
         ]);
         if (check.trim() === "yes") return;
         const response = await fetch(APP_INDEX_HELPER_URL);
@@ -623,7 +625,7 @@ export class AdbClient {
     const cmd =
       `CLASSPATH=${APP_INDEX_HELPER_PATH} app_process / com.webadb.AppIndex ` +
       args.map((a) => escapeArg(a)).join(" ");
-    return spawnText(s.adb, ["sh", "-c", cmd]);
+    return spawnText(s.adb, ["sh", "-c", escapeArg(cmd)]);
   }
 
   /**
@@ -708,7 +710,7 @@ export class AdbClient {
     let candidates: string[];
     try {
       const list = await spawnText(s.adb, [
-        "sh", "-c", `unzip -Z1 '${apkPath.replace(/'/g, "'\\''")}' | grep -E 'ic_launcher'`,
+        "sh", "-c", escapeArg(`unzip -Z1 '${apkPath.replace(/'/g, "'\\''")}' | grep -E 'ic_launcher'`),
       ]);
       candidates = list.split("\n").map((l) => l.trim()).filter(Boolean);
       // Sort: raster first (smallest DPI bucket wins), XML last.
@@ -815,7 +817,7 @@ export class AdbClient {
         const out = await spawnText(s.adb, [
           "sh",
           "-c",
-          `stat -c '%s %n' ${quoted} 2>/dev/null`,
+          escapeArg(`stat -c '%s %n' ${quoted} 2>/dev/null`),
         ]);
         for (const line of out.split("\n")) {
           const m = /^(\d+)\s+(.+)$/.exec(line.trim());
@@ -2645,7 +2647,7 @@ export class AdbClient {
       const out = await spawnText(s.adb, [
         "sh",
         "-c",
-        `test -e ${quoted} && echo y || echo n`,
+        escapeArg(`test -e ${quoted} && echo y || echo n`),
       ]);
       return out.trim() === "y";
     } catch {
