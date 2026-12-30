@@ -40,6 +40,30 @@ import { SplitHandle, useSplitWidth } from "@/components/SplitHandle";
 import { ContextMenu, type ContextMenuItem } from "@/components/ContextMenu";
 import { ShellEditorDialog } from "@/components/ShellEditorDialog";
 import { AiCommandDialog } from "@/components/AiCommandDialog";
+
+interface AiCaptureState {
+  command: string;
+  chunks: string[];
+  decoder: TextDecoder;
+  onOutput: (output: string) => void;
+  timer: number | null;
+}
+
+function cleanCapturedOutput(raw: string, command: string): string {
+  let text = raw
+    // OSC / CSI / other ANSI escape sequences
+    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
+    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "")
+    .replace(/\r/g, "");
+  const firstLine = command.split("\n")[0].trim();
+  if (firstLine) {
+    const lines = text.split("\n");
+    const index = lines.findIndex((line) => line.trim() === firstLine);
+    if (index >= 0) lines.splice(index, 1);
+    text = lines.join("\n");
+  }
+  return text.trim().slice(0, 4000);
+}
 import { BenchmarksSection } from "@/components/BenchmarksSection";
 import {
   DEFAULT_COMMANDS, loadSavedCommands, newCommandId, saveSavedCommands,
@@ -178,6 +202,7 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
     const containerRef = useRef<HTMLDivElement>(null);
     const handleRef = useRef<TermHandle | null>(null);
     const writerRef = useRef<WritableStreamDefaultWriter<Uint8Array> | null>(null);
+    const aiCaptureRef = useRef<AiCaptureState | null>(null);
     const termRef = useRef<import("@xterm/xterm").Terminal | null>(null);
 
     // Bumping this key on the container <div> forces React to unmount +
@@ -327,6 +352,26 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
       },
     }), []);
 
+    const finishAiCapture = () => {
+      const capture = aiCaptureRef.current;
+      if (!capture) return;
+      aiCaptureRef.current = null;
+      if (capture.timer !== null) window.clearTimeout(capture.timer);
+      const output = cleanCapturedOutput(
+        capture.chunks.join("") + capture.decoder.decode(),
+        capture.command,
+      );
+      capture.onOutput(output);
+    };
+
+    const appendAiCapture = (value: Uint8Array) => {
+      const capture = aiCaptureRef.current;
+      if (!capture) return;
+      capture.chunks.push(capture.decoder.decode(value, { stream: true }));
+      if (capture.timer !== null) window.clearTimeout(capture.timer);
+      capture.timer = window.setTimeout(finishAiCapture, 1600);
+    };
+
     useEffect(() => {
       if (!containerRef.current) return;
       let cancelled = false;
@@ -413,7 +458,10 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
             while (true) {
               const { done, value } = await reader.read();
               if (done) break;
-              if (value) term.write(value);
+              if (value) {
+                term.write(value);
+                appendAiCapture(value);
+              }
             }
           } catch {
             // Stream errored (typically because the device disconnected).
@@ -467,6 +515,9 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
         ro.observe(containerRef.current!);
 
         const cleanup = () => {
+          const capture = aiCaptureRef.current;
+          if (capture?.timer != null) window.clearTimeout(capture.timer);
+          aiCaptureRef.current = null;
           ro.disconnect();
           themeObserver.disconnect();
           dataDisp.dispose();
@@ -758,13 +809,23 @@ const PanelInner = forwardRef<ShellPanelHandle, Props>(
         {aiOpen && (
           <AiCommandDialog
             onClose={() => setAiOpen(false)}
-            onRun={(cmd) => {
+            onRun={(cmd, onOutput) => {
               const writer = writerRef.current;
+              if (onOutput) {
+                const prev = aiCaptureRef.current;
+                if (prev?.timer != null) window.clearTimeout(prev.timer);
+                aiCaptureRef.current = {
+                  command: cmd,
+                  chunks: [],
+                  decoder: new TextDecoder(),
+                  onOutput,
+                  timer: null,
+                };
+              }
               if (writer) {
                 const text = cmd.replace(/\r?\n/g, "\r") + "\r";
                 writer.write(new TextEncoder().encode(text)).catch(() => {});
               }
-              setAiOpen(false);
               termRef.current?.focus();
             }}
           />
