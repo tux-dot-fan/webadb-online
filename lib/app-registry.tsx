@@ -463,6 +463,7 @@ export function alwaysEnabledApps(): AppDefinition[] {
 // ── Enabled state (Settings → localStorage) ─────────────────────────────────
 
 const ENABLED_STORAGE_KEY = "webadb.apps.enabled";
+const SEEN_APPS_STORAGE_KEY = "webadb.apps.seen";
 const OVERRIDES_STORAGE_KEY = "webadb.apps.overrides";
 
 /**
@@ -493,37 +494,51 @@ export function loadEnabled(defaults: readonly AppDefinition[]): Set<string> {
   const alwaysIds = new Set(
     defaults.filter((a) => a.alwaysEnabled === true).map((a) => a.id),
   );
-  // Defaults: everything currently registered is in the set. Apps the
-  // user has explicitly disabled are subtracted below.
-  const defaultsIds = new Set(defaults.map((a) => a.id));
+  const allIds = defaults.map((a) => a.id);
   try {
     const raw = localStorage.getItem(ENABLED_STORAGE_KEY);
     if (raw === null) {
-      // First-ever load → enable everything, but alwaysIds is already in.
-      return new Set([...alwaysIds, ...defaults.map((a) => a.id)]);
+      // First-ever load → enable everything.
+      try {
+        localStorage.setItem(SEEN_APPS_STORAGE_KEY, JSON.stringify(allIds));
+      } catch { /* ignore */ }
+      return new Set([...alwaysIds, ...allIds]);
     }
     const arr = JSON.parse(raw) as string[];
-    const validIds = new Set(defaults.map((a) => a.id));
+    const validIds = new Set(allIds);
     const fromStorage = new Set(arr.filter((id) => validIds.has(id)));
-    // Merge logic:
-    //   - alwaysEnabled: unconditional
-    //   - everything in defaults that the user hasn't explicitly
-    //     disabled (default = enabled; user can disable via Settings).
-    //   - apps in storage that are still valid (older sessions may
-    //     have explicitly enabled something we no longer ship — we
-    //     drop those to avoid orphans).
-    //
-    // The "absent in storage ⇒ enabled" rule is the important one:
-    // when we ship a new app (e.g. Screencast), users with existing
-    // settings should see it in the Dock by default, not have to
-    // re-enable it from the Settings panel.
-    const result = new Set<string>([...alwaysIds]);
-    for (const id of defaultsIds) {
-      if (fromStorage.has(id)) result.add(id);
+
+    // Apps shipped after the user last saved their enabled set should be
+    // enabled by default (e.g. the Agent app). Track a "seen" list so a
+    // user who explicitly disables an app does not get it re-enabled on
+    // every reload.
+    let seen: Set<string>;
+    const seenRaw = localStorage.getItem(SEEN_APPS_STORAGE_KEY);
+    if (seenRaw === null) {
+      // Existing profile from before seen-tracking: everything except the
+      // newly shipped apps is considered already seen.
+      const lateAdded = new Set(["agent"]);
+      seen = new Set(allIds.filter((id) => !lateAdded.has(id)));
+    } else {
+      try {
+        const parsed = JSON.parse(seenRaw) as string[];
+        seen = new Set(parsed.filter((id) => validIds.has(id)));
+      } catch {
+        seen = new Set(allIds);
+      }
     }
+    const newApps = allIds.filter((id) => !seen.has(id));
+
+    const result = new Set<string>([...alwaysIds]);
+    for (const id of allIds) {
+      if (fromStorage.has(id) || newApps.includes(id)) result.add(id);
+    }
+    try {
+      localStorage.setItem(SEEN_APPS_STORAGE_KEY, JSON.stringify(allIds));
+    } catch { /* ignore */ }
     return result;
   } catch {
-    return new Set([...alwaysIds, ...defaults.map((a) => a.id)]);
+    return new Set([...alwaysIds, ...allIds]);
   }
 }
 
